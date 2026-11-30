@@ -1,13 +1,53 @@
 import { onMounted, onBeforeUnmount, reactive, watch } from 'vue'
 import { API_BASE } from './api'
 
-export const timing = reactive({ active: false, stale: false, loaded: false, session: null, updated: 0, receivedAt: 0, snapshotAgeMs: 0 })
+export const timing = reactive({ serverId: '1', active: false, stale: false, loaded: false, session: null, updated: 0, receivedAt: 0, snapshotAgeMs: 0 })
+export const servers = reactive({
+  '1': { id: '1', active: false, loaded: false },
+  '2': { id: '2', active: false, loaded: false }
+})
+
+export function selectTimingServer(id) {
+  if (timing.serverId === id) return
+  Object.assign(timing, { serverId: id, active: false, stale: false, loaded: false, session: null, updated: 0, receivedAt: 0, snapshotAgeMs: 0 })
+}
 
 // One poller feeds both the navigation indicator and the open timing page.
 export function useTimingPolling(route) {
   let timer
   let controller
   let stop
+  const serverTimers = {}
+  const serverControllers = {}
+  let disposed = false
+
+  async function pollServer(id) {
+    clearTimeout(serverTimers[id])
+    serverControllers[id]?.abort()
+    if (document.hidden || disposed) {
+      serverControllers[id] = null
+      return
+    }
+    const controller = new AbortController()
+    serverControllers[id] = controller
+    const timeout = setTimeout(() => controller.abort(), 8000)
+    try {
+      const response = await fetch(API_BASE + '/live-timing/ac/servers/' + id, { signal: controller.signal, cache: 'no-store' })
+      if (!response.ok) throw new Error(String(response.status))
+      const data = await response.json()
+      if (serverControllers[id] === controller) Object.assign(servers[id], data, { loaded: true })
+    } catch {
+      if (serverControllers[id] === controller) Object.assign(servers[id], { active: false, loaded: true, track: null, sessionType: null, clients: null, capacity: null })
+    } finally {
+      clearTimeout(timeout)
+      if (serverControllers[id] === controller && !document.hidden && !disposed) serverTimers[id] = setTimeout(() => pollServer(id), 10000)
+    }
+  }
+
+  function onVisibilityChange() {
+    poll()
+    for (const id of Object.keys(servers)) pollServer(id)
+  }
 
   async function poll() {
     clearTimeout(timer)
@@ -18,7 +58,9 @@ export function useTimingPolling(route) {
     const full = route.path === '/live/ac'
     const timeout = setTimeout(() => current.abort(), 9000)
     try {
-      const response = await fetch(API_BASE + '/live-timing/ac' + (full ? '' : '?status_only=true'), {
+      const query = new URLSearchParams({ server_id: timing.serverId })
+      if (!full) query.set('status_only', 'true')
+      const response = await fetch(API_BASE + '/live-timing/ac?' + query, {
         signal: current.signal, cache: 'no-store'
       })
       if (!response.ok) throw new Error(String(response.status))
@@ -47,14 +89,20 @@ export function useTimingPolling(route) {
   }
 
   onMounted(() => {
-    stop = watch(() => route.path === '/live/ac', poll, { immediate: true })
-    document.addEventListener('visibilitychange', poll)
+    stop = watch(() => [route.path === '/live/ac', timing.serverId], poll, { immediate: true, flush: 'sync' })
+    for (const id of Object.keys(servers)) pollServer(id)
+    document.addEventListener('visibilitychange', onVisibilityChange)
   })
   onBeforeUnmount(() => {
+    disposed = true
     stop?.()
     clearTimeout(timer)
+    for (const id of Object.keys(servers)) {
+      clearTimeout(serverTimers[id])
+      serverControllers[id]?.abort()
+    }
     controller?.abort()
     controller = null
-    document.removeEventListener('visibilitychange', poll)
+    document.removeEventListener('visibilitychange', onVisibilityChange)
   })
 }

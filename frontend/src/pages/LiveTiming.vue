@@ -3,7 +3,7 @@ import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Clock3, Cloud, CloudRain, CloudSun, CloudLightning, MapPin, Sun } from 'lucide-vue-next'
 import { API_BASE } from '../api'
-import { timing } from '../liveTiming'
+import { servers, timing, selectTimingServer } from '../liveTiming'
 import { formatDuration } from './race/raceTime'
 import { mapIsPortrait, mapPoint } from './race/liveMapGeometry'
 import { readGameTime } from './race/liveGameTime'
@@ -11,6 +11,17 @@ import SegmentedControl from '../ui/SegmentedControl.vue'
 
 const { locale } = useI18n()
 const words = (ru, en) => locale.value === 'en' ? en : ru
+const serverList = computed(() => Object.values(servers))
+const sessionTypes = computed(() => ({
+  0: words('Бронирование', 'Booking'), 1: words('Практика', 'Practice'),
+  2: words('Квалификация', 'Qualifying'), 3: words('Гонка', 'Race'),
+  4: words('Хотлап', 'Hotlap')
+}))
+function serverTrack(track) {
+  if (!track) return '—'
+  const name = track.startsWith('csp/') ? track.split('/../').at(-1) : track
+  return name.replace(/^(ks|rt|fn)_/, '').replace(/[_-]+/g, ' ')
+}
 const session = computed(() => timing.session)
 const online = computed(() => (session.value?.drivers || []).filter(d => d.online).sort((a, b) => a.position - b.position))
 const offline = computed(() => (session.value?.drivers || []).filter(d => !d.online))
@@ -103,10 +114,12 @@ function connectPositions() {
   if (closed || document.hidden) return
   const url = new URL(API_BASE + '/live-timing/ac/positions', window.location.href)
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
+  url.searchParams.set('server_id', timing.serverId)
   const connection = new WebSocket(url)
   socket = connection
   connection.onopen = () => { reconnectDelay = 1000 }
   connection.onmessage = event => {
+    if (socket !== connection) return
     const message = JSON.parse(event.data)
     if ('track' in message) {
       if (socketTrack !== message.track || socketLayout !== message.layout) positions.value = {}
@@ -134,6 +147,17 @@ function onVisibilityChange() {
     connectPositions()
   }
 }
+watch(() => timing.serverId, () => {
+  clearTimeout(reconnectTimer)
+  const previous = socket
+  socket = null
+  previous?.close()
+  positions.value = {}
+  socketTrack = undefined
+  socketLayout = undefined
+  reconnectDelay = 1000
+  connectPositions()
+})
 onMounted(() => {
   clock = window.setInterval(() => { now.value = Date.now() }, 1000)
   connectPositions()
@@ -146,7 +170,7 @@ onBeforeUnmount(() => {
   socket?.close()
   document.removeEventListener('visibilitychange', onVisibilityChange)
 })
-const mapQuery = computed(() => session.value ? new URLSearchParams({track: session.value.track, layout: session.value.layout}).toString() : '')
+const mapQuery = computed(() => session.value ? new URLSearchParams({track: session.value.track, layout: session.value.layout, server_id: timing.serverId}).toString() : '')
 watch(mapQuery, async (query, _, cleanup) => {
   trackInfo.value = null
   if (!query) return
@@ -194,8 +218,24 @@ const status = d => !d.online ? words('Отключился','Disconnected') : d
 </script>
 <template>
   <section class="live">
-    <header class="line"><h1 v-split>Live Timing</h1><span v-reveal="{ delay: 180, y: 10 }" role="status"><i v-if="timing.active" class="ui-dot ui-dot--live live-dot" /> {{ timing.active ? words('Сервер на связи','Server online') : timing.loaded ? words('Сервер недоступен','Server unavailable') : words('Подключение…','Connecting…') }}</span></header>
-    <template v-if="session">
+    <header class="line"><h1 v-split>Live Timing</h1></header>
+    <div class="servers">
+      <div v-for="(server, index) in serverList" :key="server.id" v-reveal="{ delay: index * 120, y: 24 }" class="server-reveal">
+        <button type="button" class="server-card" :class="{ 'server-card--selected': timing.serverId === server.id }"
+                :aria-label="words('Открыть Live Timing BMRL #', 'Open Live Timing BMRL #') + server.id"
+                :aria-pressed="timing.serverId === server.id" @click="selectTimingServer(server.id)">
+          <span class="server-heading"><span class="server-title">BMRL #{{ server.id }}</span><span class="server-status"><i v-if="server.active" class="ui-dot ui-dot--live live-dot" />{{ !server.loaded ? words('Подключение…', 'Connecting…') : server.active ? words('На связи', 'Online') : words('Недоступен', 'Offline') }}</span></span>
+          <span class="server-details">
+            <span><span class="server-label">{{ words('Трасса', 'Track') }}</span><span class="server-value server-track">{{ serverTrack(server.track) }}</span></span>
+            <span><span class="server-label">{{ words('Сессия', 'Session') }}</span><span class="server-value">{{ server.active ? (sessionTypes[server.sessionType] || '—') : '—' }}</span></span>
+            <span><span class="server-label">{{ words('Пилоты', 'Drivers') }}</span><span class="server-value">{{ server.active ? server.clients + ' / ' + server.capacity : '—' }}</span></span>
+          </span>
+        </button>
+      </div>
+    </div>
+    <Transition name="timing-swap" mode="out-in">
+      <p v-if="!session" :key="timing.serverId + '-state'" class="timing-unavailable" role="status">{{ timing.loaded ? words('Подробный Live Timing временно недоступен', 'Detailed live timing is temporarily unavailable') : words('Загрузка Live Timing…', 'Loading live timing…') }}</p>
+      <div v-else :key="timing.serverId" class="timing-content">
       <p v-if="!timing.active || timing.stale" role="status">{{ words('Показаны последние полученные данные.','Showing the last received snapshot.') }}</p>
       <div class="cards">
         <section v-reveal="{ y: 24 }" class="summary">
@@ -244,7 +284,8 @@ const status = d => !d.online ? words('Отключился','Disconnected') : d
         </table></div>
       </section>
       <small v-reveal="{ delay: 600, y: 8 }" class="updated">{{ words('Обновлено','Updated') }} {{ new Date(timing.updated*1000).toLocaleTimeString(locale) }}</small>
-    </template>
+      </div>
+    </Transition>
   </section>
 </template>
 <style scoped>
@@ -255,6 +296,25 @@ const status = d => !d.online ? words('Отключился','Disconnected') : d
 header.line {margin-bottom:16px}
 header span,.live small,.metrics {font-size:13px;color:var(--c-text-2)}
 .cards {display:grid;grid-template-columns:0.94fr 1.28fr;gap:16px;margin-bottom:18px}
+.servers {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:18px}
+.server-reveal {min-width:0}
+.server-card {display:block;width:100%;height:100%;padding:22px 28px;border:1px solid var(--c-line-strong);border-radius:20px;background:linear-gradient(110deg,var(--c-surface-solid),var(--c-blue-soft));color:inherit;font:inherit;text-align:left;cursor:pointer;transition:border-color var(--dur-2) var(--ease-out),box-shadow var(--dur-2) var(--ease-out),background-color var(--dur-2) var(--ease-out),transform var(--dur-2) var(--ease-out)}
+.server-card:hover {border-color:var(--c-blue-line);box-shadow:inset 0 1px 0 var(--c-highlight);transform:translateY(-2px)}
+.server-card:active {transform:translateY(0)}
+.server-card:focus-visible {outline:2px solid var(--bm-blue-bright);outline-offset:3px}
+.server-card--selected {border-color:var(--bm-blue-bright);box-shadow:inset 0 1px 0 var(--c-highlight),0 0 18px color-mix(in srgb,var(--bm-blue) 16%,transparent)}
+.server-heading {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.server-title {font-size:22px;font-weight:700}
+.server-status {display:flex;align-items:center;gap:8px;color:var(--c-text-2);font-size:13px}
+.server-details {display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) auto;gap:18px;margin:22px 0 0}
+.server-label,.server-value {display:block}
+.server-label {color:var(--c-text-2);font-size:12px}
+.server-value {margin:5px 0 0;font-weight:600;overflow-wrap:anywhere}
+.timing-swap-enter-active,.timing-swap-leave-active {transition:opacity var(--dur-2) var(--ease-out),transform var(--dur-3) var(--ease-ios),filter var(--dur-2)}
+.timing-swap-enter-from {opacity:0;filter:blur(4px);transform:translateY(8px)}
+.timing-swap-leave-to {opacity:0;transform:translateY(-6px)}
+.server-track {text-transform:capitalize}
+.timing-unavailable {color:var(--c-text-2);font-size:14px}
 .summary,.mapcard,.board {border:1px solid var(--c-line-strong);border-radius:20px;background:var(--c-surface-solid);overflow:hidden}
 .summary,.mapcard {padding:22px 28px}
 .summary,.mapcard {background:linear-gradient(110deg,var(--c-surface-solid),var(--c-blue-soft))}
@@ -299,5 +359,6 @@ td {font:500 15px var(--font-mono)}td:nth-child(2),td:last-child {font:14px var(
 .connected {background:var(--c-blue-soft)}.connected td:first-child {box-shadow:inset 3px 0 var(--bm-blue-bright)}
 .pitText {color:var(--c-accent-text)}.updated {display:block;margin-top:12px}
 @media(max-width:850px){.cards{grid-template-columns:1fr}.metrics{gap:12px}.mapcard,.summary{padding:18px}.mapcard{padding-top:74px;padding-bottom:76px}.map-location{left:18px;top:20px}.map-weather{right:18px;top:20px}.map-temperatures{left:18px;right:18px;bottom:16px;gap:18px}.map-time{right:18px;bottom:16px}.boardhead{padding:14px}.modes{flex-wrap:wrap}}
-@media(prefers-reduced-motion:reduce){.dot{transition:none}}
+@media(max-width:700px){.servers{grid-template-columns:1fr}.server-card{padding:18px}.server-details{gap:12px}}
+@media(prefers-reduced-motion:reduce){.dot,.server-card,.timing-swap-enter-active,.timing-swap-leave-active{transition:none}.server-card:hover{transform:none}}
 </style>

@@ -8,7 +8,7 @@ import { onKeyStroke } from '@vueuse/core'
 import { LogIn, UserPlus, X } from 'lucide-vue-next'
 import SegmentedControl from '../ui/SegmentedControl.vue'
 import { state } from '../store'
-import { timing } from '../liveTiming'
+import { servers } from '../liveTiming'
 import { timeZoneOptions } from '../timezone'
 import { setLocale, setTimeZone, toggleTheme } from './preferences'
 import { useNavigation } from './useNavigation'
@@ -17,6 +17,7 @@ const open = defineModel('open', { type: Boolean, default: false })
 const { t } = useI18n()
 const route = useRoute()
 const { publicItems, staffItems } = useNavigation()
+const liveAvailable = computed(() => Object.values(servers).some(server => server.active))
 const dragY = ref(0)
 let startY = null
 
@@ -82,7 +83,7 @@ function chooseTheme(value) {
         <nav class="sheet__grid" :aria-label="t('ui.nav.primary')">
           <RouterLink v-for="item in publicItems" :key="item.key" class="sheet__tile" :to="item.to" :class="{ 'is-active': item.to === '/' ? route.path === '/' : route.path.startsWith(item.to) }">
             <component :is="item.icon" :size="20" />
-            <span>{{ item.label }} <i v-if="item.key === 'liveTiming' && timing.active" class="ui-dot ui-dot--live live-dot" /></span>
+            <span>{{ item.label }} <i v-if="item.key === 'liveTiming' && liveAvailable" class="ui-dot ui-dot--live live-dot" /></span>
           </RouterLink>
         </nav>
 

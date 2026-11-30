@@ -44,6 +44,8 @@ class Settings(BaseSettings):
     twitch_client_secret: str = ""
     twitch_status_cache_seconds: int = 60
     ac_timing_origin: str = "http://185.28.85.115:8772"
+    ac_server_1_info_url: str = "http://185.28.85.115:8081/INFO"
+    ac_server_2_info_url: str = "http://185.28.85.115:8082/INFO"
 
     @property
     def cors_origin_list(self) -> list[str]:
