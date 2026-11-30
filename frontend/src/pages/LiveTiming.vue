@@ -1,5 +1,7 @@
 <script setup>
-import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
+import { computed, ref, watch, onMounted, onBeforeUnmount, useId } from 'vue'
+import { motion } from 'motion-v'
+import { reducedMotion } from '../ui/motion/env'
 import { useI18n } from 'vue-i18n'
 import { Clock3, Cloud, CloudRain, CloudSun, CloudLightning, MapPin, Sun } from 'lucide-vue-next'
 import { API_BASE } from '../api'
@@ -12,6 +14,8 @@ import SegmentedControl from '../ui/SegmentedControl.vue'
 const { locale } = useI18n()
 const words = (ru, en) => locale.value === 'en' ? en : ru
 const serverList = computed(() => Object.values(servers))
+const serverGlowId = `live-server-glow-${useId()}`
+const serverSpring = { type: 'spring', stiffness: 420, damping: 36, mass: 0.9 }
 const sessionTypes = computed(() => ({
   0: words('Бронирование', 'Booking'), 1: words('Практика', 'Practice'),
   2: words('Квалификация', 'Qualifying'), 3: words('Гонка', 'Race'),
@@ -224,6 +228,8 @@ const status = d => !d.online ? words('Отключился','Disconnected') : d
         <button type="button" class="server-card" :class="{ 'server-card--selected': timing.serverId === server.id }"
                 :aria-label="words('Открыть Live Timing BMRL #', 'Open Live Timing BMRL #') + server.id"
                 :aria-pressed="timing.serverId === server.id" @click="selectTimingServer(server.id)">
+          <motion.span v-if="timing.serverId === server.id && !reducedMotion" class="server-glow" :layoutId="serverGlowId" :transition="serverSpring" />
+          <span v-else-if="timing.serverId === server.id" class="server-glow" />
           <span class="server-heading"><span class="server-title">BMRL #{{ server.id }}</span><span class="server-status"><i v-if="server.active" class="ui-dot ui-dot--live live-dot" />{{ !server.loaded ? words('Подключение…', 'Connecting…') : server.active ? words('На связи', 'Online') : words('Недоступен', 'Offline') }}</span></span>
           <span class="server-details">
             <span><span class="server-label">{{ words('Трасса', 'Track') }}</span><span class="server-value server-track">{{ serverTrack(server.track) }}</span></span>
@@ -298,11 +304,12 @@ header span,.live small,.metrics {font-size:13px;color:var(--c-text-2)}
 .cards {display:grid;grid-template-columns:0.94fr 1.28fr;gap:16px;margin-bottom:18px}
 .servers {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:18px}
 .server-reveal {min-width:0}
-.server-card {display:block;width:100%;height:100%;padding:22px 28px;border:1px solid var(--c-line-strong);border-radius:20px;background:linear-gradient(110deg,var(--c-surface-solid),var(--c-blue-soft));color:inherit;font:inherit;text-align:left;cursor:pointer;transition:border-color var(--dur-2) var(--ease-out),box-shadow var(--dur-2) var(--ease-out),background-color var(--dur-2) var(--ease-out),transform var(--dur-2) var(--ease-out)}
+.server-card {position:relative;isolation:isolate;display:block;width:100%;height:100%;padding:22px 28px;border:1px solid var(--c-line-strong);border-radius:20px;background:linear-gradient(110deg,var(--c-surface-solid),var(--c-blue-soft));color:inherit;font:inherit;text-align:left;cursor:pointer;transition:border-color var(--dur-2) var(--ease-out),box-shadow var(--dur-2) var(--ease-out),background-color var(--dur-2) var(--ease-out),transform var(--dur-2) var(--ease-out)}
 .server-card:hover {border-color:var(--c-blue-line);box-shadow:inset 0 1px 0 var(--c-highlight);transform:translateY(-2px)}
-.server-card:active {transform:translateY(0)}
+.server-card:active {transform:scale(.985)}
 .server-card:focus-visible {outline:2px solid var(--bm-blue-bright);outline-offset:3px}
-.server-card--selected {border-color:var(--bm-blue-bright);box-shadow:inset 0 1px 0 var(--c-highlight),0 0 18px color-mix(in srgb,var(--bm-blue) 16%,transparent)}
+.server-card--selected {border-color:color-mix(in srgb,var(--bm-blue-bright) 70%,transparent)}
+.server-glow {position:absolute;inset:-1px;z-index:-1;border-radius:inherit;pointer-events:none;background:radial-gradient(120% 90% at 0% 0%,color-mix(in srgb,var(--bm-blue) 34%,transparent),transparent 62%),color-mix(in srgb,var(--bm-blue) 10%,var(--c-surface-solid));box-shadow:0 16px 40px color-mix(in srgb,var(--bm-blue) 30%,transparent),inset 0 1px 0 rgba(255,255,255,.12)}
 .server-heading {display:flex;align-items:center;justify-content:space-between;gap:12px}
 .server-title {font-size:22px;font-weight:700}
 .server-status {display:flex;align-items:center;gap:8px;color:var(--c-text-2);font-size:13px}
@@ -310,9 +317,10 @@ header span,.live small,.metrics {font-size:13px;color:var(--c-text-2)}
 .server-label,.server-value {display:block}
 .server-label {color:var(--c-text-2);font-size:12px}
 .server-value {margin:5px 0 0;font-weight:600;overflow-wrap:anywhere}
-.timing-swap-enter-active,.timing-swap-leave-active {transition:opacity var(--dur-2) var(--ease-out),transform var(--dur-3) var(--ease-ios),filter var(--dur-2)}
-.timing-swap-enter-from {opacity:0;filter:blur(4px);transform:translateY(8px)}
-.timing-swap-leave-to {opacity:0;transform:translateY(-6px)}
+.timing-swap-enter-active {transition:opacity 420ms var(--ease-out),transform 560ms var(--ease-ios),filter 420ms var(--ease-out)}
+.timing-swap-leave-active {transition:opacity 180ms ease-in,transform 200ms ease-in,filter 180ms ease-in}
+.timing-swap-enter-from {opacity:0;filter:blur(8px);transform:translate3d(0,18px,0) scale(.995)}
+.timing-swap-leave-to {opacity:0;filter:blur(4px);transform:scale(.99)}
 .server-track {text-transform:capitalize}
 .timing-unavailable {color:var(--c-text-2);font-size:14px}
 .summary,.mapcard,.board {border:1px solid var(--c-line-strong);border-radius:20px;background:var(--c-surface-solid);overflow:hidden}
