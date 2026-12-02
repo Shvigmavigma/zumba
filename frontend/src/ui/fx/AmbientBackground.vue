@@ -5,6 +5,7 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Mesh, Program, Renderer, Triangle } from 'ogl'
 import { state } from '../../store'
+import { season, winterPalette } from '../../winter/season'
 import { reducedMotion } from '../motion/env'
 
 const host = ref(null)
@@ -28,6 +29,8 @@ uniform vec3 uBlue;
 uniform vec3 uDeep;
 uniform vec3 uCyan;
 uniform float uLight;
+// 1: light trails on; winter fades them out (snow falls instead).
+uniform float uTrails;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
@@ -72,7 +75,7 @@ void main() {
   float seg = fract(s.x * (0.9 + r * 1.6) - uDistance * (0.25 + r * 0.8) + r * 13.0);
   float trail = pow(seg, 7.0) * smoothstep(1.0, 0.965, seg) * line * active;
   vec3 trailColor = mix(uBlue, uCyan, step(0.94, r));
-  col = mix(col, trailColor, clamp(trail * mix(0.62, 0.35, uLight), 0.0, 1.0));
+  col = mix(col, trailColor, clamp(trail * mix(0.62, 0.35, uLight) * uTrails, 0.0, 1.0));
 
   // Vignette (dark theme only) and fine grain to avoid gradient banding.
   float vig = smoothstep(1.45, 0.15, length(p * vec2(0.85, 1.2)));
@@ -84,7 +87,20 @@ void main() {
 
 const PALETTES = {
   dark: { bg: [0.016, 0.024, 0.043], blue: [0.086, 0.322, 0.847], deep: [0.051, 0.184, 0.561], cyan: [0.31, 0.847, 0.918], light: 0 },
-  light: { bg: [0.933, 0.945, 0.969], blue: [0.55, 0.68, 0.98], deep: [0.78, 0.84, 0.97], cyan: [0.31, 0.75, 0.86], light: 1 }
+  light: { bg: [0.933, 0.945, 0.969], blue: [0.55, 0.68, 0.98], deep: [0.78, 0.84, 0.97], cyan: [0.31, 0.75, 0.86], light: 1 },
+  // Winter, red palette (design/tokens.css): the same aurora in Christmas
+  // red over a warm black, a hot core where the glow is strongest.
+  darkRed: { bg: [0.02, 0.012, 0.015], blue: [0.6, 0.045, 0.1], deep: [0.34, 0.02, 0.05], cyan: [0.9, 0.42, 0.38], light: 0 },
+  lightRed: { bg: [0.965, 0.94, 0.945], blue: [0.98, 0.62, 0.66], deep: [0.97, 0.84, 0.86], cyan: [1.0, 0.7, 0.62], light: 1 },
+  // New Year: the red glow up on the right, a pine-green one down on the left.
+  darkXmas: { bg: [0.018, 0.013, 0.015], blue: [0.58, 0.045, 0.1], deep: [0.04, 0.36, 0.21], cyan: [0.95, 0.5, 0.42], light: 0 },
+  lightXmas: { bg: [0.96, 0.945, 0.94], blue: [0.98, 0.62, 0.66], deep: [0.74, 0.9, 0.81], cyan: [1.0, 0.72, 0.62], light: 1 }
+}
+
+const SUFFIX = { blue: '', red: 'Red', xmas: 'Xmas' }
+
+function paletteFor(theme) {
+  return PALETTES[(theme === 'light' ? 'light' : 'dark') + SUFFIX[winterPalette()]]
 }
 const RESOLUTION_SCALE = 0.7
 const FRAME_INTERVAL = 1000 / 30
@@ -105,7 +121,7 @@ let resizeObserver = null
 
 function applyPalette(theme, instant = false) {
   if (!program) return
-  const palette = PALETTES[theme === 'light' ? 'light' : 'dark']
+  const palette = paletteFor(theme)
   const u = program.uniforms
   const from = { bg: [...u.uBg.value], blue: [...u.uBlue.value], deep: [...u.uDeep.value], cyan: [...u.uCyan.value], light: u.uLight.value }
   const start = performance.now()
@@ -188,7 +204,7 @@ onMounted(() => {
     const gl = renderer.gl
     if (!gl) throw new Error('WebGL unavailable')
     host.value.appendChild(gl.canvas)
-    const palette = PALETTES[state.theme === 'light' ? 'light' : 'dark']
+    const palette = paletteFor(state.theme)
     program = new Program(gl, {
       vertex,
       fragment,
@@ -201,7 +217,8 @@ onMounted(() => {
         uBlue: { value: palette.blue },
         uDeep: { value: palette.deep },
         uCyan: { value: palette.cyan },
-        uLight: { value: palette.light }
+        uLight: { value: palette.light },
+        uTrails: { value: season.winter ? 0 : 1 }
       }
     })
     mesh = new Mesh(gl, { geometry: new Triangle(gl), program })
@@ -220,6 +237,23 @@ onMounted(() => {
 })
 
 watch(() => state.theme, (theme) => applyPalette(theme))
+// The winter palettes glide in and out the same way.
+watch(winterPalette, () => applyPalette(state.theme))
+
+// Winter: the trails fade out over a second and snow takes their place.
+watch(() => season.winter, (winter) => {
+  if (!program) return
+  const from = program.uniforms.uTrails.value
+  const to = winter ? 0 : 1
+  const start = performance.now()
+  const step = (now) => {
+    const k = Math.min(1, (now - start) / 1200)
+    program.uniforms.uTrails.value = from + (to - from) * k
+    if (reducedMotion.value || !frame) render(performance.now())
+    if (k < 1) requestAnimationFrame(step)
+  }
+  requestAnimationFrame(step)
+})
 watch(reducedMotion, (reduce) => {
   if (reduce) {
     stop()

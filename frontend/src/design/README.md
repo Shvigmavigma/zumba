@@ -54,8 +54,17 @@ Feedback `ui-alert` (+ `--info | --success`), `ui-skeleton`, `ui-shiny` (loading
 ## Components (`src/ui`)
 
 `PageHeader` (eyebrow, title, lead, `#actions`, `#aside`, `#below`), `SegmentedControl` (v-model, options `{ value, label, icon?, count?, badge? }`), `SwitchToggle` (v-model), `Popover` (v-model:open, `#trigger="{ toggle }"`), `FormField` (label, hint, error, success, required, icon, count/max; slot gets `{ id, describedBy, invalid }`), `EmptyState` (icon, title, text, loading), `ActivityRings`.
-FX: `fx/StartLights` (signature), `fx/CountUp`, `fx/RollingNumber`, `fx/Countdown`, `fx/RacingLines`, `fx/AmbientBackground`.
+FX: `fx/StartLights` (signature), `fx/CountUp`, `fx/RollingNumber`, `fx/Countdown`, `fx/RacingLines`, `fx/AmbientBackground`, `fx/LiquidGlass` (iOS-style liquid glass as a layer: first child of a positioned, rounded element; content above it needs `position: relative`; props `bezel`, `refraction`, `blur`, `specular`, `lit`).
 Shared race helpers: `src/raceDisplay.js`, `src/components/RaceRow.vue`; licence progress: `licenseProgress()` in `src/pilotDisplay.js`.
+
+## Winter dress
+
+`src/winter/` — switched by administrators (`/app-settings/season`), loaded only while on. Style it under `:root[data-season='winter']`. Mark a card that is not `.ui-glass/.ui-card/.ui-panel` with `data-snow` to give it drifts; mark a region `data-no-snow` to keep it clear. Sticky and fixed cards get no snow.
+
+- `SnowDrifts.vue` — drifts for any top edge: pass its `width` and corner radii (`left`, `right`); the snow keeps off the steep part of the corners.
+- `SantaHat.vue` — put it in a positioned box around a round avatar and set `--hat-avatar` to the avatar's width.
+- The garland (`WinterGarland.vue`) runs on the curves of `ui/fx/racingPaths.js`: change the lines there and the wires follow.
+- Red and New Year palettes: administrators can dress winter in red or in red, pine green and white (`data-palette="red"` / `"xmas"` on `<html>`, only while winter is on). It is all tokens (`design/tokens.css`), so use `--bm-blue*`, `--c-accent-text`, `--c-blue-soft/line`, `--c-glow` for the accent and `--bm-cyan` for the second colour (pine green in New Year), and never write the brand blue or cyan as a literal — a literal keeps its colour in every palette. In SVG put token colours in `style` (`stroke`, `stop-color`), not in attributes.
 
 ## Conventions
 

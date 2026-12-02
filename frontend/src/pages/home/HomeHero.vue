@@ -1,9 +1,14 @@
 <script setup>
 // Home hero: the league's four numbers over the racing lines. The page opens
 // straight on them, without a headline.
+import { defineAsyncComponent } from 'vue'
 import { useI18n } from 'vue-i18n'
 import CountUp from '../../ui/fx/CountUp.vue'
 import RacingLines from '../../ui/fx/RacingLines.vue'
+import { season } from '../../winter/season'
+
+// In winter the racing lines become Christmas lights (loaded only then).
+const WinterGarland = defineAsyncComponent(() => import('../../winter/WinterGarland.vue'))
 
 defineProps({
   stats: { type: Object, required: true }
@@ -14,7 +19,9 @@ const { t } = useI18n()
 
 <template>
   <section class="hero" aria-labelledby="home-hero-title">
-    <RacingLines class="hero__lines" />
+    <!-- In winter the lines themselves become the garland's wires. -->
+    <WinterGarland v-if="season.winter" class="hero__lines" />
+    <RacingLines v-else class="hero__lines" />
     <div class="hero__grid ui-shell ui-shell--wide">
       <!-- The page's heading, for screen readers and search only: nothing is written above the numbers. -->
       <h1 id="home-hero-title" class="visually-hidden">{{ t('home.hero.label') }}</h1>
@@ -51,6 +58,16 @@ const { t } = useI18n()
   opacity: 0.9;
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent);
   mask-image: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent);
+}
+
+/* The garland's bulbs hang lower than the lines did: fade them out towards
+   the bottom too, instead of cutting them at the hero's edge. */
+:root[data-season='winter'] .hero__lines {
+  opacity: 1;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent), linear-gradient(180deg, #000 72%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent), linear-gradient(180deg, #000 72%, transparent 100%);
+  mask-composite: intersect;
 }
 
 .hero__grid {

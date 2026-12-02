@@ -60,17 +60,17 @@ onBeforeUnmount(() => {
   <svg ref="root" class="rings" :width="size" :height="size" :viewBox="`0 0 ${size} ${size}`" role="img" :aria-label="rings.map((ring) => `${ring.label}: ${Math.round((ring.value || 0) * 100)}%`).join(', ')">
     <g :transform="`rotate(-90 ${size / 2} ${size / 2})`">
       <template v-for="(ring, index) in geometry" :key="index">
-        <circle class="rings__track" :cx="size / 2" :cy="size / 2" :r="ring.radius" :stroke-width="stroke" :stroke="ring.color" />
+        <!-- Colours go in style, not attributes, so a ring can take a token (var(--…)). -->
+        <circle class="rings__track" :cx="size / 2" :cy="size / 2" :r="ring.radius" :stroke-width="stroke" :style="{ stroke: ring.color }" />
         <circle
           class="rings__value"
           :cx="size / 2"
           :cy="size / 2"
           :r="ring.radius"
           :stroke-width="stroke"
-          :stroke="ring.color"
           :stroke-dasharray="ring.circumference"
           :stroke-dashoffset="ring.circumference * (1 - progress[index])"
-          :style="{ filter: `drop-shadow(0 0 6px ${ring.color})` }"
+          :style="{ stroke: ring.color, filter: `drop-shadow(0 0 6px ${ring.color})` }"
         />
       </template>
     </g>

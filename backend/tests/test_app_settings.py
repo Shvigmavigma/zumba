@@ -67,3 +67,51 @@ class RatingRuntimeSettingsTest(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SeasonSettingsTest(unittest.TestCase):
+    def test_winter_mode_is_off_until_switched_on(self):
+        from app.routers.app_settings import season_settings_from_value
+
+        self.assertFalse(season_settings_from_value(None).winter_mode)
+        self.assertFalse(season_settings_from_value({"winter_mode": "off"}).winter_mode)
+        self.assertTrue(season_settings_from_value({"winter_mode": True}).winter_mode)
+        self.assertTrue(season_settings_from_value({"winter_mode": "on"}).winter_mode)
+
+    def test_the_winter_palette_is_blue_unless_set_to_red(self):
+        from app.routers.app_settings import season_settings_from_value
+
+        self.assertEqual(season_settings_from_value(None).winter_palette, "blue")
+        self.assertEqual(season_settings_from_value({"winter_mode": True}).winter_palette, "blue")
+        self.assertEqual(season_settings_from_value({"winter_palette": "red"}).winter_palette, "red")
+        self.assertEqual(season_settings_from_value({"winter_palette": "xmas"}).winter_palette, "xmas")
+        self.assertEqual(season_settings_from_value({"winter_palette": "green"}).winter_palette, "blue")
+
+
+class SeasonSettingsUpdateTest(unittest.IsolatedAsyncioTestCase):
+    async def update(self, saved, payload):
+        from app.routers.app_settings import update_season_settings
+        from app.schemas import SeasonSettingsUpdate
+
+        setting = SimpleNamespace(value=saved)
+
+        class Session:
+            async def get(self, model, key):
+                return setting
+
+            async def commit(self):
+                pass
+
+        # The rate limiter wraps the handler; call the function under it.
+        handler = getattr(update_season_settings, "__wrapped__", update_season_settings)
+        result = await handler(payload=SeasonSettingsUpdate(**payload), request=None, _=None, session=Session())
+        return result, setting.value
+
+    async def test_one_field_keeps_the_other(self):
+        result, saved = await self.update({"winter_mode": True, "winter_palette": "blue"}, {"winter_palette": "red"})
+        self.assertEqual(saved, {"winter_mode": True, "winter_palette": "red"})
+        self.assertTrue(result.winter_mode)
+        result, saved = await self.update({"winter_mode": True, "winter_palette": "red"}, {"winter_mode": False})
+        self.assertEqual(saved, {"winter_mode": False, "winter_palette": "red"})
+        result, saved = await self.update({"winter_mode": True, "winter_palette": "red"}, {"winter_palette": "xmas"})
+        self.assertEqual(saved, {"winter_mode": True, "winter_palette": "xmas"})

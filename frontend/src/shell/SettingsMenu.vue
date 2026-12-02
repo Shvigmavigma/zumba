@@ -9,6 +9,8 @@ import SegmentedControl from '../ui/SegmentedControl.vue'
 import { state } from '../store'
 import { timeZoneOptions } from '../timezone'
 import { setLocale, setTimeZone, toggleTheme } from './preferences'
+import SwitchToggle from '../ui/SwitchToggle.vue'
+import { season, setSnowfall } from '../winter/season'
 
 const { t } = useI18n()
 const open = ref(false)
@@ -59,6 +61,11 @@ function chooseTheme(value) {
         </span>
         <small class="settings__hint">{{ t('ui.settings.timezoneHint') }}</small>
       </label>
+      <!-- Only while the winter dress is on: anyone can stop the snowfall. -->
+      <div v-if="season.winter" class="settings__row">
+        <SwitchToggle :model-value="season.snowfall" :label="t('winter.snowfall')" @update:model-value="setSnowfall" />
+        <small class="settings__hint">{{ t('winter.snowfallHint') }}</small>
+      </div>
     </div>
   </Popover>
 </template>

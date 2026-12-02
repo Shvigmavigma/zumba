@@ -23,6 +23,8 @@ import { DEFAULT_LICENSE_TIERS, formatPilotNumber, formatRating, licenseBadgeSty
 import { fetchAllAdminUserMatches } from '../adminUserSearch'
 import { setSession, state } from '../store'
 import { formatDateTime as formatDateTimeInZone } from '../timezone'
+import { loadSeason, saveWinterMode, saveWinterPalette, season } from '../winter/season'
+import SegmentedControl from '../ui/SegmentedControl.vue'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -64,6 +66,43 @@ const licenseSaved = ref(false)
 const systemSettings = ref({ requests_per_user_per_minute: 1200, requests_per_ip_per_minute: 1200, rating_change_coefficient: 1.5, sr_per_race: 0.3, show_setups_section: true })
 const systemSettingsSaving = ref(false)
 const systemSettingsSaved = ref(false)
+// Winter dress: saved the moment it is switched, apart from the system
+// settings (saving those recalculates every rating).
+const winterSaving = ref(false)
+const winterError = ref('')
+loadSeason()
+async function toggleWinterMode(event) {
+  const wanted = event.target.checked
+  winterSaving.value = true
+  winterError.value = ''
+  try {
+    await saveWinterMode(wanted)
+  } catch (err) {
+    winterError.value = err.message
+    event.target.checked = season.winter
+  } finally {
+    winterSaving.value = false
+  }
+}
+// The winter colours: the league's blue, Christmas red or New Year (red,
+// pine green, snow white), also saved at once.
+const winterPaletteOptions = computed(() => [
+  { value: 'blue', label: t('winter.paletteBlue') },
+  { value: 'red', label: t('winter.paletteRed') },
+  { value: 'xmas', label: t('winter.paletteXmas') }
+])
+async function changeWinterPalette(palette) {
+  if (winterSaving.value) return
+  winterSaving.value = true
+  winterError.value = ''
+  try {
+    await saveWinterPalette(palette)
+  } catch (err) {
+    winterError.value = err.message
+  } finally {
+    winterSaving.value = false
+  }
+}
 const logoFiles = ref({ light: null, dark: null })
 const logoSaving = ref({ light: false, dark: false })
 const logoSaved = ref({ light: false, dark: false })
@@ -1758,6 +1797,27 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
       <span v-if="systemSettingsSaved" class="pill">{{ t('common.saved') }}</span>
     </form>
 
+    <section class="admin-settings-card admin-season-card card" :class="{ 'is-collapsed': isAdminZoneCollapsed('season') }">
+      <div class="admin-zone-head">
+        <h2>{{ t('winter.adminTitle') }}</h2>
+        <p class="muted">{{ t('winter.adminHint') }}</p>
+        <button class="icon-button admin-zone-toggle" type="button" :aria-expanded="!isAdminZoneCollapsed('season')" :aria-label="isAdminZoneCollapsed('season') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" :title="isAdminZoneCollapsed('season') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" @click="toggleAdminZone('season')">
+          <ChevronDown :size="18" />
+        </button>
+      </div>
+      <label class="toggle-field">
+        <input type="checkbox" :checked="season.winter" :disabled="winterSaving || !season.loaded" @change="toggleWinterMode" />
+        <span>{{ t('winter.adminToggle') }}</span>
+      </label>
+      <span class="pill" :class="{ success: season.winter }">{{ season.winter ? t('winter.on') : t('winter.off') }}</span>
+      <p v-if="winterError" class="alert">{{ winterError }}</p>
+      <div class="admin-season-palette">
+        <span class="admin-season-palette__label">{{ t('winter.paletteLabel') }}</span>
+        <SegmentedControl :model-value="season.palette" :options="winterPaletteOptions" size="sm" :aria-label="t('winter.paletteLabel')" @update:model-value="changeWinterPalette" />
+        <span class="muted admin-season-palette__hint">{{ t('winter.paletteHint') }}</span>
+      </div>
+    </section>
+
     <section class="admin-settings-card admin-steam-blacklist-card card" :class="{ 'is-collapsed': isAdminZoneCollapsed('steam-blacklist') }">
       <div class="admin-zone-head">
         <h2>{{ t('adminUsers.steamBlacklistTitle') }}</h2>
@@ -2743,3 +2803,32 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
     </div>
   </section>
 </template>
+
+<style scoped>
+/* The winter switch takes the room its label needs (the shared 180px column
+   ran it under the status pill). */
+.admin-season-card {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+/* The winter card's second row: the palette, under the switch. */
+.admin-season-palette {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.admin-season-palette__label {
+  color: var(--c-text-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.admin-season-palette__hint {
+  flex: 1 1 280px;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+</style>

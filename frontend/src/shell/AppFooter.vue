@@ -1,9 +1,10 @@
 <script setup>
 // Site footer: community links, direct contacts and project support with the
 // top donations, available on every page.
-import { computed, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ArrowUpRight, HeartHandshake, Mail, MessageCircle, Music2, Radio, Scale, Send, Users } from 'lucide-vue-next'
+import { ArrowUpRight, HeartHandshake, Mail, MessageCircle, Music2, Radio, Scale, Send, TreePine, Users } from 'lucide-vue-next'
+import { season } from '../winter/season'
 import { api } from '../api'
 import { brandingSettings } from '../brandingSettings'
 import { safeHttpUrl } from '../safeUrl'
@@ -12,6 +13,16 @@ import StartLights from '../ui/fx/StartLights.vue'
 const { t } = useI18n()
 const donations = ref({ donation_url: '', top_donations: [] })
 const year = new Date().getFullYear()
+
+// Winter: a fir forest on the footer and a New Year greeting — "coming" in
+// December, "happy" in January and February, none if winter is left on later.
+const WinterTreeline = defineAsyncComponent(() => import('../winter/WinterTreeline.vue'))
+const greeting = computed(() => {
+  const month = new Date().getMonth()
+  if (month === 11) return t('winter.greetingBefore', { year: year + 1 })
+  if (month <= 1) return t('winter.greetingAfter', { year })
+  return ''
+})
 
 const topDonations = computed(() => (donations.value.top_donations || [])
   .filter((donation) => donation?.name || donation?.amount)
@@ -39,10 +50,12 @@ onMounted(async () => {
   <footer class="foot">
     <div class="foot__inner ui-shell ui-shell--wide">
       <div class="foot__panel ui-glass">
+        <WinterTreeline v-if="season.winter" />
         <section class="foot__brand" v-reveal>
           <img class="foot__logo foot__logo--light" :src="brandingSettings.light_logo_url" alt="BMRL" />
           <img class="foot__logo foot__logo--dark" :src="brandingSettings.dark_logo_url" alt="BMRL" />
           <p class="foot__motto ui-display">{{ t('ui.footer.motto') }}</p>
+          <p v-if="season.winter && greeting" class="foot__greeting"><TreePine :size="16" aria-hidden="true" />{{ greeting }}</p>
           <p class="foot__about">{{ t('ui.footer.about') }}</p>
           <StartLights size="sm" :lit="0" :label="t('ui.footer.lightsLabel')" />
         </section>
@@ -139,6 +152,25 @@ onMounted(async () => {
 .foot__motto {
   color: var(--c-text);
   font-size: clamp(20px, 2vw, 26px);
+}
+
+.foot__greeting {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--c-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.foot__greeting svg {
+  flex: none;
+  color: #3ddc84;
+}
+
+:root[data-theme='light'] .foot__greeting svg {
+  color: #1e8a50;
 }
 
 .foot__about,

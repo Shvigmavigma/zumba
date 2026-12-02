@@ -82,7 +82,7 @@ onMounted(async () => {
           :class="`is-p${item.place}`"
           :to="item.row.user_id ? `/pilots/${item.row.user_id}` : `/races/${race.id}`"
         >
-          <UserAvatar class="latest__avatar" :src="item.row.avatar_url" :color="item.row.avatar_color || '#1652d8'" :label="driverName(item.row)" />
+          <UserAvatar class="latest__avatar" :src="item.row.avatar_url" :color="item.row.avatar_color || 'var(--bm-blue)'" :label="driverName(item.row)" />
           <span class="latest__driver">{{ driverName(item.row) }}</span>
           <span class="latest__block">
             <b class="ui-num">P{{ item.place }}</b>

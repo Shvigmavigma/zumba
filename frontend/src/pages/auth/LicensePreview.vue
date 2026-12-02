@@ -26,7 +26,7 @@ const initials = computed(() => {
 </script>
 
 <template>
-  <article v-tilt="10" class="licence" :style="{ '--accent': form.avatar_color || '#1652d8' }">
+  <article v-tilt="10" class="licence" :style="{ '--accent': form.avatar_color || 'var(--bm-blue)' }">
     <span class="ui-glare" aria-hidden="true"></span>
     <span class="licence__holo" aria-hidden="true"></span>
     <LicenceFoil rank="rookie" />

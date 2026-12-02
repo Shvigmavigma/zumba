@@ -1421,6 +1421,25 @@ class SystemSettingsUpdate(BaseModel):
     show_setups_section: bool = True
 
 
+WinterPalette = Literal["blue", "red", "xmas"]
+
+
+class SeasonSettingsRead(BaseModel):
+    """Seasonal dress of the site (snow, garlands); purely visual."""
+
+    winter_mode: bool = False
+    # The colours the site wears in winter: the league's blue, Christmas red,
+    # or New Year (red with pine green and snow white).
+    winter_palette: WinterPalette = "blue"
+
+
+class SeasonSettingsUpdate(BaseModel):
+    """Either field alone; the other keeps its saved value."""
+
+    winter_mode: bool | None = None
+    winter_palette: WinterPalette | None = None
+
+
 class LicenseTierRead(BaseModel):
     min_rating: int
     max_rating: int

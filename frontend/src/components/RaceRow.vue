@@ -45,63 +45,68 @@ function open(event) {
     @click="open"
     @keydown.enter.prevent="open"
   >
-    <div class="row__date">
-      <strong class="ui-num">{{ formatInTimeZone(race.datetime_start, { day: '2-digit' }) }}</strong>
-      <span>{{ formatInTimeZone(race.datetime_start, { month: 'short' }).replace('.', '') }}</span>
-    </div>
-
-    <div class="row__thumb" aria-hidden="true">
-      <img v-if="image" v-track-art :src="image" alt="" loading="lazy" />
-      <span v-else class="row__thumb-fallback">{{ gameLabel(t, race.game) }}</span>
-    </div>
-
-    <div class="row__main">
-      <div class="row__name">
-        <a v-if="external" :href="href" target="_blank" rel="noopener noreferrer">{{ race.name }}</a>
-        <RouterLink v-else :to="href">{{ race.name }}</RouterLink>
-        <img v-if="weather" class="row__weather" :src="weather" :alt="t(weatherLabelKey(dominantWeatherKey(race)))" :title="t(weatherLabelKey(dominantWeatherKey(race)))" />
+    <!-- The columns follow the card's own width (container queries), not the
+         window's: the same row sits between sponsor rails on the home page,
+         full width in the calendar and inside the championship stages. -->
+    <div class="row__grid">
+      <div class="row__date">
+        <strong class="ui-num">{{ formatInTimeZone(race.datetime_start, { day: '2-digit' }) }}</strong>
+        <span>{{ formatInTimeZone(race.datetime_start, { month: 'short' }).replace('.', '') }}</span>
       </div>
-      <span class="row__sub">{{ race.track }} · {{ gameLabel(t, race.game) }}</span>
-    </div>
 
-    <div class="row__tags">
-      <span v-if="race.car_class" class="ui-chip ui-chip--blue">{{ race.car_class }}</span>
-      <span v-if="race.is_team_event" class="ui-chip">{{ t('raceFilters.teamShort') }}</span>
-    </div>
+      <div class="row__thumb" aria-hidden="true">
+        <img v-if="image" v-track-art :src="image" alt="" loading="lazy" />
+        <span v-else class="row__thumb-fallback">{{ gameLabel(t, race.game) }}</span>
+      </div>
 
-    <div class="row__time">
-      <strong class="ui-num">{{ formatInTimeZone(race.datetime_start, { hour: '2-digit', minute: '2-digit' }) }}</strong>
-      <small>{{ t('fields.registrationEnd') }} {{ formatInTimeZone(race.datetime_end, { day: '2-digit', month: '2-digit' }) }}</small>
-    </div>
+      <div class="row__main">
+        <div class="row__name">
+          <a v-if="external" :href="href" target="_blank" rel="noopener noreferrer">{{ race.name }}</a>
+          <RouterLink v-else :to="href">{{ race.name }}</RouterLink>
+          <img v-if="weather" class="row__weather" :src="weather" :alt="t(weatherLabelKey(dominantWeatherKey(race)))" :title="t(weatherLabelKey(dominantWeatherKey(race)))" />
+        </div>
+        <div class="row__meta">
+          <span class="row__sub">{{ race.track }} · {{ gameLabel(t, race.game) }}</span>
+          <span v-if="race.car_class" class="ui-chip ui-chip--blue row__class">{{ race.car_class }}</span>
+        </div>
+      </div>
 
-    <div class="row__status">
-      <span class="row__mobile-time ui-num">{{ formatInTimeZone(race.datetime_start, { hour: '2-digit', minute: '2-digit' }) }} ·</span>
-      <span class="ui-dot" :class="[tone ? `ui-dot--${tone}` : '', { 'ui-dot--live': race.status === 'ongoing' || race.status === 'registration_open' }]"></span>
-      <span>{{ statusLabel(t, race.status) }}</span>
-      <span v-if="registered" class="ui-chip ui-chip--green row__entered">{{ t('home.calendar.registered') }}</span>
-    </div>
+      <div class="row__tags">
+        <span v-if="race.car_class" class="ui-chip ui-chip--blue">{{ race.car_class }}</span>
+        <span v-if="race.is_team_event" class="ui-chip">{{ t('raceFilters.teamShort') }}</span>
+      </div>
 
-    <div class="row__fill">
-      <template v-if="race.game !== 'LMU'">
-        <span class="ui-num">{{ registeredCount(race) }}<small> / {{ race.max_pilots }}</small></span>
-        <span class="ui-meter"><span :style="{ '--value': `${fillPercent(race)}%` }"></span></span>
-      </template>
-      <span v-else class="row__nolimit">{{ t('home.calendar.noLimit') }}</span>
-    </div>
+      <div class="row__time">
+        <strong class="ui-num">{{ formatInTimeZone(race.datetime_start, { hour: '2-digit', minute: '2-digit' }) }}</strong>
+        <small><span class="row__end-label">{{ t('fields.registrationEnd') }}</span> <span class="row__end-date">{{ formatInTimeZone(race.datetime_end, { day: '2-digit', month: '2-digit' }) }}</span></small>
+      </div>
 
-    <span class="row__go" aria-hidden="true">
-      <ExternalLink v-if="external" :size="17" />
-      <ArrowRight v-else :size="17" />
-    </span>
+      <div class="row__status">
+        <span class="row__mobile-time ui-num">{{ formatInTimeZone(race.datetime_start, { hour: '2-digit', minute: '2-digit' }) }} ·</span>
+        <span class="ui-dot" :class="[tone ? `ui-dot--${tone}` : '', { 'ui-dot--live': race.status === 'ongoing' || race.status === 'registration_open' }]"></span>
+        <span class="row__status-label">{{ statusLabel(t, race.status) }}</span>
+        <span v-if="registered" class="ui-chip ui-chip--green row__entered">{{ t('home.calendar.registered') }}</span>
+      </div>
+
+      <div class="row__fill">
+        <template v-if="race.game !== 'LMU'">
+          <span class="ui-num">{{ registeredCount(race) }}<small> / {{ race.max_pilots }}</small></span>
+          <span class="ui-meter"><span :style="{ '--value': `${fillPercent(race)}%` }"></span></span>
+        </template>
+        <span v-else class="row__nolimit">{{ t('home.calendar.noLimit') }}</span>
+      </div>
+
+      <span class="row__go" aria-hidden="true">
+        <ExternalLink v-if="external" :size="17" />
+        <ArrowRight v-else :size="17" />
+      </span>
+    </div>
   </article>
 </template>
 
 <style scoped>
 .row {
-  display: grid;
-  grid-template-columns: 64px 132px minmax(0, 1.6fr) minmax(70px, auto) 96px minmax(150px, 0.9fr) 110px 40px;
-  align-items: center;
-  gap: 18px;
+  container: race-row / inline-size;
   padding: 10px 14px 10px 10px;
   border: 1px solid var(--c-line);
   border-radius: var(--r-lg);
@@ -125,6 +130,16 @@ function open(event) {
 
 .row.is-finished {
   background: color-mix(in srgb, var(--c-surface) 70%, transparent);
+}
+
+/* Fixed tracks keep every column aligned from card to card; only the name
+   flexes. Widths fit the longest copy: "Регистрация открыта" with its dot,
+   "Конец регистрации 00.00". */
+.row__grid {
+  display: grid;
+  grid-template-columns: 64px 132px minmax(0, 1fr) 88px 140px 168px 110px 40px;
+  align-items: center;
+  gap: 18px;
 }
 
 .row__date {
@@ -192,16 +207,21 @@ function open(event) {
   min-width: 0;
 }
 
+/* A long name takes a second line instead of being cut after a few letters. */
 .row__name a {
+  display: -webkit-box;
   overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   color: var(--c-text);
   font-family: var(--font-display);
   font-size: 15px;
   font-weight: 700;
+  line-height: 1.18;
+  overflow-wrap: break-word;
   text-decoration: none;
-  text-overflow: ellipsis;
   text-transform: uppercase;
-  white-space: nowrap;
 }
 
 .row__weather {
@@ -209,6 +229,13 @@ function open(event) {
   height: 22px;
   flex: 0 0 auto;
   object-fit: contain;
+}
+
+.row__meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 
 .row__sub {
@@ -219,15 +246,32 @@ function open(event) {
   white-space: nowrap;
 }
 
+/* The class moves under the name once its own column is gone. */
+.row__class {
+  display: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .row__tags {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  min-width: 0;
+}
+
+.row__tags .ui-chip {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .row__time {
   display: grid;
   gap: 2px;
+  min-width: 0;
 }
 
 .row__time strong {
@@ -236,22 +280,46 @@ function open(event) {
   font-weight: 600;
 }
 
+/* The label gives way before the date does. */
 .row__time small {
+  display: flex;
+  gap: 0.3em;
+  min-width: 0;
   color: var(--c-text-3);
   font-size: 11px;
   white-space: nowrap;
 }
 
+.row__end-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.row__end-date {
+  flex: 0 0 auto;
+}
+
+/* Dot and label on one line, the "you're entered" chip under the label. */
 .row__status {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 6px 9px;
+  min-width: 0;
   color: var(--c-text);
   font-size: 13.5px;
 }
 
+.row__status-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .row__entered {
+  grid-column: 2;
+  justify-self: start;
   min-height: 22px;
 }
 
@@ -297,30 +365,48 @@ function open(event) {
   transform: translateX(3px);
 }
 
-@media (max-width: 1240px) {
-  .row {
-    grid-template-columns: 58px 104px minmax(0, 1fr) 92px minmax(130px, auto) 40px;
+/* Thresholds are the card's content width: each step keeps the name at
+   150px or more. */
+@container race-row (max-width: 1039px) {
+  .row__grid {
+    grid-template-columns: 56px 104px minmax(0, 1fr) 136px 164px 92px 38px;
+    gap: 14px;
   }
 
-  .row__tags,
+  .row__tags {
+    display: none;
+  }
+
+  .row__class {
+    display: inline-flex;
+  }
+}
+
+@container race-row (max-width: 819px) {
+  .row__grid {
+    grid-template-columns: 56px minmax(0, 1fr) 136px 164px 38px;
+  }
+
+  .row__thumb,
   .row__fill {
     display: none;
   }
 }
 
-@media (max-width: 760px) {
-  .row {
+@container race-row (max-width: 599px) {
+  .row__grid {
     grid-template-columns: 54px minmax(0, 1fr) 30px;
     grid-template-areas:
       'date main go'
       'date meta go';
     gap: 6px 12px;
-    padding: 10px;
   }
 
   .row__thumb,
   .row__tags,
-  .row__fill {
+  .row__fill,
+  .row__class,
+  .row__time {
     display: none;
   }
 
@@ -334,17 +420,19 @@ function open(event) {
     grid-area: main;
   }
 
-  .row__time {
-    display: none;
-  }
-
   .row__mobile-time {
     display: inline;
   }
 
   .row__status {
+    display: flex;
+    flex-wrap: wrap;
     grid-area: meta;
     font-size: 12.5px;
+  }
+
+  .row__entered {
+    grid-column: auto;
   }
 
   .row__go {
@@ -355,6 +443,12 @@ function open(event) {
 
   .row__name a {
     font-size: 13.5px;
+  }
+}
+
+@media (max-width: 760px) {
+  .row {
+    padding: 10px;
   }
 }
 </style>

@@ -7,6 +7,7 @@ import { Maximize2, Minimize2, PlayCircle, Radio, X } from 'lucide-vue-next'
 import { api } from '../../api'
 import { safeHttpUrl } from '../../safeUrl'
 import { validTwitchParent } from '../../twitchEmbed'
+import LiquidGlass from '../../ui/fx/LiquidGlass.vue'
 
 const { t } = useI18n()
 const DEFAULT_STATUS = {
@@ -34,6 +35,8 @@ const position = ref({ x: 24, y: 120 })
 const pip = ref(null)
 const drag = ref(null)
 const dragged = ref(false)
+// Twitch drops old VOD thumbnails: a dead one leaves the screen's own backdrop.
+const thumbFailed = ref(false)
 let userMoved = false
 const previewStart = Math.floor(Math.random() * 900) + 15
 
@@ -50,7 +53,10 @@ const statusText = computed(() => {
   return t('twitch.channel')
 })
 const title = computed(() => status.value.title || (status.value.status === 'vod' ? t('twitch.latestVideo') : t('twitch.channel')))
-const style = computed(() => ({ transform: `translate3d(${position.value.x}px, ${position.value.y}px, 0)` }))
+// The position goes in `translate`, not `transform`: the `scale` the glass
+// swells with is applied on top of `transform`, so it scaled the offset too and
+// the pill slid away from under the pointer (by ~30px near the right edge).
+const style = computed(() => ({ translate: `${position.value.x}px ${position.value.y}px` }))
 
 function formatTime(total) {
   return `${Math.floor(total / 3600)}h${Math.floor((total % 3600) / 60)}m${total % 60}s`
@@ -147,10 +153,19 @@ function onResize() {
   else placeDefault()
 }
 
+// The pill grows once the status arrives ("Канал" turns into "Последняя
+// запись") and when fonts load; it was placed for its first width and ran
+// off the right edge. Any change of its size places it again.
+let sizeObserver = null
+
 onMounted(async () => {
   window.addEventListener('keydown', onKeydown)
   window.addEventListener('resize', onResize)
   placeDefault()
+  sizeObserver = new ResizeObserver(() => {
+    if (!drag.value) onResize()
+  })
+  if (pip.value) sizeObserver.observe(pip.value)
   try {
     status.value = { ...DEFAULT_STATUS, ...(await api('/twitch/status')) }
   } catch {
@@ -159,6 +174,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  sizeObserver?.disconnect()
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('resize', onResize)
   window.removeEventListener('pointermove', onDrag)
@@ -169,7 +185,7 @@ onBeforeUnmount(() => {
   <Teleport to="body">
     <div
       ref="pip"
-      class="pip ui-glass ui-glass--strong"
+      class="pip"
       :class="{ 'is-collapsed': collapsed, 'is-live': status.is_live, 'is-dragging': drag }"
       role="button"
       tabindex="0"
@@ -180,6 +196,9 @@ onBeforeUnmount(() => {
       @keydown.space.prevent="viewerOpen = true"
       @pointerdown="startDrag"
     >
+      <!-- Regular glass, as iOS uses under words: the backdrop is softened so
+           the label wins over whatever passes behind, the rim still bends it. -->
+      <LiquidGlass :bezel="collapsed ? 15 : 14" :blur="4" :lit="Boolean(drag)" />
       <span class="pip__head">
         <span class="pip__badge" :class="{ 'is-live': status.is_live }">
           <span class="ui-dot" :class="status.is_live ? 'ui-dot--red ui-dot--live' : ''"></span>{{ statusText }}
@@ -199,7 +218,7 @@ onBeforeUnmount(() => {
       </span>
       <span v-if="!collapsed" class="pip__screen">
         <iframe v-if="canPreview" :src="embedSrc({ preview: true })" title="BMRL Twitch preview" allow="autoplay; fullscreen; picture-in-picture" scrolling="no"></iframe>
-        <img v-else-if="status.thumbnail_url" :src="status.thumbnail_url" alt="" />
+        <img v-else-if="status.thumbnail_url && !thumbFailed" :src="status.thumbnail_url" alt="" @error="thumbFailed = true" />
         <span class="pip__play"><PlayCircle :size="38" /></span>
       </span>
       <strong v-if="!collapsed" class="pip__title">{{ title }}</strong>
@@ -231,6 +250,8 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+/* Clear liquid glass (ui/fx/LiquidGlass.vue): no plate of its own, the page
+   shows through and bends at the rim; depth comes from a soft drop shadow. */
 .pip {
   position: fixed;
   top: 0;
@@ -241,21 +262,41 @@ onBeforeUnmount(() => {
   width: 380px;
   max-width: calc(100vw - 32px);
   padding: 8px;
-  border-radius: 20px;
-  box-shadow: var(--shadow-2);
+  border-radius: 24px;
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.14),
+    0 10px 30px rgba(0, 0, 0, 0.22);
   cursor: grab;
+  isolation: isolate;
   touch-action: none;
   user-select: none;
-  transition: width 420ms var(--ease-ios), box-shadow var(--dur-2);
+  transition: width 420ms var(--ease-ios), box-shadow var(--dur-3) var(--ease-out), scale 420ms var(--ease-spring);
 }
 
+:root[data-theme='light'] .pip {
+  box-shadow:
+    0 1px 3px rgba(16, 36, 84, 0.08),
+    0 10px 30px rgba(16, 36, 84, 0.14);
+}
+
+.pip > :not(.liquid-glass) {
+  position: relative;
+  z-index: 1;
+}
+
+/* As on iOS, glass does not move under a hovering pointer; held, it swells
+   a little, lifts and its rim lights up, then springs back. */
 .pip.is-dragging {
   cursor: grabbing;
-  transition: none;
+  scale: 1.045;
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.16),
+    0 18px 44px rgba(0, 0, 0, 0.28);
 }
 
 .pip.is-collapsed {
   width: max-content;
+  padding: 6px;
   border-radius: var(--r-pill);
 }
 
@@ -266,7 +307,10 @@ onBeforeUnmount(() => {
 }
 
 .pip.is-live {
-  box-shadow: var(--shadow-2), 0 0 0 1px color-mix(in srgb, var(--bm-red) 40%, transparent);
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.12),
+    0 14px 34px rgba(0, 0, 0, 0.26),
+    0 0 26px color-mix(in srgb, var(--bm-red) 28%, transparent);
 }
 
 .pip__head {
@@ -275,13 +319,23 @@ onBeforeUnmount(() => {
   gap: 8px;
 }
 
+/* The status is a drop of Twitch colour inside the glass: tinted, lit along
+   its top edge, no flat fill. */
 .pip__badge {
+  --tint: #9146ff;
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 5px 10px;
+  padding: 6px 11px;
   border-radius: var(--r-pill);
-  background: color-mix(in srgb, #9146ff 22%, transparent);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--tint) 34%, transparent),
+    color-mix(in srgb, var(--tint) 16%, transparent)
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 0 0 1px color-mix(in srgb, var(--tint) 38%, transparent);
   color: var(--c-text);
   font-family: var(--font-mono);
   font-size: 10.5px;
@@ -292,14 +346,15 @@ onBeforeUnmount(() => {
 }
 
 .pip__badge.is-live {
-  background: color-mix(in srgb, var(--bm-red) 22%, transparent);
+  --tint: var(--bm-red);
 }
 
 .pip__mini-title {
   flex: 1 1 auto;
-  color: var(--c-text-2);
+  color: var(--c-text);
   font-size: 13px;
   font-weight: 600;
+  text-shadow: 0 1px 2px light-dark(rgba(255, 255, 255, 0.6), rgba(0, 0, 0, 0.45));
 }
 
 .pip__toggle {
@@ -308,11 +363,25 @@ onBeforeUnmount(() => {
   width: 30px;
   height: 30px;
   margin-left: auto;
-  border: 1px solid var(--c-line);
+  border: 0;
   border-radius: 50%;
-  background: var(--c-sunken);
+  background: light-dark(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.07));
+  box-shadow:
+    inset 0 1px 0 light-dark(#fff, rgba(255, 255, 255, 0.2)),
+    inset 0 0 0 1px light-dark(rgba(16, 36, 84, 0.1), rgba(255, 255, 255, 0.1));
   color: var(--c-text-2);
   cursor: pointer;
+  transition: background-color var(--dur-2), color var(--dur-2), scale var(--dur-3) var(--ease-spring);
+}
+
+.pip__toggle:hover {
+  background: light-dark(rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.16));
+  color: var(--c-text);
+  scale: 1.08;
+}
+
+.pip__toggle:active {
+  scale: 0.92;
 }
 
 .pip__screen {
@@ -320,8 +389,16 @@ onBeforeUnmount(() => {
   display: block;
   aspect-ratio: 16 / 9;
   overflow: hidden;
-  border-radius: 14px;
+  border-radius: 15px;
   background: radial-gradient(70% 70% at 50% 40%, #2a1858, #0a0614);
+  box-shadow: 0 0 0 1px light-dark(rgba(16, 36, 84, 0.08), rgba(255, 255, 255, 0.08));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pip,
+  .pip__toggle {
+    scale: none !important;
+  }
 }
 
 .pip__screen iframe,
@@ -347,7 +424,8 @@ onBeforeUnmount(() => {
 }
 
 .pip__title {
-  padding: 0 4px 2px;
+  padding: 0 6px 4px;
+  text-shadow: 0 1px 2px light-dark(rgba(255, 255, 255, 0.6), rgba(0, 0, 0, 0.45));
   overflow: hidden;
   font-size: 13px;
   text-overflow: ellipsis;
