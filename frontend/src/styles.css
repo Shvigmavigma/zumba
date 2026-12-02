@@ -12755,8 +12755,8 @@ textarea::placeholder {
 
 /* BMRL blue theme refresh */
 :root {
-  --brand-blue: #1652D8;
-  --brand-blue-deep: #0D2F8F;
+  --brand-blue: var(--bm-blue);
+  --brand-blue-deep: var(--bm-blue-deep);
   --bg: #f7faff;
   --bg-top: #ffffff;
   --bg-bottom: #eaf1ff;
@@ -12770,11 +12770,11 @@ textarea::placeholder {
   --primary-strong: var(--brand-blue-deep);
   --accent: var(--brand-blue);
   --glass: rgba(255, 255, 255, 0.92);
-  --shadow: 0 18px 42px rgba(13, 47, 143, 0.12);
+  --shadow: 0 18px 42px color-mix(in srgb, var(--bm-blue-deep) 12%, transparent);
   --race-surface: rgba(255, 255, 255, 0.96);
   --race-surface-strong: color-mix(in srgb, var(--brand-blue) 8%, #ffffff);
-  --race-line: rgba(22, 82, 216, 0.18);
-  --race-warn: rgba(13, 47, 143, 0.14);
+  --race-line: color-mix(in srgb, var(--bm-blue) 18%, transparent);
+  --race-warn: color-mix(in srgb, var(--bm-blue-deep) 14%, transparent);
 }
 
 :root[data-theme='dark'] {
@@ -12794,15 +12794,15 @@ textarea::placeholder {
   --shadow: 0 18px 42px rgba(0, 0, 0, 0.34);
   --race-surface: rgba(5, 9, 20, 0.95);
   --race-surface-strong: color-mix(in srgb, var(--brand-blue) 14%, #050914);
-  --race-line: rgba(22, 82, 216, 0.24);
-  --race-warn: rgba(13, 47, 143, 0.18);
+  --race-line: color-mix(in srgb, var(--bm-blue) 24%, transparent);
+  --race-warn: color-mix(in srgb, var(--bm-blue-deep) 18%, transparent);
 }
 
 body,
 :root[data-theme='dark'] body {
   background:
-    linear-gradient(116deg, transparent 0 18%, rgba(22, 82, 216, 0.16) 18% calc(18% + 2px), transparent calc(18% + 2px) 100%),
-    linear-gradient(116deg, transparent 0 84%, rgba(13, 47, 143, 0.14) 84% calc(84% + 2px), transparent calc(84% + 2px) 100%),
+    linear-gradient(116deg, transparent 0 18%, color-mix(in srgb, var(--bm-blue) 16%, transparent) 18% calc(18% + 2px), transparent calc(18% + 2px) 100%),
+    linear-gradient(116deg, transparent 0 84%, color-mix(in srgb, var(--bm-blue-deep) 14%, transparent) 84% calc(84% + 2px), transparent calc(84% + 2px) 100%),
     linear-gradient(180deg, color-mix(in srgb, var(--bg-top) 86%, transparent), color-mix(in srgb, var(--bg-bottom) 88%, transparent)),
     linear-gradient(180deg, var(--bg-top), var(--bg-bottom));
   background-attachment: fixed, fixed, fixed, fixed;
@@ -12814,8 +12814,8 @@ body,
 
 :root[data-theme='dark'] body {
   background:
-    linear-gradient(116deg, transparent 0 18%, rgba(22, 82, 216, 0.18) 18% calc(18% + 2px), transparent calc(18% + 2px) 100%),
-    linear-gradient(116deg, transparent 0 84%, rgba(13, 47, 143, 0.18) 84% calc(84% + 2px), transparent calc(84% + 2px) 100%),
+    linear-gradient(116deg, transparent 0 18%, color-mix(in srgb, var(--bm-blue) 18%, transparent) 18% calc(18% + 2px), transparent calc(18% + 2px) 100%),
+    linear-gradient(116deg, transparent 0 84%, color-mix(in srgb, var(--bm-blue-deep) 18%, transparent) 84% calc(84% + 2px), transparent calc(84% + 2px) 100%),
     linear-gradient(180deg, rgba(0, 0, 0, 0.2), rgba(2, 4, 10, 0.86)),
     linear-gradient(180deg, var(--bg-top), var(--bg-bottom));
   background-attachment: fixed, fixed, fixed, fixed;
@@ -12837,7 +12837,7 @@ body,
 .brand {
   border-color: color-mix(in srgb, var(--brand-blue) 62%, var(--border));
   background: linear-gradient(135deg, var(--brand-blue), var(--brand-blue-deep));
-  box-shadow: 0 14px 30px rgba(13, 47, 143, 0.24);
+  box-shadow: 0 14px 30px color-mix(in srgb, var(--bm-blue-deep) 24%, transparent);
 }
 
 .brand-logo {
@@ -12881,7 +12881,7 @@ select,
   border-color: var(--brand-blue);
   background: linear-gradient(135deg, var(--brand-blue), var(--brand-blue-deep));
   color: #ffffff;
-  box-shadow: 0 10px 22px rgba(13, 47, 143, 0.18);
+  box-shadow: 0 10px 22px color-mix(in srgb, var(--bm-blue-deep) 18%, transparent);
 }
 
 .button:not(.primary):not(.danger):hover,
@@ -13048,7 +13048,7 @@ select,
 
 .banner {
   border-color: color-mix(in srgb, var(--brand-blue) 42%, var(--border));
-  box-shadow: 0 16px 34px rgba(13, 47, 143, 0.14);
+  box-shadow: 0 16px 34px color-mix(in srgb, var(--bm-blue-deep) 14%, transparent);
 }
 
 .race-status-finished {
@@ -13101,8 +13101,8 @@ select,
 /* Theme-specific BMRL logo, no photo layer in the page background */
 body {
   background:
-    linear-gradient(116deg, transparent 0 84%, rgba(22, 82, 216, 0.1) 84% calc(84% + 1px), transparent calc(84% + 1px) 100%),
-    linear-gradient(116deg, transparent 0 84%, rgba(13, 47, 143, 0.14) 84% calc(84% + 2px), transparent calc(84% + 2px) 100%),
+    linear-gradient(116deg, transparent 0 84%, color-mix(in srgb, var(--bm-blue) 10%, transparent) 84% calc(84% + 1px), transparent calc(84% + 1px) 100%),
+    linear-gradient(116deg, transparent 0 84%, color-mix(in srgb, var(--bm-blue-deep) 14%, transparent) 84% calc(84% + 2px), transparent calc(84% + 2px) 100%),
     linear-gradient(180deg, var(--bg-top), var(--bg-bottom));
   background-attachment: fixed, fixed, fixed;
   background-position: center, center, center;
@@ -13112,8 +13112,8 @@ body {
 
 :root[data-theme='dark'] body {
   background:
-    linear-gradient(116deg, transparent 0 84%, rgba(22, 82, 216, 0.13) 84% calc(84% + 1px), transparent calc(84% + 1px) 100%),
-    linear-gradient(116deg, transparent 0 84%, rgba(13, 47, 143, 0.18) 84% calc(84% + 2px), transparent calc(84% + 2px) 100%),
+    linear-gradient(116deg, transparent 0 84%, color-mix(in srgb, var(--bm-blue) 13%, transparent) 84% calc(84% + 1px), transparent calc(84% + 1px) 100%),
+    linear-gradient(116deg, transparent 0 84%, color-mix(in srgb, var(--bm-blue-deep) 18%, transparent) 84% calc(84% + 2px), transparent calc(84% + 2px) 100%),
     linear-gradient(180deg, var(--bg-top), var(--bg-bottom));
   background-attachment: fixed, fixed, fixed;
   background-position: center, center, center;
@@ -13127,7 +13127,7 @@ body {
   padding: 6px 10px;
   background: var(--panel);
   border-color: color-mix(in srgb, var(--brand-blue) 48%, var(--border));
-  box-shadow: 0 12px 26px rgba(13, 47, 143, 0.16);
+  box-shadow: 0 12px 26px color-mix(in srgb, var(--bm-blue-deep) 16%, transparent);
 }
 
 :root[data-theme='dark'] .brand {
@@ -13233,7 +13233,7 @@ body {
   --panel-muted: #f4f7fd;
   --border: #d7e2f5;
   --muted: #34435d;
-  --shadow: 0 10px 24px rgba(13, 47, 143, 0.08);
+  --shadow: 0 10px 24px color-mix(in srgb, var(--bm-blue-deep) 8%, transparent);
   --layout-gap: 24px;
   --main-menu-side-width: clamp(188px, 13.5vw, 260px);
   --main-menu-top-height: clamp(196px, 13.2vw, 242px);
@@ -13266,9 +13266,9 @@ select {
 body,
 :root[data-theme='dark'] body {
   background:
-    linear-gradient(116deg, transparent 0 18%, rgba(22, 82, 216, 0.12) 18% calc(18% + 1px), transparent calc(18% + 1px) 100%),
-    linear-gradient(116deg, transparent 0 84%, rgba(13, 47, 143, 0.12) 84% calc(84% + 1px), transparent calc(84% + 1px) 100%),
-    repeating-linear-gradient(90deg, transparent 0 150px, rgba(22, 82, 216, 0.055) 150px 151px),
+    linear-gradient(116deg, transparent 0 18%, color-mix(in srgb, var(--bm-blue) 12%, transparent) 18% calc(18% + 1px), transparent calc(18% + 1px) 100%),
+    linear-gradient(116deg, transparent 0 84%, color-mix(in srgb, var(--bm-blue-deep) 12%, transparent) 84% calc(84% + 1px), transparent calc(84% + 1px) 100%),
+    repeating-linear-gradient(90deg, transparent 0 150px, color-mix(in srgb, var(--bm-blue) 5.5%, transparent) 150px 151px),
     linear-gradient(180deg, var(--bg-top), var(--bg-bottom));
   background-attachment: fixed, fixed, fixed, fixed;
   background-position: center;
@@ -13277,9 +13277,9 @@ body,
 
 :root[data-theme='dark'] body {
   background:
-    linear-gradient(116deg, transparent 0 18%, rgba(22, 82, 216, 0.08) 18% calc(18% + 1px), transparent calc(18% + 1px) 100%),
-    linear-gradient(116deg, transparent 0 84%, rgba(22, 82, 216, 0.07) 84% calc(84% + 1px), transparent calc(84% + 1px) 100%),
-    repeating-linear-gradient(90deg, transparent 0 150px, rgba(22, 82, 216, 0.03) 150px 151px),
+    linear-gradient(116deg, transparent 0 18%, color-mix(in srgb, var(--bm-blue) 8%, transparent) 18% calc(18% + 1px), transparent calc(18% + 1px) 100%),
+    linear-gradient(116deg, transparent 0 84%, color-mix(in srgb, var(--bm-blue) 7%, transparent) 84% calc(84% + 1px), transparent calc(84% + 1px) 100%),
+    repeating-linear-gradient(90deg, transparent 0 150px, color-mix(in srgb, var(--bm-blue) 3%, transparent) 150px 151px),
     linear-gradient(180deg, var(--bg-top), var(--bg-bottom));
 }
 
@@ -13716,7 +13716,7 @@ body,
   border-color: color-mix(in srgb, var(--brand-blue) 36%, var(--border));
   background:
     linear-gradient(180deg, color-mix(in srgb, var(--brand-blue) 7%, var(--panel)), var(--panel));
-  box-shadow: 0 16px 34px rgba(13, 47, 143, 0.16);
+  box-shadow: 0 16px 34px color-mix(in srgb, var(--bm-blue-deep) 16%, transparent);
 }
 
 :root[data-theme='dark'] .twitch-floating-widget {
@@ -14024,7 +14024,7 @@ body,
 
 :root[data-theme='light'] .main-news-strip .news-dot.is-active::after {
   background: var(--brand-blue);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand-blue) 20%, transparent), 0 6px 14px rgba(13, 47, 143, 0.18);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand-blue) 20%, transparent), 0 6px 14px color-mix(in srgb, var(--bm-blue-deep) 18%, transparent);
 }
 
 @media (max-width: 700px) {

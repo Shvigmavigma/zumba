@@ -215,12 +215,12 @@ watch([activeTab, selectedGame], drawChart)
               <svg class="chart__svg" :viewBox="`0 0 ${CHART_W} ${CHART_H}`" preserveAspectRatio="none" role="img" :aria-label="t('profile.statsRatingChart')">
                 <defs>
                   <linearGradient id="stats-rating-fill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="#1652d8" stop-opacity="0.38" />
-                    <stop offset="100%" stop-color="#1652d8" stop-opacity="0" />
+                    <stop offset="0%" style="stop-color: var(--bm-blue)" stop-opacity="0.38" />
+                    <stop offset="100%" style="stop-color: var(--bm-blue)" stop-opacity="0" />
                   </linearGradient>
                   <linearGradient id="stats-rating-line" x1="0" y1="0" x2="1" y2="0">
-                    <stop offset="0%" stop-color="#3c74f6" />
-                    <stop offset="100%" stop-color="#4fd8ea" />
+                    <stop offset="0%" style="stop-color: var(--bm-blue-bright)" />
+                    <stop offset="100%" style="stop-color: var(--bm-cyan)" />
                   </linearGradient>
                 </defs>
                 <line v-for="line in [0, 45, 90, 135, 180]" :key="line" class="chart__grid" x1="0" :y1="line" :x2="CHART_W" :y2="line" />
@@ -443,7 +443,7 @@ watch([activeTab, selectedGame], drawChart)
   stroke-linecap: round;
   stroke-width: 3;
   vector-effect: non-scaling-stroke;
-  filter: drop-shadow(0 4px 10px rgba(22, 82, 216, 0.5));
+  filter: drop-shadow(0 4px 10px color-mix(in srgb, var(--bm-blue) 50%, transparent));
 }
 
 .chart__point {

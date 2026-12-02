@@ -100,7 +100,7 @@ const SPARK_COUNT = 9
  */
 export const vSpark = {
   mounted(el, binding) {
-    const color = binding.value || '#8db1ff'
+    const color = binding.value || 'var(--c-accent-text)'
     bind(el, {
       click: (event) => {
         if (prefersReducedMotion()) return
