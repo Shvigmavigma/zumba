@@ -109,7 +109,16 @@ async def positions(websocket: WebSocket, server_id: Literal["1", "2"] = "1"):
                     pos = data.get("Pos") or {}
                     x, z = pos.get("X"), pos.get("Z")
                     if isinstance(x, (int, float)) and isinstance(z, (int, float)) and math.isfinite(x) and math.isfinite(z):
-                        await websocket.send_json({"slot": data.get("CarID"), "x": x, "z": z})
+                        update = {"slot": data.get("CarID"), "x": x, "z": z}
+                        # Where the car is on its lap (0..1 along the track) and
+                        # when this update arrived: the page times mini sectors
+                        # from these. The time is taken here, next to the source,
+                        # so the hop to the browser does not blur it.
+                        spline = data.get("NormalisedSplinePos")
+                        if isinstance(spline, (int, float)) and not isinstance(spline, bool) and math.isfinite(spline):
+                            update["s"] = round(min(max(float(spline), 0.0), 1.0), 6)
+                            update["t"] = round(time() * 1000)
+                        await websocket.send_json(update)
     except (WebSocketDisconnect, websockets.exceptions.WebSocketException, OSError, ValueError, TypeError, KeyError):
         pass
     finally:
@@ -124,15 +133,94 @@ def splits(values):
     return [(values.get(str(i)) or {}).get("SplitTime", 0) / 1_000_000 for i in range(3)]
 
 
+# Mini sectors, as on F1 timing screens: each sector is cut into this many
+# equal stretches of track, and the page colours each stretch of a lap by how
+# it compares with the driver's and the session's best.
+MINI_PER_SECTOR = 8
+
+
+def lap_profile(car):
+    """Points (share of the lap, ms into the lap) of a car's best lap.
+
+    The server manager keeps the best lap as time-in-lap at fixed steps along
+    the track (BestLapMiniSectors, 500 of them). Its time unit is not
+    documented, so it is read against the lap time: the last step lands next
+    to the lap time in ms, µs or ns.
+    """
+    best = (car.get("BestLap") or 0) / 1_000_000
+    profile = car.get("BestLapMiniSectors")
+    if not (best > 0) or not isinstance(profile, list) or len(profile) < 10:
+        return None
+    raw = [item.get("TimeInLap") if isinstance(item, dict) else None for item in profile]
+    known = [value for value in raw if isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0]
+    if len(known) < len(raw) * 0.6:
+        return None
+    ratio = max(known) / best
+    unit = min((1.0, 1e3, 1e6), key=lambda scale: abs(math.log10(ratio / scale)))
+    steps = len(raw)
+    points = [(0.0, 0.0)]
+    for index, value in enumerate(raw):
+        if index and isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0:
+            ms = value / unit
+            if ms > points[-1][1] and ms < best:
+                points.append((index / steps, ms))
+    points.append((1.0, best))
+    return points
+
+
+def time_at(points, share):
+    """ms into the lap at a share of the lap, between the profile's points."""
+    for (s0, t0), (s1, t1) in zip(points, points[1:]):
+        if share <= s1:
+            return t0 + (t1 - t0) * ((share - s0) / (s1 - s0) if s1 > s0 else 0)
+    return points[-1][1]
+
+
+def share_at(points, ms):
+    """Share of the lap at a time into it: where a sector line lies."""
+    for (s0, t0), (s1, t1) in zip(points, points[1:]):
+        if ms <= t1:
+            return s0 + (s1 - s0) * ((ms - t0) / (t1 - t0) if t1 > t0 else 0)
+    return 1.0
+
+
+def mini_bounds(cars):
+    """Where the mini sectors start and end, as shares of the lap.
+
+    The sector lines are found on the best lap the server knows (its profile
+    and its sector times); without one the lap is cut in thirds.
+    """
+    lines = [1 / 3, 2 / 3]
+    reference = min((car for car in cars if car.get("profile")), key=lambda car: car["best"], default=None)
+    if reference:
+        first, second, _ = reference["bestSectors"]
+        if first > 0 and second > 0:
+            found = [share_at(reference["profile"], first), share_at(reference["profile"], first + second)]
+            if 0 < found[0] < found[1] < 1:
+                lines = found
+    edges = [0.0, *lines, 1.0]
+    bounds = []
+    for start, end in zip(edges, edges[1:]):
+        bounds += [start + (end - start) * step / MINI_PER_SECTOR for step in range(MINI_PER_SECTOR)]
+    return [round(value, 6) for value in [*bounds, 1.0]]
+
+
+def mini_times(points, bounds):
+    return [round(time_at(points, b) - time_at(points, a)) for a, b in zip(bounds, bounds[1:])]
+
+
 def public_driver(driver, online):
     info = driver["CarInfo"]
     car = (driver.get("Cars") or {}).get(info.get("CarModel")) or {}
     pos = driver.get("LastPos") or {}
+    spline = driver.get("NormalisedSplinePos")
     return {
         "name": info.get("DriverName"), "car": info.get("CarName") or info.get("CarModel"),
+        "number": info.get("RaceNumber"),
         "slot": info.get("CarID"), "position": driver.get("Position"), "online": online,
         "laps": driver.get("TotalNumLaps"), "pit": driver.get("IsInPits"),
         "x": pos.get("X"), "z": pos.get("Z"),
+        "s": spline if isinstance(spline, (int, float)) and not isinstance(spline, bool) and math.isfinite(spline) else None,
         "last": (car.get("LastLap") or 0) / 1_000_000, "best": (car.get("BestLap") or 0) / 1_000_000,
         "current": splits(car.get("CurrentLapSplits")), "bestSectors": splits(car.get("BestLapSplits")),
         "personalSectors": splits(car.get("BestSplits")),
@@ -140,7 +228,25 @@ def public_driver(driver, online):
             {"session": bool(item.get("IsBest")), "personal": bool(item.get("IsDriversBest")), "cuts": bool(item.get("Cuts"))}
             for item in ((car.get("CurrentLapSplits") or {}).get(str(i)) or {} for i in range(3))
         ],
+        "profile": lap_profile(car),
     }
+
+
+def with_mini_sectors(drivers):
+    """Each driver's best lap cut into mini sectors, and the session's best of each.
+
+    The profiles themselves stay on the server; the page gets 24 numbers a
+    driver.
+    """
+    bounds = mini_bounds(drivers)
+    session_best = [None] * (len(bounds) - 1)
+    for driver in drivers:
+        profile = driver.pop("profile", None)
+        driver["miniBest"] = mini_times(profile, bounds) if profile else None
+        for index, value in enumerate(driver["miniBest"] or []):
+            if value > 0 and (session_best[index] is None or value < session_best[index]):
+                session_best[index] = value
+    return {"bounds": bounds, "perSector": MINI_PER_SECTOR, "best": session_best}
 
 
 async def refresh(previous, server_id="1"):
@@ -156,8 +262,10 @@ async def refresh(previous, server_id="1"):
             raise ValueError("No active track")
         drivers = [public_driver(d, online) for key, online in (("ConnectedDrivers", True), ("DisconnectedDrivers", False))
                    for d in (raw.get(key) or []) if not d["CarInfo"].get("IsSpectator")]
+        minis = with_mini_sectors(drivers)
         session = {"track": raw["Track"], "layout": raw.get("TrackConfig") or "", "name": raw.get("Name"),
                    "air": raw.get("AmbientTemp"), "road": raw.get("RoadTemp"), "weather": raw.get("WeatherGraphics"), "drivers": drivers,
+                   "minis": minis,
                    "durationMinutes": raw.get("Time"), "elapsedMs": raw.get("ElapsedMilliseconds"),
                    "waitSeconds": raw.get("WaitTime"), "laps": raw.get("Laps")}
         return {"active": True, "stale": False, "session": session, "updated": time(), "retryAt": time() + 16}
