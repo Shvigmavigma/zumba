@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted } from 'vue'
+import { computed, defineAsyncComponent, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { Moon, Sun } from 'lucide-vue-next'
@@ -16,6 +16,10 @@ import CommandPalette from './shell/CommandPalette.vue'
 import MobileTabBar from './shell/MobileTabBar.vue'
 import { syncPreferences, toggleTheme } from './shell/preferences'
 import ThemePilot from './shell/ThemePilot.vue'
+import { loadSeason, season } from './winter/season'
+
+// The winter dress is a separate chunk, fetched only while winter mode is on.
+const WinterLayer = defineAsyncComponent(() => import('./winter/WinterLayer.vue'))
 
 const { t, locale } = useI18n()
 const route = useRoute()
@@ -48,12 +52,14 @@ function prepareDevice() {
 
 onMounted(() => {
   ensureBrandingSettings().catch(() => {})
+  loadSeason()
   refreshSession().finally(prepareDevice)
 })
 </script>
 
 <template>
   <AmbientBackground />
+  <WinterLayer v-if="season.winter && !isStandaloneCompetition" />
   <InkFilters />
 
   <div v-if="isStandaloneCompetition" class="standalone">

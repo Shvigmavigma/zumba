@@ -15,7 +15,7 @@ from app.db import get_session
 from app.deps import require_admin, require_news_editor
 from app.models import AppSetting, User
 from app.rate_limit import limiter, set_request_limits
-from app.schemas import BrandingSettingsRead, BrandingSettingsUpdate, DonationSettingsRead, DonationSettingsUpdate, LicenseSettingsRead, LicenseSettingsUpdate, NewsSettingsRead, NewsSettingsUpdate, SystemSettingsRead, SystemSettingsUpdate, WeatherSettingsRead
+from app.schemas import BrandingSettingsRead, BrandingSettingsUpdate, DonationSettingsRead, DonationSettingsUpdate, LicenseSettingsRead, LicenseSettingsUpdate, NewsSettingsRead, NewsSettingsUpdate, SeasonSettingsRead, SeasonSettingsUpdate, SystemSettingsRead, SystemSettingsUpdate, WeatherSettingsRead
 from app.services import DEFAULT_RATING_CHANGE_COEFFICIENT, recalculate_all_ratings
 
 
@@ -28,6 +28,7 @@ BRANDING_SETTINGS_KEY = "branding_settings"
 SYSTEM_SETTINGS_KEY = "system_settings"
 NEWS_SETTINGS_KEY = "news_settings"
 WEATHER_SETTINGS_KEY = "weather_settings"
+SEASON_SETTINGS_KEY = "season_settings"
 LOGO_UPLOAD_DIR = Path(settings.upload_dir) / "logos"
 BRANDING_DIR = Path(settings.branding_dir)
 BRANDING_METADATA_FILE = BRANDING_DIR / "site.env"
@@ -530,6 +531,48 @@ async def update_system_settings(
     await recalculate_all_ratings(session)
     await session.commit()
     return normalized
+
+
+WINTER_PALETTES = ("blue", "red", "xmas")
+
+
+def season_settings_from_value(value: dict | None) -> SeasonSettingsRead:
+    value = value if isinstance(value, dict) else {}
+    raw = value.get("winter_mode", False)
+    winter = raw.strip().lower() in {"1", "true", "yes", "on"} if isinstance(raw, str) else bool(raw)
+    palette = value.get("winter_palette")
+    return SeasonSettingsRead(winter_mode=winter, winter_palette=palette if palette in WINTER_PALETTES else "blue")
+
+
+# The seasonal dress is its own setting, not part of the system settings:
+# saving those recalculates every rating, and a decoration must not.
+@router.get("/season", response_model=SeasonSettingsRead)
+@limiter.limit("600/minute")
+async def get_season_settings(request: Request, session: AsyncSession = Depends(get_session)):
+    setting = await session.get(AppSetting, SEASON_SETTINGS_KEY)
+    return season_settings_from_value(setting.value if setting is not None else None)
+
+
+@router.patch("/season", response_model=SeasonSettingsRead)
+@limiter.limit("20/minute")
+async def update_season_settings(
+    payload: SeasonSettingsUpdate,
+    request: Request,
+    _: User = Depends(require_admin),
+    session: AsyncSession = Depends(get_session),
+):
+    setting = await session.get(AppSetting, SEASON_SETTINGS_KEY)
+    # Either field may come alone (the switch, or the palette): keep the other.
+    value = {
+        **season_settings_from_value(setting.value if setting is not None else None).model_dump(),
+        **payload.model_dump(exclude_none=True),
+    }
+    if setting is None:
+        session.add(AppSetting(key=SEASON_SETTINGS_KEY, value=value))
+    else:
+        setting.value = value
+    await session.commit()
+    return season_settings_from_value(value)
 
 
 @router.get("/licenses", response_model=LicenseSettingsRead)

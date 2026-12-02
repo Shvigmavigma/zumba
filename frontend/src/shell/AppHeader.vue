@@ -3,7 +3,7 @@
 // glides between links (Motion shared layout); a softer pill follows hover.
 // Links that don't fit collapse into "More"; the bar tucks away while
 // scrolling down and returns on the way up.
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { motion } from 'motion-v'
@@ -17,6 +17,11 @@ import { state } from '../store'
 import { servers } from '../liveTiming'
 import { openPalette } from './commandPalette'
 import { useNavigation } from './useNavigation'
+import { redWinter, season } from '../winter/season'
+
+// Winter: snow on the bar and icicles under it (loaded only then).
+const HeaderFrost = defineAsyncComponent(() => import('../winter/HeaderFrost.vue'))
+const SantaHat = defineAsyncComponent(() => import('../winter/SantaHat.vue'))
 
 const { t } = useI18n()
 const route = useRoute()
@@ -122,9 +127,12 @@ watch(() => route.fullPath, () => { hidden.value = false })
 <template>
   <header class="hdr" :class="{ 'is-hidden': hidden, 'is-scrolled': scrolled }">
     <div class="hdr__bar ui-glass">
+      <HeaderFrost v-if="season.winter" />
       <RouterLink class="hdr__brand" to="/" :aria-label="t('ui.nav.home')">
         <img class="hdr__logo hdr__logo--light" :src="brandingSettings.light_logo_url" alt="" />
         <img class="hdr__logo hdr__logo--dark" :src="brandingSettings.dark_logo_url" alt="" />
+        <!-- Red winter: the logo wears a Santa hat, as on the league's poster. -->
+        <span v-if="redWinter()" class="hdr__hat"><SantaHat /></span>
       </RouterLink>
 
       <nav ref="navContainer" class="hdr__nav" :aria-label="t('ui.nav.primary')" @mouseleave="hovered = null">
@@ -211,6 +219,7 @@ watch(() => route.fullPath, () => { hidden.value = false })
 }
 
 .hdr__brand {
+  position: relative;
   display: flex;
   flex: 0 0 auto;
   align-items: center;
@@ -221,6 +230,19 @@ watch(() => route.fullPath, () => { hidden.value = false })
   width: auto;
   height: 30px;
   object-fit: contain;
+}
+
+/* Red winter: a Santa hat on the logo's slashes, as on the league's poster;
+   it seats itself from --hat-avatar (winter/SantaHat.vue). The slashes turn
+   red with every other logo (design/base.css). */
+.hdr__hat {
+  --hat-avatar: 31px;
+  position: absolute;
+  top: 8px;
+  left: 6px;
+  width: var(--hat-avatar);
+  height: var(--hat-avatar);
+  pointer-events: none;
 }
 
 .hdr__logo--dark,
@@ -423,6 +445,13 @@ watch(() => route.fullPath, () => { hidden.value = false })
 
   .hdr__logo {
     height: 24px;
+  }
+
+  /* The hat follows the smaller logo. */
+  .hdr__hat {
+    --hat-avatar: 25px;
+    top: 10px;
+    left: 5px;
   }
 }
 

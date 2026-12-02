@@ -542,3 +542,17 @@ canvas {
     transform: translateX(100%);
   }
 }
+
+/* Winter, red and New Year palettes (tokens.css): the league's logo wherever it is shown
+   gets its blue slashes in the palette's red. hue-rotate turns the brand blue
+   into almost exactly the palette red (#d71f2c for #d4192c) and leaves the
+   white and black letters as they are, so no second logo is needed. */
+:root:is([data-palette='red'], [data-palette='xmas']) :is(.hdr__logo, .foot__logo, .lic__logo, .licence__logo, .standalone__logo) {
+  filter: hue-rotate(125deg) saturate(1.15);
+}
+
+/* New Year palette: accent labels in pine green, so a card's label and its
+   main action wear the season's two colours (red stays on the actions). */
+:root[data-palette='xmas'] .ui-eyebrow--accent {
+  color: var(--bm-cyan);
+}

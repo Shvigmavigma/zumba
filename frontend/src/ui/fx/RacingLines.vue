@@ -4,6 +4,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { animate, createDrawable, stagger, utils } from 'animejs'
 import { prefersReducedMotion } from '../motion/env'
+import { racingPaths } from './racingPaths'
 
 const props = defineProps({
   count: { type: Number, default: 14 },
@@ -12,15 +13,7 @@ const props = defineProps({
 })
 
 const svg = ref(null)
-const paths = Array.from({ length: props.count }, (_, index) => {
-  const y = 120 + index * 14
-  const bend = 140 + index * 6
-  return {
-    d: `M-80 ${y + 90} C 260 ${y - bend}, 520 ${y + bend * 0.9}, 820 ${y - 20} S 1180 ${y - bend * 0.55}, 1300 ${y - 10}`,
-    width: 0.6 + index * 0.06,
-    opacity: 0.06 + index * 0.022
-  }
-})
+const paths = racingPaths(props.count)
 let animations = []
 
 onMounted(() => {

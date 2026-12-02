@@ -2,7 +2,7 @@
 // Right-hand card next to the next race: the signed-in pilot's numbers and
 // their best licence, or a clear invitation to create an account. The card is
 // as tall as the race card beside it; the licence takes up the room left over.
-import { computed, onMounted } from 'vue'
+import { computed, defineAsyncComponent, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ArrowRight, Clock3, UserPlus } from 'lucide-vue-next'
 import ActivityRings from '../../ui/ActivityRings.vue'
@@ -13,6 +13,10 @@ import { ensureLicenseSettings } from '../../licenseSettings'
 import LicensePreview from '../auth/LicensePreview.vue'
 import { DEFAULT_LICENSE_TIERS, OVERALL_RATING_GAME, RATING_GAMES, formatPilotNumber, licenseProgress, pilotName, ratedGames, ratingForGame, ratingRaceCountForGame } from '../../pilotDisplay'
 import { state } from '../../store'
+import { season } from '../../winter/season'
+
+// In winter the pilot wears a Santa hat (loaded only then).
+const SantaHat = defineAsyncComponent(() => import('../../winter/SantaHat.vue'))
 
 const { t, tm } = useI18n()
 const MAX_SR = 30
@@ -29,8 +33,8 @@ const sr = computed(() => Number(user.value?.sr) || 0)
 const ratingIn = (game) => Number(ratingForGame(user.value, game)) || 0
 const bestGame = computed(() => ratedGames(user.value).reduce((best, game) => (ratingIn(game) > ratingIn(best) ? game : best)))
 const rings = computed(() => [
-  { value: license.value.progress, color: license.value.tier.color === '#64748b' ? '#3c74f6' : license.value.tier.color, label: t('fields.license') },
-  { value: sr.value / MAX_SR, color: '#4fd8ea', label: 'SR' }
+  { value: license.value.progress, color: license.value.tier.color === '#64748b' ? 'var(--bm-blue-bright)' : license.value.tier.color, label: t('fields.license') },
+  { value: sr.value / MAX_SR, color: 'var(--bm-cyan)', label: 'SR' }
 ])
 const joinSteps = computed(() => tm('home.join.steps'))
 // A guest sees the licence they would get, still blank: no name, number 000.
@@ -47,7 +51,10 @@ onMounted(ensureLicenseSettings)
     </header>
 
     <div class="snap__who">
-      <UserAvatar class="snap__avatar" :src="user.avatar_url" :color="user.avatar_color" :label="user.nickname || user.login" />
+      <span class="snap__avatar-box">
+        <UserAvatar class="snap__avatar" :src="user.avatar_url" :color="user.avatar_color" :label="user.nickname || user.login" />
+        <SantaHat v-if="season.winter" class="snap__hat" />
+      </span>
       <div class="snap__name">
         <strong>{{ user.nickname || user.login }}</strong>
         <span>{{ pilotName(user, user.login) }} · #{{ formatPilotNumber(user.pilot_number) }}</span>
@@ -63,7 +70,7 @@ onMounted(ensureLicenseSettings)
           <dd><CountUp :value="rating" /></dd>
         </div>
         <div>
-          <dt><i style="background: #4fd8ea"></i>SR</dt>
+          <dt><i style="background: var(--bm-cyan)"></i>SR</dt>
           <dd><CountUp :value="sr" :decimals="1" /></dd>
         </div>
         <div>
@@ -139,6 +146,14 @@ onMounted(ensureLicenseSettings)
 .snap__avatar {
   width: 68px;
   height: 68px;
+  flex: 0 0 auto;
+}
+
+/* The hat seats itself from the avatar's size (winter/SantaHat.vue). */
+.snap__avatar-box {
+  --hat-avatar: 68px;
+  position: relative;
+  display: block;
   flex: 0 0 auto;
 }
 

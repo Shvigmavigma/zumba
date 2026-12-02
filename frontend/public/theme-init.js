@@ -6,3 +6,14 @@ try {
 } catch (error) {
   document.documentElement.dataset.theme = 'dark'
 }
+// The winter dress and its palette as last seen (src/winter/season.js), so a
+// red winter page does not open blue and turn red a moment later.
+try {
+  if (localStorage.getItem('seasonWinter') === '1') {
+    document.documentElement.dataset.season = 'winter'
+    var savedPalette = localStorage.getItem('seasonPalette')
+    if (savedPalette === 'red' || savedPalette === 'xmas') document.documentElement.dataset.palette = savedPalette
+  }
+} catch (error) {
+  // No storage: the page dresses itself once the setting arrives.
+}

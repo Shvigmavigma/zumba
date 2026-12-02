@@ -286,7 +286,7 @@ watch(map, () => { mapShown.value = false })
     <header class="line"><h1 v-split>Live Timing</h1></header>
     <div class="servers">
       <div v-for="(server, index) in serverList" :key="server.id" v-reveal="{ delay: index * 120, y: 24 }" class="server-reveal">
-        <button type="button" class="server-card" :class="{ 'server-card--selected': timing.serverId === server.id }"
+        <button type="button" class="server-card" data-snow :class="{ 'server-card--selected': timing.serverId === server.id }"
                 :aria-label="words('Открыть Live Timing BMRL #', 'Open Live Timing BMRL #') + server.id"
                 :aria-pressed="timing.serverId === server.id" @click="selectTimingServer(server.id)">
           <motion.span v-if="timing.serverId === server.id && !reducedMotion" class="server-glow" :layoutId="serverGlowId" :transition="serverSpring" />
@@ -305,7 +305,7 @@ watch(map, () => { mapShown.value = false })
       <div v-else :key="timing.serverId" class="timing-content">
       <p v-if="!timing.active || timing.stale" role="status">{{ words('Показаны последние полученные данные.','Showing the last received snapshot.') }}</p>
       <div class="cards">
-        <section v-reveal="{ y: 24 }" class="summary">
+        <section v-reveal="{ y: 24 }" class="summary" data-snow>
           <div>
             <div v-reveal="{ delay: 100, y: 8, blur: 0 }" class="ey">Assetto Corsa <span>{{ sessionName }}</span></div>
             <h2 v-reveal="{ delay: 160, y: 14, blur: 4 }" class="track">{{ trackName }}</h2><div v-reveal="{ delay: 200, y: 8 }" class="layout">{{ session.layout }}</div>
@@ -315,7 +315,7 @@ watch(map, () => { mapShown.value = false })
             <div class="session-clock">{{ sessionClock.label }}<strong>{{ sessionClock.value }}</strong></div>
           </div>
         </section>
-        <section v-reveal="{ delay: 240, y: 24 }" class="mapcard">
+        <section v-reveal="{ delay: 240, y: 24 }" class="mapcard" data-snow>
           <Transition name="label-left" appear>
             <div v-if="location" class="map-location"><MapPin :size="16" aria-hidden="true" /><span>{{ location }}</span></div>
           </Transition>
@@ -335,7 +335,7 @@ watch(map, () => { mapShown.value = false })
           <div class="map-time"><Clock3 :size="16" aria-hidden="true" /><span>{{ words('Время на трассе','Track time') }}<strong>{{ gameTime?.estimated ? '≈ ' : '' }}<ScrambleNumber :value="gameTime?.value || '—'" :delay="440" /></strong></span></div>
         </section>
       </div>
-      <section v-reveal="{ delay: 480, y: 24 }" class="board">
+      <section v-reveal="{ delay: 480, y: 24 }" class="board" data-snow>
         <div class="boardhead line">
           <div>
             <h2>{{ mode === 'session' ? words('Таблица сессии','Session') : words('Лучшие круги','Best laps') }}</h2>
