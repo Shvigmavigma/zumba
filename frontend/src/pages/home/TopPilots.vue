@@ -1,5 +1,7 @@
 <script setup>
-// The five highest-rated ACC pilots, timing-screen style.
+// The five highest-rated pilots overall, timing-screen style: the top of the
+// Hall of Fame's RER standings (best RER across the simulators, pilots taken
+// out of the rating left out), so both pages agree place for place.
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ArrowRight, Trophy } from 'lucide-vue-next'
@@ -8,7 +10,8 @@ import EmptyState from '../../ui/EmptyState.vue'
 import CountUp from '../../ui/fx/CountUp.vue'
 import LicenseBadge from '../../components/LicenseBadge.vue'
 import UserAvatar from '../../components/UserAvatar.vue'
-import { pilotName, ratingForGame, teamShortName } from '../../pilotDisplay'
+import { OVERALL_RATING_GAME, pilotName, ratingForGame, teamShortName } from '../../pilotDisplay'
+import { HALL_MODE_RATING, rankHallItems } from '../hall-of-fame/hallRanking'
 import RankAura from '../../ui/rank/RankAura.vue'
 import { useRanks } from '../../useRanks'
 
@@ -16,10 +19,12 @@ const { t } = useI18n()
 const { rankOf } = useRanks()
 const pilots = ref([])
 const loading = ref(true)
+const TOP = 5
 
 onMounted(async () => {
   try {
-    pilots.value = await api('/users/pilots?sort=rating_desc&rating_game=ACC&limit=5&offset=0')
+    const hall = await api('/hall-of-fame')
+    pilots.value = rankHallItems(hall?.pilots, { mode: HALL_MODE_RATING, game: OVERALL_RATING_GAME }).slice(0, TOP)
   } catch {
     pilots.value = []
   } finally {
@@ -46,15 +51,15 @@ onMounted(async () => {
           <UserAvatar mini class="top__avatar rank-avatar" :data-rank="rankOf(pilot)" :src="pilot.avatar_url" :color="pilot.avatar_color" :label="pilot.nickname || pilot.login" />
           <span class="top__who">
             <strong class="rank-name" :data-rank="rankOf(pilot)">{{ pilotName(pilot, pilot.login) }}</strong>
-            <small><LicenseBadge :user="pilot" game="ACC" /> {{ pilot.nickname || pilot.login }}<template v-if="pilot.team_name"> · {{ teamShortName(pilot.team_name, pilot.team_abbreviation) }}</template></small>
+            <small><LicenseBadge :user="pilot" :game="OVERALL_RATING_GAME" /> {{ pilot.nickname || pilot.login }}<template v-if="pilot.team_name"> · {{ teamShortName(pilot.team_name, pilot.team_abbreviation) }}</template></small>
           </span>
-          <span class="top__rating"><CountUp :value="Math.round(Number(ratingForGame(pilot, 'ACC')) || 0)" /></span>
+          <span class="top__rating"><CountUp :value="Math.round(Number(ratingForGame(pilot, OVERALL_RATING_GAME)) || 0)" /></span>
         </RouterLink>
       </li>
     </ol>
     <EmptyState v-else :loading="loading" :title="loading ? t('ui.common.loading') : t('home.top.empty')" compact />
 
-    <RouterLink class="ui-link top__all" to="/pilots">{{ t('home.top.all') }}<ArrowRight :size="16" /></RouterLink>
+    <RouterLink class="ui-link top__all" to="/hall-of-fame">{{ t('home.top.all') }}<ArrowRight :size="16" /></RouterLink>
   </section>
 </template>
 

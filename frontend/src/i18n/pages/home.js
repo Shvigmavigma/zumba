@@ -66,7 +66,7 @@ export default {
         openCalendar: 'Открыть календарь'
       },
       top: {
-        eyebrow: 'Топ RER · ACC',
+        eyebrow: 'Топ RER · общий',
         title: 'Рейтинг пилотов',
         all: 'Полный рейтинг',
         empty: 'Рейтинг появится после первых гонок.'
@@ -174,7 +174,7 @@ export default {
         openCalendar: 'Open calendar'
       },
       top: {
-        eyebrow: 'Top RER · ACC',
+        eyebrow: 'Top RER · overall',
         title: 'Pilot rating',
         all: 'Full rating',
         empty: 'The rating appears after the first races.'
