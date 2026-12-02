@@ -25,6 +25,10 @@ defineProps({
 <style scoped>
 .empty {
   display: grid;
+  /* Stretched taller than its content (the home page's race slot beside the
+     join card), it keeps its rows together in the middle instead of pulling
+     them apart and blowing the button up into an oval. */
+  align-content: center;
   justify-items: center;
   gap: 10px;
   padding: clamp(28px, 5vw, 56px) 20px;
