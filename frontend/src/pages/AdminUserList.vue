@@ -26,7 +26,7 @@ import { formatDateTime as formatDateTimeInZone } from '../timezone'
 import { loadSeason, saveWinterMode, saveWinterPalette, season } from '../winter/season'
 import SegmentedControl from '../ui/SegmentedControl.vue'
 import MedalArt from '../medals/MedalArt.vue'
-import { MEDAL_CODES, medalName } from '../medals/catalog'
+import { MEDAL_BOXES, MEDAL_CODES, medalName } from '../medals/catalog'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -108,6 +108,10 @@ async function changeWinterPalette(palette) {
 // Medals: pick one, find the pilot, award it; the awarded ones below, each
 // with a way to take it back. A pilot holds each medal once.
 const medalCode = ref(MEDAL_CODES[0])
+// The tiles show every medal at one width; the art area is as tall as the
+// tallest of them (each medal keeps its proportions), so the names line up.
+const MEDAL_TILE_SIZE = 54
+const medalTileArt = `${Math.ceil(MEDAL_TILE_SIZE / Math.min(200 / 280, ...Object.values(MEDAL_BOXES).map((box) => box.ratio)))}px`
 const medalQuery = ref('')
 const medalMatches = ref([])
 const medalSearching = ref(false)
@@ -1913,11 +1917,11 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
         </button>
       </div>
       <form class="admin-medals" @submit.prevent="awardMedal">
-        <fieldset class="admin-medals__choice">
+        <fieldset class="admin-medals__choice" :style="{ '--medal-art': medalTileArt }">
           <legend>{{ t('medals.admin.medal') }}</legend>
           <label v-for="code in MEDAL_CODES" :key="code" class="admin-medal-option medal-host" :class="{ 'is-picked': medalCode === code }">
             <input v-model="medalCode" class="admin-medal-option__input" type="radio" name="medal-code" :value="code" />
-            <MedalArt :code="code" :size="54" />
+            <MedalArt :code="code" :size="MEDAL_TILE_SIZE" />
             <span>{{ medalName(t, code) }}</span>
           </label>
         </fieldset>
@@ -3023,6 +3027,8 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
 .admin-medal-option {
   position: relative;
   display: grid;
+  grid-template-rows: var(--medal-art, auto) auto;
+  align-content: start;
   justify-items: center;
   gap: 6px;
   width: 132px;
@@ -3037,6 +3043,10 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
   text-align: center;
   cursor: pointer;
   transition: border-color var(--dur-2), background-color var(--dur-2), color var(--dur-2);
+}
+
+.admin-medal-option > .medal {
+  align-self: end;
 }
 
 .admin-medal-option:hover {

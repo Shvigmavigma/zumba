@@ -1,10 +1,12 @@
 <script setup>
 // The pilot's medals, where the per-simulator RER cards used to be (the
 // licences below carry the same numbers): just the medals, no case, no
-// captions. Each hangs by its ribbon, which fades out upwards; the medals
-// drop into place once when the profile opens, and a medal swings when the
-// pointer comes to it (MedalArt). With none yet, a faint outline of a medal
-// stands there.
+// captions. Each hangs by its ribbon, which fades out upwards (a looped
+// ribbon ends in its loop and shows whole); the medals stand on one line at
+// the bottom, so their bodies line up whatever their ribbons. They drop into
+// place once when the profile opens, and a medal swings when the pointer
+// comes to it (MedalArt). With none yet, a faint outline of a medal stands
+// there.
 //
 // The name and the day a medal was awarded show in a small note on hover,
 // keyboard focus or a tap. The note lives on <body>, not in the hero (the
@@ -13,7 +15,7 @@
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import MedalArt from '../../medals/MedalArt.vue'
-import { MEDALS, medalName } from '../../medals/catalog'
+import { MEDAL_BOXES, MEDALS, medalName } from '../../medals/catalog'
 import { formatShortDate } from '../../timezone'
 
 const props = defineProps({
@@ -93,7 +95,7 @@ onBeforeUnmount(() => {
       @focusin="showNote($event, item.name, item.date)"
       @focusout="hideNote"
     >
-      <span class="medals__hang">
+      <span class="medals__hang" :class="{ 'medals__hang--loop': MEDAL_BOXES[item.medal]?.loop }">
         <MedalArt :code="item.medal" :size="118" :label="`${item.name}. ${item.date}`" tabindex="0" />
       </span>
     </li>
@@ -134,7 +136,7 @@ onBeforeUnmount(() => {
 .medals {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: flex-end;
   gap: 4px 10px;
   margin: 0;
   padding: 0;
@@ -157,6 +159,11 @@ onBeforeUnmount(() => {
   transform-origin: 50% 0;
   animation: medals-drop 1.1s var(--ease-out) both;
   animation-delay: calc(var(--i, 0) * 140ms + 150ms);
+}
+
+.medals__hang--loop {
+  -webkit-mask-image: none;
+  mask-image: none;
 }
 
 @keyframes medals-drop {

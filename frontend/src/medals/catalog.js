@@ -1,18 +1,38 @@
 // The medals administrators can award (backend: MedalCode in app/models.py).
 // Each one's artwork is a chunk of its own, loaded only where a medal shows.
-// A new medal: its code in MedalCode, its artwork here, its name in
-// i18n/pages/medals.js.
+// The medals are the user's own pictures: images with a transparent
+// background (src/medals/pictures), shown by MedalPicture.vue. A drawn SVG
+// component still fits (MedalArt gives it a 200 × 280 box). A new medal:
+// its code in MedalCode, its artwork here, its name in i18n/pages/medals.js.
 import { defineAsyncComponent, h } from 'vue'
 
-// The ACC medals share one artwork, drawn for the season it is given.
-const accSeason = (season) => defineAsyncComponent(() =>
-  import('./MedalAcc.vue').then(({ default: MedalAcc }) => () => h(MedalAcc, { season })))
+// The medal itself (not its ribbon) takes this share of its box's width,
+// whatever its shape, so the medals in a row come out alike in size.
+const BODY = 0.76
+
+// A picture medal: the picture's width over its height, the share of that
+// width the medal fills, and where the medal starts (its handle), as a share
+// of the height. Its box is as wide as a drawn medal's and as tall as the
+// picture at that scale (MedalArt), the picture in the middle of it; a
+// looped ribbon ends in its loop, so it shows whole (no fade at its top).
+const box = (ratio, fill, body) => ({ ratio: (ratio * fill) / BODY, body, loop: true })
+
+export const MEDAL_BOXES = {
+  f4_s2_champion: box(320 / 618, 0.981, 0.43),
+  nascar_champion: box(320 / 603, 0.982, 0.42),
+  acc_s1_champion: box(320 / 666, 0.986, 0.43),
+  acc_s2_champion: box(320 / 666, 0.986, 0.43)
+}
+
+const picture = (code, load) => defineAsyncComponent(() =>
+  Promise.all([import('./MedalPicture.vue'), load()]).then(([{ default: MedalPicture }, { default: src }]) =>
+    () => h(MedalPicture, { src, ratio: MEDAL_BOXES[code].ratio, body: MEDAL_BOXES[code].body })))
 
 export const MEDALS = {
-  f4_s2_champion: defineAsyncComponent(() => import('./MedalF4S2.vue')),
-  nascar_champion: defineAsyncComponent(() => import('./MedalNascar.vue')),
-  acc_s1_champion: accSeason(1),
-  acc_s2_champion: accSeason(2)
+  f4_s2_champion: picture('f4_s2_champion', () => import('./pictures/f4-s2.webp')),
+  nascar_champion: picture('nascar_champion', () => import('./pictures/nascar.webp')),
+  acc_s1_champion: picture('acc_s1_champion', () => import('./pictures/acc-s1.webp')),
+  acc_s2_champion: picture('acc_s2_champion', () => import('./pictures/acc-s2.webp'))
 }
 
 export const MEDAL_CODES = Object.keys(MEDALS)

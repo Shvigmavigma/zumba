@@ -1,8 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { octagon, reededEdge, roundedPath, starPath } from '../src/medals/shapes.js'
-import { MEDAL_CODES } from '../src/medals/catalog.js'
+import { MEDAL_BOXES, MEDAL_CODES } from '../src/medals/catalog.js'
 import messages from '../src/i18n/pages/medals.js'
 
 // The codes the backend accepts (MedalCode in app/models.py).
@@ -18,23 +17,14 @@ test('every medal the backend accepts has artwork and a name in both languages',
   }
 })
 
-test('the plate is an octagon that insets evenly on every side', () => {
-  const plate = octagon(20, 128, 180, 276, 28)
-  assert.equal(plate.length, 8)
-  assert.deepEqual(plate[0], [48, 128])
-  assert.deepEqual(plate[2], [180, 156])
-  const face = octagon(20, 128, 180, 276, 28, 8)
-  assert.deepEqual(face[0], [51.31, 136])
-  assert.deepEqual(face[2], [172, 159.31])
-  // Mirror-symmetric about the plate's vertical axis.
-  for (const [x, y] of face) assert.ok(face.some(([mx, my]) => Math.abs(mx - (200 - x)) < 0.02 && my === y))
-})
-
-test('rounded corners, stars and reeds are well-formed paths', () => {
-  const path = roundedPath(octagon(20, 128, 180, 276, 28), 5)
-  assert.match(path, /^M /)
-  assert.match(path, / Z$/)
-  assert.equal(path.match(/ Q /g).length, 8)
-  assert.equal(starPath(100, 100, 5).match(/L/g).length, 9)
-  assert.equal(reededEdge(100, 198, 74.8, 77.4, 120).match(/M /g).length, 120)
+test('picture medals have a box that fits a medal, and a picture file', () => {
+  const catalog = readFileSync(new URL('../src/medals/catalog.js', import.meta.url), 'utf8')
+  for (const [code, box] of Object.entries(MEDAL_BOXES)) {
+    assert.ok(MEDAL_CODES.includes(code), `${code} is a medal`)
+    assert.ok(box.ratio > 0.4 && box.ratio < 1, `${code}: a medal on its ribbon is taller than wide`)
+    assert.ok(box.body > 0 && box.body < 1, `${code}: the medal starts inside the picture`)
+    const file = catalog.match(new RegExp(`${code}: picture\\('${code}', \\(\\) => import\\('\\./(pictures/[\\w.-]+)'\\)`))
+    assert.ok(file, `${code} loads its picture`)
+    assert.ok(readFileSync(new URL(`../src/medals/${file[1]}`, import.meta.url)).length > 1000, `${file[1]} is there`)
+  }
 })
