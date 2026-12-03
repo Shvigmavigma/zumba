@@ -14,6 +14,7 @@ from app.models import (
     AppealStatus,
     BannerPosition,
     ChampionshipScoringSystem,
+    MedalCode,
     PenaltyStatus,
     PenaltyType,
     PilotRoleDisplayMode,
@@ -32,6 +33,32 @@ TRACK_ID_RE = re.compile(r"[^a-z0-9_-]+")
 class GameRatingRead(BaseModel):
     rating: int = Field(ge=int(MIN_RATING), le=int(MAX_RATING))
     race_count: int = Field(ge=0)
+
+
+class PilotMedalRead(BaseModel):
+    """A medal on a pilot's profile."""
+
+    id: int
+    medal: MedalCode
+    awarded_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class PilotMedalAward(BaseModel):
+    medal: MedalCode
+
+
+class PilotMedalAdminRead(PilotMedalRead):
+    """An awarded medal in the admin list, with whose it is."""
+
+    user_id: int
+    nickname: str
+    first_name: str
+    last_name: str
+    pilot_number: int
+    avatar_url: str | None = None
+    avatar_color: str
 
 
 class PilotRoleRead(BaseModel):
@@ -162,6 +189,7 @@ class UserPublic(BaseModel):
     team_name: str | None = None
     team_abbreviation: str | None = None
     pilot_roles: list[PilotRoleRead] = Field(default_factory=list)
+    medals: list[PilotMedalRead] = Field(default_factory=list)
     created_at: datetime
 
     model_config = {"from_attributes": True}

@@ -9,12 +9,6 @@ export default {
         stats: 'Статистика',
         account: 'Аккаунт'
       },
-      ratingCard: {
-        toNext: 'до {name}: {count}',
-        maxTier: 'высшая лицензия',
-        races: 'гонок: {count}',
-        peak: 'пик {value}'
-      },
       seasonTitle: {
         pill: 'Чемпион сезона',
         note: 'Титул выигран в чемпионате, а не набран рейтингом RER. Такой на всю лигу один.'
@@ -87,12 +81,6 @@ export default {
         overview: 'Overview',
         stats: 'Statistics',
         account: 'Account'
-      },
-      ratingCard: {
-        toNext: 'to {name}: {count}',
-        maxTier: 'top licence',
-        races: 'races: {count}',
-        peak: 'peak {value}'
       },
       seasonTitle: {
         pill: 'Season champion',

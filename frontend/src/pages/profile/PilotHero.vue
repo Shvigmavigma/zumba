@@ -2,33 +2,32 @@
 // Profile hero on a carbon plate, finished in the pilot's overall rank (best
 // RER across simulators): the backdrop, rim and avatar ring grow from matte
 // rookie to a champion's animated aura, and the rank strip shows the way to
-// the next tier. One rating card per simulator, each in its own tier.
+// the next tier. Beside it, the pilot's medals (MedalShelf); the RER of each
+// simulator is on the licences further down.
 // The season champion (seasonChampion.js) gets a banner of their own instead
-// of the rank backdrop: the title is not a rating, so the rank strip and the
-// rating cards stay and keep showing the RER tier next to it.
+// of the rank backdrop: the title is not a rating, so the rank strip stays
+// and keeps showing the RER tier next to it.
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { CalendarDays, CircleOff, Crown, MessageCircle, Users } from 'lucide-vue-next'
-import CountUp from '../../ui/fx/CountUp.vue'
 import RankAura from '../../ui/rank/RankAura.vue'
 import RankEmblem from '../../ui/rank/RankEmblem.vue'
 import RankScene from '../../ui/rank/RankScene.vue'
 import SeasonChampionBackdrop from '../../ui/rank/SeasonChampionBackdrop.vue'
 import PilotRoles from '../../components/PilotRoles.vue'
+import MedalShelf from './MedalShelf.vue'
 import RankStrip from './RankStrip.vue'
 import UserAvatar from '../../components/UserAvatar.vue'
 import { countryCode } from '../../countries'
 import { countryLabel, roleLabel } from '../../i18nLabels'
-import { DEFAULT_LICENSE_TIERS, formatPilotNumber, licenseProgress, pilotName, ratedGames, ratingForGame, ratingRaceCountForGame, teamHref, teamShortName } from '../../pilotDisplay'
-import { isRerExcluded, overallRank, rankFor } from '../../ranks'
+import { DEFAULT_LICENSE_TIERS, formatPilotNumber, pilotName, teamHref, teamShortName } from '../../pilotDisplay'
+import { isRerExcluded, overallRank } from '../../ranks'
 import { seasonTitleEvent, seasonTitleRole } from '../../seasonChampion'
 import { formatShortDate } from '../../timezone'
 
 const props = defineProps({
   pilot: { type: Object, required: true },
   tiers: { type: Array, default: () => DEFAULT_LICENSE_TIERS },
-  /** Peak rating per game, from the rating history when it is loaded. */
-  peaks: { type: Object, default: () => ({}) },
   own: { type: Boolean, default: false }
 })
 defineEmits(['open-avatar'])
@@ -36,21 +35,8 @@ defineEmits(['open-avatar'])
 const { t } = useI18n()
 const name = computed(() => pilotName(props.pilot, props.pilot.login))
 const code = computed(() => countryCode(props.pilot.country))
-// A pilot outside the rating has no tiers to climb: no strip, no rating cards.
+// A pilot outside the rating has no tiers to climb: no strip.
 const excluded = computed(() => isRerExcluded(props.pilot))
-const games = computed(() => (excluded.value ? [] : ratedGames(props.pilot)))
-const cards = computed(() => games.value.map((game) => {
-  const rating = Math.round(Number(ratingForGame(props.pilot, game)) || 0)
-  const progress = licenseProgress(rating, props.tiers)
-  return {
-    game,
-    rating,
-    races: ratingRaceCountForGame(props.pilot, game),
-    peak: props.peaks[game],
-    rank: rankFor(rating, props.tiers).key,
-    ...progress
-  }
-}))
 const rank = computed(() => overallRank(props.pilot, props.tiers))
 const seasonTitle = computed(() => seasonTitleRole(props.pilot))
 </script>
@@ -105,23 +91,7 @@ const seasonTitle = computed(() => seasonTitleRole(props.pilot))
       </div>
     </div>
 
-    <div v-if="cards.length" class="hero__cards" :class="{ 'is-many': cards.length > 2 }">
-      <article v-for="(card, index) in cards" :key="card.game" v-reveal="{ delay: 120 + index * 90, y: 14 }" v-spotlight class="rating" :data-rank="card.rank" :style="{ '--tier': card.tier.color }">
-        <RankAura :rank="card.rank" :seed="index * 3 + 1" />
-        <header class="rating__head">
-          <span class="ui-chip ui-chip--solid">{{ card.game }}</span>
-          <span class="rating__tier">{{ card.tier.name }}</span>
-        </header>
-        <p class="rating__value"><CountUp :value="card.rating" /><small>RER</small></p>
-        <span class="ui-meter rating__meter"><span :style="{ '--value': `${Math.round(card.progress * 100)}%` }"></span></span>
-        <p class="rating__meta">
-          <span>{{ card.next ? t('profilePage.ratingCard.toNext', { name: card.next.name, count: card.toNext }) : t('profilePage.ratingCard.maxTier') }}</span>
-          <span v-if="card.peak"> · {{ t('profilePage.ratingCard.peak', { value: card.peak }) }}</span>
-          <span> · {{ t('profilePage.ratingCard.races', { count: card.races }) }}</span>
-        </p>
-      </article>
-    </div>
-
+    <MedalShelf class="hero__medals" :medals="pilot.medals || []" :own="own" />
   </section>
 </template>
 
@@ -389,73 +359,10 @@ a.hero__chip:hover {
   font-size: 13px;
 }
 
-.hero__cards {
+.hero__medals {
   position: relative;
   z-index: 3;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(200px, 240px));
-  gap: 10px;
-}
-
-.hero__cards.is-many {
-  grid-template-columns: repeat(2, minmax(190px, 220px));
-}
-
-.rating {
-  position: relative;
-  overflow: hidden;
-  display: grid;
-  gap: 10px;
-  padding: 14px 16px;
-  border: 1px solid var(--c-line-strong);
-  border-radius: var(--r-lg);
-  /* Frosted rather than solid, so the rank scene shimmers through. */
-  background: color-mix(in srgb, var(--c-surface-solid) 52%, transparent);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-}
-
-.rating__head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.rating__tier {
-  color: color-mix(in srgb, var(--tier) 70%, var(--c-text));
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.rating__value {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  margin: 0;
-  color: var(--c-text);
-  font-size: 30px;
-  font-weight: 600;
-  line-height: 1;
-}
-
-.rating__value small {
-  color: var(--c-text-3);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.1em;
-}
-
-.rating__meter > span {
-  background: linear-gradient(90deg, color-mix(in srgb, var(--tier) 70%, var(--bm-blue)), var(--bm-cyan));
-}
-
-.rating__meta {
-  margin: 0;
-  color: var(--c-text-3);
-  font-size: 12px;
+  justify-self: end;
 }
 
 .hero__actions {
@@ -477,9 +384,8 @@ a.hero__chip:hover {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .hero__cards,
-  .hero__cards.is-many {
-    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  .hero__medals {
+    justify-self: start;
   }
 }
 

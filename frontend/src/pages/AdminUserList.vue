@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Archive, ArrowLeft, Ban, ChevronDown, Download, Edit3, Eye, Monitor, Plus, Save, Shield, Timer, TimerOff, Trash2, Undo2, Upload, X } from 'lucide-vue-next'
+import { Archive, ArrowLeft, Award, Ban, ChevronDown, Download, Edit3, Eye, Monitor, Plus, Save, Shield, Timer, TimerOff, Trash2, Undo2, Upload, X } from 'lucide-vue-next'
 import { api, apiDownload } from '../api'
 import { brandingSettings, setBrandingSettings } from '../brandingSettings'
 import AvatarViewer from '../components/AvatarViewer.vue'
@@ -25,6 +25,8 @@ import { setSession, state } from '../store'
 import { formatDateTime as formatDateTimeInZone } from '../timezone'
 import { loadSeason, saveWinterMode, saveWinterPalette, season } from '../winter/season'
 import SegmentedControl from '../ui/SegmentedControl.vue'
+import MedalArt from '../medals/MedalArt.vue'
+import { MEDAL_CODES, medalName } from '../medals/catalog'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -101,6 +103,90 @@ async function changeWinterPalette(palette) {
     winterError.value = err.message
   } finally {
     winterSaving.value = false
+  }
+}
+// Medals: pick one, find the pilot, award it; the awarded ones below, each
+// with a way to take it back. A pilot holds each medal once.
+const medalCode = ref(MEDAL_CODES[0])
+const medalQuery = ref('')
+const medalMatches = ref([])
+const medalSearching = ref(false)
+const medalSearched = ref(false)
+const medalPilot = ref(null)
+const medalSaving = ref(false)
+const medalError = ref('')
+const medalNotice = ref('')
+const awardedMedals = ref([])
+let medalSearchTimer = 0
+let medalSearchRun = 0
+const medalHeld = computed(() => Boolean(medalPilot.value && awardedMedals.value.some((row) => (
+  row.user_id === medalPilot.value.id && row.medal === medalCode.value
+))))
+async function loadAwardedMedals() {
+  try {
+    awardedMedals.value = await api('/users/admin/medals')
+  } catch (err) {
+    medalError.value = err.message
+  }
+}
+loadAwardedMedals()
+function searchMedalPilots() {
+  window.clearTimeout(medalSearchTimer)
+  medalPilot.value = null
+  medalNotice.value = ''
+  const query = medalQuery.value.trim()
+  medalSearched.value = false
+  if (query.length < 2) {
+    medalMatches.value = []
+    return
+  }
+  medalSearchTimer = window.setTimeout(async () => {
+    const run = ++medalSearchRun
+    medalSearching.value = true
+    try {
+      const params = new URLSearchParams({ limit: '8', offset: '0', sort: 'rating_desc', rating_game: 'ACC', search_by: 'all', search: query })
+      const page = await api(`/users/admin?${params}`)
+      if (run === medalSearchRun) medalMatches.value = Array.isArray(page) ? page : []
+    } catch (err) {
+      if (run === medalSearchRun) medalError.value = err.message
+    } finally {
+      if (run === medalSearchRun) {
+        medalSearching.value = false
+        medalSearched.value = true
+      }
+    }
+  }, 250)
+}
+function pickMedalPilot(user) {
+  medalPilot.value = user
+  medalMatches.value = []
+  medalSearched.value = false
+  medalQuery.value = user.nickname || user.login
+}
+async function awardMedal() {
+  if (!medalPilot.value || medalHeld.value || medalSaving.value) return
+  medalSaving.value = true
+  medalError.value = ''
+  medalNotice.value = ''
+  try {
+    const row = await api(`/users/${medalPilot.value.id}/medals`, { method: 'POST', body: { medal: medalCode.value } })
+    awardedMedals.value = [row, ...awardedMedals.value]
+    medalNotice.value = t('medals.admin.awarded')
+  } catch (err) {
+    medalError.value = err.message
+  } finally {
+    medalSaving.value = false
+  }
+}
+async function revokeMedal(row) {
+  if (!window.confirm(t('medals.admin.revokeConfirm', { medal: medalName(t, row.medal), pilot: row.nickname }))) return
+  medalError.value = ''
+  medalNotice.value = ''
+  try {
+    await api(`/users/${row.user_id}/medals/${row.id}`, { method: 'DELETE' })
+    awardedMedals.value = awardedMedals.value.filter((item) => item.id !== row.id)
+  } catch (err) {
+    medalError.value = err.message
   }
 }
 const logoFiles = ref({ light: null, dark: null })
@@ -1818,6 +1904,76 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
       </div>
     </section>
 
+    <section class="admin-settings-card admin-medals-card card" :class="{ 'is-collapsed': isAdminZoneCollapsed('medals') }">
+      <div class="admin-zone-head">
+        <h2>{{ t('medals.admin.title') }}</h2>
+        <p class="muted">{{ t('medals.admin.hint') }}</p>
+        <button class="icon-button admin-zone-toggle" type="button" :aria-expanded="!isAdminZoneCollapsed('medals')" :aria-label="isAdminZoneCollapsed('medals') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" :title="isAdminZoneCollapsed('medals') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" @click="toggleAdminZone('medals')">
+          <ChevronDown :size="18" />
+        </button>
+      </div>
+      <form class="admin-medals" @submit.prevent="awardMedal">
+        <fieldset class="admin-medals__choice">
+          <legend>{{ t('medals.admin.medal') }}</legend>
+          <label v-for="code in MEDAL_CODES" :key="code" class="admin-medal-option medal-host" :class="{ 'is-picked': medalCode === code }">
+            <input v-model="medalCode" class="admin-medal-option__input" type="radio" name="medal-code" :value="code" />
+            <MedalArt :code="code" :size="54" />
+            <span>{{ medalName(t, code) }}</span>
+          </label>
+        </fieldset>
+        <div class="admin-medals__pilot">
+          <label class="field">
+            <span>{{ t('medals.admin.pilot') }}</span>
+            <input v-model="medalQuery" type="search" autocomplete="off" :placeholder="t('medals.admin.pilotPlaceholder')" @input="searchMedalPilots" />
+          </label>
+          <ul v-if="medalMatches.length" class="admin-medals__matches">
+            <li v-for="user in medalMatches" :key="user.id">
+              <button type="button" class="admin-medals__match" @click="pickMedalPilot(user)">
+                <UserAvatar :src="user.avatar_url" :color="user.avatar_color" :label="user.nickname || user.login" mini />
+                <b>{{ user.nickname }}</b>
+                <span>{{ user.first_name }} {{ user.last_name }} · #{{ formatPilotNumber(user.pilot_number) }}</span>
+              </button>
+            </li>
+          </ul>
+          <p v-else-if="medalSearching" class="muted">{{ t('medals.admin.searching') }}</p>
+          <p v-else-if="medalSearched && !medalPilot" class="muted">{{ t('medals.admin.noMatches') }}</p>
+          <p v-if="medalPilot" class="admin-medals__picked">
+            <UserAvatar :src="medalPilot.avatar_url" :color="medalPilot.avatar_color" :label="medalPilot.nickname || medalPilot.login" mini />
+            <b>{{ medalPilot.nickname }}</b>
+            <span>{{ medalPilot.first_name }} {{ medalPilot.last_name }} · #{{ formatPilotNumber(medalPilot.pilot_number) }}</span>
+          </p>
+        </div>
+        <div class="admin-medals__actions">
+          <button class="button primary" type="submit" :disabled="!medalPilot || medalHeld || medalSaving">
+            <Award :size="16" />
+            {{ medalHeld ? t('medals.admin.already') : t('medals.admin.award') }}
+          </button>
+          <span v-if="medalNotice" class="pill success">{{ medalNotice }}</span>
+        </div>
+        <p v-if="medalError" class="alert">{{ medalError }}</p>
+      </form>
+      <div class="admin-medals__awarded">
+        <h3>{{ t('medals.admin.listTitle') }}</h3>
+        <ul v-if="awardedMedals.length" class="admin-medals__list">
+          <li v-for="row in awardedMedals" :key="row.id" class="admin-medals__row">
+            <MedalArt :code="row.medal" :size="26" />
+            <span class="admin-medals__row-medal">{{ medalName(t, row.medal) }}</span>
+            <span class="admin-medals__row-pilot">
+              <UserAvatar :src="row.avatar_url" :color="row.avatar_color" :label="row.nickname" mini />
+              <b>{{ row.nickname }}</b>
+              <span>#{{ formatPilotNumber(row.pilot_number) }}</span>
+            </span>
+            <span class="admin-medals__row-date">{{ formatDateTime(row.awarded_at) }}</span>
+            <button class="button" type="button" @click="revokeMedal(row)">
+              <Trash2 :size="15" />
+              {{ t('medals.admin.revoke') }}
+            </button>
+          </li>
+        </ul>
+        <p v-else class="muted">{{ t('medals.admin.listEmpty') }}</p>
+      </div>
+    </section>
+
     <section class="admin-settings-card admin-steam-blacklist-card card" :class="{ 'is-collapsed': isAdminZoneCollapsed('steam-blacklist') }">
       <div class="admin-zone-head">
         <h2>{{ t('adminUsers.steamBlacklistTitle') }}</h2>
@@ -2830,5 +2986,226 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
   flex: 1 1 280px;
   font-size: 12.5px;
   line-height: 1.45;
+}
+
+/* Medals: the pick on the left, the pilot in the middle, the button on the
+   right; the awarded ones below, one per row. */
+.admin-medals-card {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+.admin-medals {
+  display: grid;
+  grid-template-columns: auto minmax(220px, 1fr) auto;
+  align-items: start;
+  gap: 14px 18px;
+}
+
+.admin-medals__choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.admin-medals__choice legend {
+  margin-bottom: 6px;
+  padding: 0;
+  color: var(--c-text-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.admin-medal-option {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: 132px;
+  padding: 10px 8px 12px;
+  border: 1px solid var(--c-line-strong);
+  border-radius: var(--r-md);
+  background: var(--c-sunken);
+  color: var(--c-text-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color var(--dur-2), background-color var(--dur-2), color var(--dur-2);
+}
+
+.admin-medal-option:hover {
+  border-color: var(--c-blue-line);
+}
+
+.admin-medal-option.is-picked {
+  border-color: var(--bm-blue-bright);
+  background: var(--c-blue-soft);
+  color: var(--c-text);
+}
+
+/* The radio stays for the keyboard; the tile shows the choice. */
+.admin-medal-option__input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.admin-medal-option:has(.admin-medal-option__input:focus-visible) {
+  outline: 2px solid var(--bm-blue-bright);
+  outline-offset: 2px;
+}
+
+.admin-medals__pilot {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.admin-medals__pilot p {
+  margin: 0;
+}
+
+.admin-medals__matches {
+  display: grid;
+  gap: 2px;
+  max-height: 260px;
+  margin: 0;
+  padding: 4px;
+  overflow: auto;
+  border: 1px solid var(--c-line-strong);
+  border-radius: var(--r-sm);
+  background: var(--c-surface-solid);
+  list-style: none;
+}
+
+.admin-medals__match,
+.admin-medals__picked {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.admin-medals__match {
+  width: 100%;
+  min-height: 40px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: var(--c-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.admin-medals__match:hover,
+.admin-medals__match:focus-visible {
+  background: var(--c-blue-soft);
+}
+
+.admin-medals__match span,
+.admin-medals__picked span {
+  overflow: hidden;
+  color: var(--c-text-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-medals__picked {
+  padding: 8px 10px;
+  border: 1px solid var(--c-blue-line);
+  border-radius: var(--r-sm);
+  background: var(--c-blue-soft);
+}
+
+.admin-medals__actions {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding-top: 26px;
+}
+
+.admin-medals > .alert {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.admin-medals__awarded {
+  display: grid;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--c-line);
+}
+
+.admin-medals__awarded h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.admin-medals__awarded > p {
+  margin: 0;
+}
+
+.admin-medals__list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-medals__row {
+  display: grid;
+  grid-template-columns: auto minmax(140px, 1fr) minmax(160px, 1.2fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 10px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-sm);
+  font-size: 13px;
+}
+
+.admin-medals__row-medal {
+  color: var(--c-text);
+  font-weight: 600;
+}
+
+.admin-medals__row-pilot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.admin-medals__row-pilot span,
+.admin-medals__row-date {
+  color: var(--c-text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 900px) {
+  .admin-medals {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-medals__actions {
+    padding-top: 0;
+  }
+
+  .admin-medals__row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .admin-medals__row-pilot,
+  .admin-medals__row-date {
+    grid-column: 2 / 3;
+  }
 }
 </style>
