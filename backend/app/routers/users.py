@@ -22,13 +22,13 @@ from app.config import get_settings
 from app.database_backup import create_database_backup, restore_database_backup
 from app.db import SessionLocal, db_initialization_lock, engine, get_session, init_db
 from app.deps import as_utc, clear_expired_timeout, ensure_not_system_admin, ensure_user_role_change_allowed, get_current_user, is_system_admin, require_admin, require_moder_plus, require_pilot_plus, require_system_admin
-from app.models import RACE_GAMES, Appeal, Banner, Championship, ModerationHistory, Penalty, PilotRoleBadge, Race, RaceFanVote, RaceRegistration, RaceStatus, Role, Setup, SteamBlacklistEntry, Team, TeamApplication, TeamCreationRequest, TeamLiveryArchive, TeamLiveryImage, TeamRaceRegistration, User, UserConsent, UserLivery, UserLiveryImage, UserStatus, default_game_ratings, utc_now
+from app.models import RACE_GAMES, Appeal, Banner, Championship, ModerationHistory, Penalty, PilotMedal, PilotRoleBadge, Race, RaceFanVote, RaceRegistration, RaceStatus, Role, Setup, SteamBlacklistEntry, Team, TeamApplication, TeamCreationRequest, TeamLiveryArchive, TeamLiveryImage, TeamRaceRegistration, User, UserConsent, UserLivery, UserLiveryImage, UserStatus, default_game_ratings, utc_now
 from app.privacy import record_consent
 from app.routers.app_settings import load_runtime_settings
 from app.race_videos import remove_race_video_file
 from app.rate_limit import limiter
 from app.seed import seed_defaults
-from app.schemas import AdminDangerDeleteRequest, ModerationHistoryRead, ModerationRejectRequest, PilotRoleAssignmentUpdate, PilotRoleCreate, PilotRoleRead, PilotRoleUpdate, ProfileAnalyticsRead, RoleUpdate, SteamBlacklistEntryCreate, SteamBlacklistEntryRead, SteamBlacklistEntryUpdate, TimeoutRequest, UserAdminRead, UserAdminUpdate, UserLiveryCatalogRead, UserLiveryRead, UserModerationRead, UserPrivate, UserPublic, UserUpdate
+from app.schemas import AdminDangerDeleteRequest, ModerationHistoryRead, ModerationRejectRequest, PilotMedalAdminRead, PilotMedalAward, PilotRoleAssignmentUpdate, PilotRoleCreate, PilotRoleRead, PilotRoleUpdate, ProfileAnalyticsRead, RoleUpdate, SteamBlacklistEntryCreate, SteamBlacklistEntryRead, SteamBlacklistEntryUpdate, TimeoutRequest, UserAdminRead, UserAdminUpdate, UserLiveryCatalogRead, UserLiveryRead, UserModerationRead, UserPrivate, UserPublic, UserUpdate
 from app.security import hash_password, verify_password
 from app.services import record_rating_adjustments, recalculate_all_ratings, result_rows, user_game_rating_state
 from app.team_livery_uploads import (
@@ -673,6 +673,75 @@ async def set_user_pilot_roles(
     await session.refresh(user)
     team_name, team_abbreviation = await user_team_info(session, user)
     return user_response(user, team_name, team_abbreviation, private=True, include_steam_id=True)
+
+
+def medal_admin_row(medal: PilotMedal, user: User) -> PilotMedalAdminRead:
+    return PilotMedalAdminRead(
+        id=medal.id,
+        medal=medal.medal,
+        awarded_at=medal.awarded_at,
+        user_id=user.id,
+        nickname=user.nickname,
+        first_name=user.first_name,
+        last_name=user.last_name,
+        pilot_number=user.pilot_number,
+        avatar_url=user.avatar_url,
+        avatar_color=user.avatar_color,
+    )
+
+
+@router.get("/admin/medals", response_model=list[PilotMedalAdminRead])
+@limiter.limit("60/minute")
+async def list_pilot_medals(
+    request: Request,
+    _: User = Depends(require_admin),
+    session: AsyncSession = Depends(get_session),
+):
+    """Every medal awarded so far, newest first, with whose it is."""
+    rows = (await session.execute(
+        select(PilotMedal, User)
+        .join(User, User.id == PilotMedal.user_id)
+        .order_by(PilotMedal.awarded_at.desc(), PilotMedal.id.desc())
+    )).all()
+    return [medal_admin_row(medal, user) for medal, user in rows]
+
+
+@router.post("/{user_id}/medals", response_model=PilotMedalAdminRead, status_code=status.HTTP_201_CREATED)
+@limiter.limit("60/minute")
+async def award_pilot_medal(
+    user_id: int,
+    payload: PilotMedalAward,
+    request: Request,
+    admin: User = Depends(require_admin),
+    session: AsyncSession = Depends(get_session),
+):
+    user = await session.get(User, user_id)
+    if user is None:
+        raise HTTPException(status_code=404, detail="Пилот не найден")
+    existing = await session.scalar(select(PilotMedal).where(PilotMedal.user_id == user.id, PilotMedal.medal == payload.medal))
+    if existing is not None:
+        raise HTTPException(status_code=409, detail="У пилота уже есть эта медаль")
+    medal = PilotMedal(user_id=user.id, medal=payload.medal, awarded_by_id=admin.id)
+    session.add(medal)
+    await session.commit()
+    await session.refresh(medal)
+    return medal_admin_row(medal, user)
+
+
+@router.delete("/{user_id}/medals/{medal_id}", status_code=status.HTTP_204_NO_CONTENT)
+@limiter.limit("60/minute")
+async def revoke_pilot_medal(
+    user_id: int,
+    medal_id: int,
+    request: Request,
+    _: User = Depends(require_admin),
+    session: AsyncSession = Depends(get_session),
+):
+    medal = await session.get(PilotMedal, medal_id)
+    if medal is None or medal.user_id != user_id:
+        raise HTTPException(status_code=404, detail="Медаль не найдена")
+    await session.delete(medal)
+    await session.commit()
 
 
 @router.post("/admin/steam-blacklist", response_model=SteamBlacklistEntryRead)

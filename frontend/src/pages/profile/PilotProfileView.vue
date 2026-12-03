@@ -28,7 +28,6 @@ const LIVERY_ROLES = ['admin', 'moder', 'marshall', 'smm', 'pilot']
 const { t } = useI18n()
 const tab = ref('overview')
 const avatarOpen = ref(false)
-const peaks = ref({})
 
 const tabs = computed(() => [
   { value: 'overview', label: t('profilePage.tabs.overview'), icon: LayoutGrid },
@@ -55,20 +54,11 @@ const details = computed(() => [
   { label: t('common.status'), value: statusLabel(t, props.pilot.status) },
   { label: t('fields.joinedAt'), value: formatShortDate(props.pilot.created_at, { month: 'long' }) }
 ])
-
-function onAnalytics(analytics) {
-  const result = {}
-  for (const point of analytics?.rating_history || []) {
-    const value = Math.round(Number(point.rating))
-    if (Number.isFinite(value) && (!result[point.game] || value > result[point.game])) result[point.game] = value
-  }
-  peaks.value = result
-}
 </script>
 
 <template>
   <div class="profile">
-    <PilotHero :pilot="pilot" :tiers="tiers" :peaks="peaks" :own="own" @open-avatar="avatarOpen = true">
+    <PilotHero :pilot="pilot" :tiers="tiers" :own="own" @open-avatar="avatarOpen = true">
       <template v-if="$slots.actions" #actions><slot name="actions" /></template>
     </PilotHero>
 
@@ -107,7 +97,7 @@ function onAnalytics(analytics) {
     </div>
 
     <div v-show="tab === 'stats'" class="profile__panel" :class="{ 'is-active': tab === 'stats' }">
-      <ProfileAnalytics :user-id="pilot.id" :favorite-car="pilot.favorite_car" :user="pilot" @loaded="onAnalytics" />
+      <ProfileAnalytics :user-id="pilot.id" :favorite-car="pilot.favorite_car" :user="pilot" />
     </div>
 
     <div v-if="own" v-show="tab === 'account'" class="profile__panel" :class="{ 'is-active': tab === 'account' }">

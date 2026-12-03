@@ -70,6 +70,16 @@ class PilotRoleDisplayMode(StrEnum):
     image = "image"
 
 
+class MedalCode(StrEnum):
+    """The medals an administrator can award; each one's artwork lives in the
+    frontend (src/medals). Stored as text, so adding one needs no migration."""
+
+    f4_s2_champion = "f4_s2_champion"
+    nascar_champion = "nascar_champion"
+    acc_s1_champion = "acc_s1_champion"
+    acc_s2_champion = "acc_s2_champion"
+
+
 class UserStatus(StrEnum):
     active = "active"
     banned = "banned"
@@ -194,6 +204,13 @@ class User(Base):
         back_populates="pilots",
         lazy="selectin",
     )
+    medals: Mapped[list["PilotMedal"]] = relationship(
+        back_populates="user",
+        foreign_keys="PilotMedal.user_id",
+        lazy="selectin",
+        order_by="PilotMedal.awarded_at",
+        cascade="all, delete-orphan",
+    )
 
 
 class PilotRoleBadge(Base):
@@ -214,6 +231,21 @@ class PilotRoleBadge(Base):
         back_populates="pilot_roles",
         lazy="selectin",
     )
+
+
+class PilotMedal(Base):
+    """A medal an administrator awarded to a pilot (one of each kind per pilot)."""
+
+    __tablename__ = "pilot_medals"
+    __table_args__ = (UniqueConstraint("user_id", "medal", name="uq_pilot_medals_user_medal"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    medal: Mapped[MedalCode] = enum_column(MedalCode, length=40)
+    awarded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    awarded_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+    user: Mapped[User] = relationship(back_populates="medals", foreign_keys=[user_id])
 
 
 class SteamBlacklistEntry(Base):
