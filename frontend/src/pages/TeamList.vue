@@ -53,7 +53,14 @@ const busyMembers = ref({})
 const busyCreateRequests = ref({})
 const memberRatingGame = ref('ACC')
 const teamPage = ref(1)
-const teamPageSize = 12
+// The grid holds as many columns as fit (at least 290px each). A page holds
+// whole rows, so a full page never ends in gaps: about twelve teams, rounded
+// up to a whole number of rows (15 on five columns, 12 on four or three).
+const TEAM_PAGE_TARGET = 12
+const teamGrid = ref(null)
+const gridColumns = ref(4)
+const teamPageSize = computed(() => gridColumns.value * Math.ceil(TEAM_PAGE_TARGET / gridColumns.value))
+let gridObserver = null
 const navDirection = ref('forward')
 const stage = ref(null)
 const createForm = ref({
@@ -75,8 +82,8 @@ const canCreateTeam = computed(() => state.user?.status === 'active' && !state.u
 const selectedCanManage = computed(() => Boolean(selectedTeam.value?.can_manage))
 const transferOwnerId = ref('')
 const transferCandidates = computed(() => selectedTeam.value?.members?.filter((member) => member.id !== selectedTeam.value.owner_id) || [])
-const teamTotalPages = computed(() => Math.max(1, Math.ceil(teams.value.length / teamPageSize)))
-const pagedTeams = computed(() => teams.value.slice((teamPage.value - 1) * teamPageSize, teamPage.value * teamPageSize))
+const teamTotalPages = computed(() => Math.max(1, Math.ceil(teams.value.length / teamPageSize.value)))
+const pagedTeams = computed(() => teams.value.slice((teamPage.value - 1) * teamPageSize.value, teamPage.value * teamPageSize.value))
 const queryTeamId = computed(() => {
   const id = Number(route.query.team)
   return Number.isInteger(id) && id > 0 ? id : null
@@ -481,8 +488,31 @@ function scrollStageIntoView() {
   window.scrollTo({ top: top + window.scrollY - offset, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
 }
 
+/** How many columns the grid lays out right now. */
+function measureGrid() {
+  const grid = teamGrid.value
+  if (!grid) return
+  const columns = getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length
+  if (columns && columns !== gridColumns.value) gridColumns.value = columns
+}
+
 onMounted(load)
-onBeforeUnmount(() => window.clearTimeout(savedTimer))
+onBeforeUnmount(() => {
+  window.clearTimeout(savedTimer)
+  gridObserver?.disconnect()
+})
+// The grid comes and goes with the team view: watch whichever is shown.
+watch(teamGrid, (grid, previous) => {
+  if (previous) gridObserver?.unobserve(previous)
+  if (!grid || typeof ResizeObserver === 'undefined') return
+  gridObserver ??= new ResizeObserver(measureGrid)
+  gridObserver.observe(grid)
+  measureGrid()
+})
+// A new page size keeps the first team on screen in view.
+watch(teamPageSize, (size, previous) => {
+  teamPage.value = Math.floor(((teamPage.value - 1) * previous) / size) + 1
+})
 watch(() => route.query.team, openTeamFromQuery)
 watch(search, () => {
   teamPage.value = 1
@@ -608,8 +638,8 @@ watch(createOpen, (open) => {
           />
 
           <template v-if="teams.length">
-            <ul class="teams__grid" :class="{ 'is-loading': loading }" :aria-busy="loading || null">
-              <li v-for="(team, index) in pagedTeams" :key="team.id" v-reveal="{ delay: (index % 4) * 70, y: 26 }">
+            <ul ref="teamGrid" class="teams__grid" :class="{ 'is-loading': loading }" :aria-busy="loading || null">
+              <li v-for="(team, index) in pagedTeams" :key="team.id" v-reveal="{ delay: (index % gridColumns) * 70, y: 26 }">
                 <TeamCard :team="team" :busy="Boolean(busyTeams[team.id])" @open="openTeam" />
               </li>
             </ul>
