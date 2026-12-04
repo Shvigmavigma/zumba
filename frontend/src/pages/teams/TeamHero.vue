@@ -1,12 +1,14 @@
 <script setup>
 // Team detail hero: the livery fills the plate, the abbreviation sits behind
-// the name like a door number, key numbers run along the bottom.
+// the name like a door number, key numbers run along the bottom. A LEGACY
+// team has LEGACY after its tag, with the note that says what it means.
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Crown, LogIn, LogOut, Maximize2, Send } from 'lucide-vue-next'
 import TeamAvatar from '../../components/TeamAvatar.vue'
 import CountUp from '../../ui/fx/CountUp.vue'
 import RacingLines from '../../ui/fx/RacingLines.vue'
+import HoverNote from '../../ui/HoverNote.vue'
 import { formatRating, teamShortName } from '../../pilotDisplay'
 import SeatMeter from './SeatMeter.vue'
 import { averageOf, freeSeats, isTeamFull, teamStyle } from './teamUtils'
@@ -50,6 +52,9 @@ const applicationChip = computed(() => ({
       <div class="hero__text">
         <p class="hero__eyebrow">
           <span class="hero__code">{{ abbreviation }}</span>
+          <HoverNote v-if="team.is_legacy" class="hero__legacy" :title="t('teamsPage.legacy.label')" :text="t('teamsPage.legacy.note')" tabindex="0">
+            {{ t('teamsPage.legacy.label') }}<span class="ui-sr">. {{ t('teamsPage.legacy.note') }}</span>
+          </HoverNote>
           <span class="ui-eyebrow"><Crown :size="13" class="hero__crown" />{{ t('teams.ownerLine', { owner }) }}</span>
         </p>
         <h2 id="team-hero-title" v-split class="ui-display hero__name">{{ team.name }}</h2>
@@ -269,6 +274,28 @@ const applicationChip = computed(() => ({
   letter-spacing: 0.14em;
   line-height: 1.1;
   box-shadow: 0 8px 20px -8px color-mix(in srgb, var(--team) 90%, transparent);
+}
+
+.hero__legacy {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  border: 1px solid color-mix(in srgb, var(--team-vis) 65%, transparent);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--team) 16%, transparent);
+  color: color-mix(in srgb, var(--team) 30%, var(--c-text));
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  line-height: 1.1;
+  cursor: help;
+  outline: none;
+}
+
+.hero__legacy:focus-visible {
+  outline: 2px solid var(--bm-blue-bright);
+  outline-offset: 2px;
 }
 
 .hero__crown {

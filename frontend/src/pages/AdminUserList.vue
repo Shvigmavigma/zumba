@@ -27,6 +27,8 @@ import { loadSeason, saveWinterMode, saveWinterPalette, season } from '../winter
 import SegmentedControl from '../ui/SegmentedControl.vue'
 import MedalArt from '../medals/MedalArt.vue'
 import { MEDAL_BOXES, MEDAL_CODES, medalName } from '../medals/catalog'
+import TeamAvatar from '../components/TeamAvatar.vue'
+import { teamStyle } from './teams/teamUtils'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -126,6 +128,34 @@ let medalSearchRun = 0
 const medalHeld = computed(() => Boolean(medalPilot.value && awardedMedals.value.some((row) => (
   row.user_id === medalPilot.value.id && row.medal === medalCode.value
 ))))
+// LEGACY teams: every team as a switch; the pressed ones stood at the
+// origins of BMRL (a card of their own, LEGACY after the tag). In name
+// order, so a team stays where it is when pressed.
+const legacyTeams = ref([])
+const legacyBusy = ref({})
+const legacyError = ref('')
+async function loadLegacyTeams() {
+  try {
+    const teams = await api('/teams')
+    legacyTeams.value = [...teams].sort((a, b) => a.name.localeCompare(b.name))
+  } catch (err) {
+    legacyError.value = err.message
+  }
+}
+loadLegacyTeams()
+async function toggleLegacy(team) {
+  legacyBusy.value = { ...legacyBusy.value, [team.id]: true }
+  legacyError.value = ''
+  try {
+    const result = await api(`/teams/${team.id}/legacy`, { method: 'PATCH', body: { is_legacy: !team.is_legacy } })
+    legacyTeams.value = legacyTeams.value.map((item) => (item.id === result.id ? { ...item, is_legacy: result.is_legacy } : item))
+  } catch (err) {
+    legacyError.value = err.message
+  } finally {
+    legacyBusy.value = { ...legacyBusy.value, [team.id]: false }
+  }
+}
+
 async function loadAwardedMedals() {
   try {
     awardedMedals.value = await api('/users/admin/medals')
@@ -1978,6 +2008,36 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
       </div>
     </section>
 
+    <section class="admin-settings-card admin-legacy-card card" :class="{ 'is-collapsed': isAdminZoneCollapsed('legacy-teams') }">
+      <div class="admin-zone-head">
+        <h2>{{ t('teamsPage.legacy.admin.title') }}</h2>
+        <p class="muted">{{ t('teamsPage.legacy.admin.hint') }}</p>
+        <button class="icon-button admin-zone-toggle" type="button" :aria-expanded="!isAdminZoneCollapsed('legacy-teams')" :aria-label="isAdminZoneCollapsed('legacy-teams') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" :title="isAdminZoneCollapsed('legacy-teams') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" @click="toggleAdminZone('legacy-teams')">
+          <ChevronDown :size="18" />
+        </button>
+      </div>
+      <ul v-if="legacyTeams.length" class="admin-legacy">
+        <li v-for="team in legacyTeams" :key="team.id">
+          <button
+            class="admin-legacy__team"
+            :class="{ 'is-legacy': team.is_legacy }"
+            :style="teamStyle(team.avatar_color)"
+            type="button"
+            :aria-pressed="team.is_legacy"
+            :disabled="legacyBusy[team.id]"
+            @click="toggleLegacy(team)"
+          >
+            <TeamAvatar class="admin-legacy__avatar" :src="team.avatar_url" :color="team.avatar_color" :label="team.name" mini />
+            <span class="admin-legacy__code">{{ team.abbreviation }}</span>
+            <span class="admin-legacy__name" :title="team.name">{{ team.name }}</span>
+            <span v-if="team.is_legacy" class="admin-legacy__state">{{ t('teamsPage.legacy.admin.on') }}</span>
+          </button>
+        </li>
+      </ul>
+      <p v-else class="muted">{{ t('teamsPage.legacy.admin.empty') }}</p>
+      <p v-if="legacyError" class="alert">{{ legacyError }}</p>
+    </section>
+
     <section class="admin-settings-card admin-steam-blacklist-card card" :class="{ 'is-collapsed': isAdminZoneCollapsed('steam-blacklist') }">
       <div class="admin-zone-head">
         <h2>{{ t('adminUsers.steamBlacklistTitle') }}</h2>
@@ -2997,6 +3057,94 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
 .admin-medals-card {
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
+}
+
+/* LEGACY teams: one switch per team, outlined and tinted in the team colour
+   when pressed. */
+.admin-legacy-card {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+.admin-legacy {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-legacy__team {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  padding: 7px 12px 7px 8px;
+  border: 1px solid var(--c-line-strong);
+  border-radius: var(--r-md);
+  background: var(--c-sunken);
+  color: var(--c-text-2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--dur-2), background-color var(--dur-2), box-shadow var(--dur-2), color var(--dur-2);
+}
+
+.admin-legacy__team:hover {
+  border-color: color-mix(in srgb, var(--team) 55%, var(--c-line-strong));
+}
+
+.admin-legacy__team.is-legacy {
+  border-color: color-mix(in srgb, var(--team) 65%, var(--c-line));
+  background: color-mix(in srgb, var(--team) 12%, var(--c-sunken));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--team) 45%, transparent);
+  color: var(--c-text);
+}
+
+.admin-legacy__team:focus-visible {
+  outline: 2px solid var(--bm-blue-bright);
+  outline-offset: 2px;
+}
+
+.admin-legacy__team:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.admin-legacy__code {
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: var(--team);
+  color: var(--team-ink);
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  line-height: 1.1;
+}
+
+.admin-legacy__name {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-legacy__state {
+  color: var(--c-text-3);
+  font-family: var(--font-display);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.admin-legacy__team.is-legacy .admin-legacy__state {
+  color: color-mix(in srgb, var(--team) 30%, var(--c-text));
 }
 
 .admin-medals {

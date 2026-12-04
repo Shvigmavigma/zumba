@@ -148,6 +148,10 @@ async def init_db() -> None:
         await conn.execute(text("UPDATE teams SET avatar_upload_count = 0 WHERE avatar_upload_count IS NULL"))
         await conn.execute(text("ALTER TABLE teams ALTER COLUMN avatar_upload_count SET DEFAULT 0"))
         await conn.execute(text("ALTER TABLE teams ALTER COLUMN avatar_upload_count SET NOT NULL"))
+        await conn.execute(text("ALTER TABLE teams ADD COLUMN IF NOT EXISTS is_legacy BOOLEAN DEFAULT FALSE"))
+        await conn.execute(text("UPDATE teams SET is_legacy = FALSE WHERE is_legacy IS NULL"))
+        await conn.execute(text("ALTER TABLE teams ALTER COLUMN is_legacy SET DEFAULT FALSE"))
+        await conn.execute(text("ALTER TABLE teams ALTER COLUMN is_legacy SET NOT NULL"))
         await conn.execute(text("ALTER TABLE team_creation_requests ADD COLUMN IF NOT EXISTS abbreviation VARCHAR(3)"))
         await conn.execute(
             text(

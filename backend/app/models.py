@@ -309,6 +309,9 @@ class Team(Base):
     avatar_url: Mapped[str | None] = mapped_column(String(255))
     avatar_upload_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     avatar_upload_window_start: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # A team that stood at the origins of BMRL: its card wears an aura in the
+    # team colour and a LEGACY mark. Administrators set it.
+    is_legacy: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
     owner_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL", use_alter=True, name="fk_teams_owner_id"),
         index=True,

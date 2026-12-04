@@ -1,7 +1,8 @@
 <script setup>
 // A team "garage" card: livery band painted in the team colour, abbreviation
 // in the wide display font, average rating and a seat meter. Also used as a
-// live preview inside the team forms (`preview`).
+// live preview inside the team forms (`preview`). A LEGACY team (one that
+// stood at the origins of BMRL) gets its own edition, TeamCardLegacy.
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ArrowUpRight, Bell, Crown } from 'lucide-vue-next'
@@ -9,6 +10,7 @@ import TeamAvatar from '../../components/TeamAvatar.vue'
 import CountUp from '../../ui/fx/CountUp.vue'
 import { formatRating, teamShortName } from '../../pilotDisplay'
 import SeatMeter from './SeatMeter.vue'
+import TeamCardLegacy from './TeamCardLegacy.vue'
 import { isBrightTeamColor, isTeamFull, teamStyle } from './teamUtils'
 
 const props = defineProps({
@@ -28,7 +30,8 @@ const showApplication = computed(() => props.team.my_application_status === 'pen
 </script>
 
 <template>
-  <div v-tilt="5" class="tcard-tilt" :class="{ 'is-preview': preview }">
+  <TeamCardLegacy v-if="team.is_legacy" :team="team" :busy="busy" :preview="preview" @open="emit('open', $event)" />
+  <div v-else v-tilt="5" class="tcard-tilt" :class="{ 'is-preview': preview }">
     <article
       v-spotlight
       class="tcard"
