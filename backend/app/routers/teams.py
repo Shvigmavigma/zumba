@@ -26,6 +26,8 @@ from app.schemas import (
     TeamCreate,
     TeamCreationRequestRead,
     TeamDetailRead,
+    TeamLegacyRead,
+    TeamLegacyUpdate,
     TeamMemberRead,
     TeamLiveryArchiveRead,
     TeamLiveryImageRead,
@@ -222,6 +224,7 @@ def team_payload(
         "can_manage": can_manage,
         "my_application_status": my_application_status,
         "pending_application_count": pending_application_count if can_manage else 0,
+        "is_legacy": bool(team.is_legacy),
         "created_at": team.created_at,
         "updated_at": team.updated_at,
     }
@@ -619,6 +622,23 @@ async def update_team(
         raise HTTPException(status_code=409, detail="Team name or abbreviation already exists") from exc
     await session.refresh(team)
     return await build_team_detail(session, team, user)
+
+
+@router.patch("/{team_id}/legacy", response_model=TeamLegacyRead)
+@limiter.limit("30/minute")
+async def set_team_legacy(
+    team_id: int,
+    payload: TeamLegacyUpdate,
+    request: Request,
+    _: User = Depends(require_admin),
+    session: AsyncSession = Depends(get_session),
+):
+    """Marks a team as one that stood at the origins of BMRL (LEGACY), or
+    takes the mark back. Administrators only."""
+    team = await get_team_or_404(session, team_id)
+    team.is_legacy = payload.is_legacy
+    await session.commit()
+    return TeamLegacyRead(id=team.id, is_legacy=team.is_legacy)
 
 
 @router.post("/{team_id}/avatar", response_model=TeamDetailRead)

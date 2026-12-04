@@ -43,6 +43,17 @@ export default {
         back: 'Все команды',
         switcher: 'Быстрый переход к другой команде'
       },
+      legacy: {
+        label: 'LEGACY',
+        note: 'Этот статус дают командам, которые стоят у истоков BMRL.',
+        roster: 'Состав · {count} из {limit}',
+        admin: {
+          title: 'LEGACY-команды',
+          hint: 'Команды, которые стоят у истоков BMRL. Их карточка светится цветом команды, а рядом с тегом стоит LEGACY. Нажмите на команду, чтобы дать или снять статус.',
+          on: 'LEGACY',
+          empty: 'Команд пока нет.'
+        }
+      },
       hero: {
         averageSr: 'Средний SR',
         seatsLeft: 'Свободно мест: {count}',
@@ -127,6 +138,17 @@ export default {
       detail: {
         back: 'All teams',
         switcher: 'Jump to another team'
+      },
+      legacy: {
+        label: 'LEGACY',
+        note: 'This status is given to teams that stood at the origins of BMRL.',
+        roster: 'Roster · {count} of {limit}',
+        admin: {
+          title: 'LEGACY teams',
+          hint: 'Teams that stood at the origins of BMRL. Their card glows in the team colour, with LEGACY next to the tag. Press a team to give or take the status.',
+          on: 'LEGACY',
+          empty: 'No teams yet.'
+        }
       },
       hero: {
         averageSr: 'Avg SR',

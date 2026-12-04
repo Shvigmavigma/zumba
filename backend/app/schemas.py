@@ -552,8 +552,18 @@ class TeamRead(BaseModel):
     can_manage: bool
     my_application_status: TeamApplicationStatus | None = None
     pending_application_count: int = 0
+    is_legacy: bool = False
     created_at: datetime
     updated_at: datetime
+
+
+class TeamLegacyUpdate(BaseModel):
+    is_legacy: bool
+
+
+class TeamLegacyRead(BaseModel):
+    id: int
+    is_legacy: bool
 
 
 class TeamDetailRead(TeamRead):
