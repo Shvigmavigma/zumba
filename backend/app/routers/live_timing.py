@@ -324,7 +324,7 @@ async def timing(response: Response, status_only: bool = False, server_id: Liter
 async def track_map(response: Response, track: str, layout: str = "", server_id: Literal["1", "2"] = "1"):
     session = (await snapshot(server_id)).get("session") or {}
     if (track, layout) != (session.get("track"), session.get("layout")) or not all(
-        re.fullmatch(r"[a-zA-Z0-9_-]+", part) for part in (track, layout) if part
+        re.fullmatch(r"[a-zA-Z0-9_ -]+", part) for part in (track, layout) if part
     ):
         raise HTTPException(404, "Track unavailable")
     key = (server_id, track, layout)
@@ -359,7 +359,7 @@ async def track_map(response: Response, track: str, layout: str = "", server_id:
 async def track_info(response: Response, track: str, layout: str = "", server_id: Literal["1", "2"] = "1"):
     session = (await snapshot(server_id)).get("session") or {}
     if (track, layout) != (session.get("track"), session.get("layout")) or not all(
-        re.fullmatch(r"[a-zA-Z0-9_-]+", part) for part in (track, layout) if part
+        re.fullmatch(r"[a-zA-Z0-9_ -]+", part) for part in (track, layout) if part
     ):
         raise HTTPException(404, "Track unavailable")
     key = (server_id, track, layout)

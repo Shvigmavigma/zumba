@@ -323,7 +323,7 @@ watch(map, () => { mapShown.value = false })
             <div v-if="weather" class="map-weather"><component :is="weather.icon" :size="19" aria-hidden="true" /><span>{{ weather.label }}</span></div>
           </Transition>
           <div v-if="map" class="outline" :class="{ 'outline--rotated': mapIsPortrait(map.geometry), 'outline--flipped': flipMap, 'outline--in': mapShown }"
-               :style="mapIsPortrait(map.geometry) ? { aspectRatio: map.geometry.HEIGHT + ' / ' + map.geometry.WIDTH, '--map-ratio': map.geometry.WIDTH / map.geometry.HEIGHT } : null">
+               :style="{ aspectRatio: mapIsPortrait(map.geometry) ? map.geometry.HEIGHT + ' / ' + map.geometry.WIDTH : map.geometry.WIDTH + ' / ' + map.geometry.HEIGHT, '--map-ratio': map.geometry.WIDTH / map.geometry.HEIGHT, '--display-ratio': mapIsPortrait(map.geometry) ? map.geometry.HEIGHT / map.geometry.WIDTH : map.geometry.WIDTH / map.geometry.HEIGHT }">
             <img :src="map.image" :alt="trackName" @load="mapShown = true">
             <span v-for="p in dots" :key="p.driver.slot" class="dot" :class="{ pit: p.driver.pit }" :style="{left:p.left+'%', top:p.top+'%'}" :title="p.driver.name">{{ p.driver.position }}</span>
           </div>
@@ -462,7 +462,7 @@ header span,.live small,.metrics {font-size:13px;color:var(--c-text-2)}
 .summary,.mapcard,.board {border:1px solid var(--c-line-strong);border-radius:20px;background:var(--c-surface-solid);overflow:hidden}
 .summary,.mapcard {padding:22px 28px}
 .summary,.mapcard {background:linear-gradient(110deg,var(--c-surface-solid),var(--c-blue-soft))}
-.summary {display:flex;flex-direction:column;justify-content:space-between;gap:32px}
+.summary {display:flex;flex-direction:column;justify-content:flex-start;gap:32px}
 .ey,.layout,th {font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--c-text-2)}
 .ey span {margin-left:10px;border:1px solid var(--c-line-strong);border-radius:7px;padding:3px 8px;letter-spacing:0}
 .track {text-transform:capitalize;margin:10px 0 2px;font-size:clamp(30px,4vw,48px)}
@@ -493,7 +493,7 @@ header span,.live small,.metrics {font-size:13px;color:var(--c-text-2)}
 .label-right-enter-from {transform:translateX(16px)}
 .map-weather svg {animation:weather-settle 760ms var(--ease-spring) 220ms backwards}
 @keyframes weather-settle {from {opacity:0;transform:scale(.55) rotate(-24deg)}}
-.outline {position:relative;width:min(100%,400px);flex:none;opacity:0}
+.outline {position:relative;width:min(100%,400px,calc(260px * var(--display-ratio)));flex:none;opacity:0}
 /* The track settles into its card: it comes in larger and blurred and
    shrinks to its own size (a transform, so its box never changes). */
 .outline--in {opacity:1;animation:track-settle 1100ms var(--ease-ios)}
