@@ -80,6 +80,13 @@ canvas {
   padding-block: clamp(20px, 3vw, 36px) clamp(48px, 7vw, 96px);
 }
 
+/* A grid item is as wide as its widest unbreakable child by default: one long
+   segmented control (the calendar's date mode) pushed the whole calendar page
+   to 517px on a 390px phone, and the pilots page to 397px. */
+.ui-page > * {
+  min-width: 0;
+}
+
 /* ---------- Typography ---------- */
 .ui-eyebrow {
   display: inline-flex;
@@ -251,8 +258,9 @@ canvas {
   overflow: hidden;
   isolation: isolate;
   -webkit-tap-highlight-color: transparent;
+  /* The press answers at once (160ms): at 280ms the scale lagged behind the click. */
   transition:
-    transform var(--dur-2) var(--ease-ios),
+    transform var(--dur-1) var(--ease-out),
     background-color var(--dur-2) var(--ease-out),
     border-color var(--dur-2) var(--ease-out),
     box-shadow var(--dur-2) var(--ease-out),
@@ -297,8 +305,11 @@ canvas {
   border-color: var(--btn-line);
 }
 
-.ui-btn--primary:hover::after {
-  transform: translateX(120%);
+/* Only a real pointer sweeps it: on touch the tap left the sheen stuck midway. */
+@media (hover: hover) and (pointer: fine) {
+  .ui-btn--primary:hover::after {
+    transform: translateX(120%);
+  }
 }
 
 .ui-btn--ghost {

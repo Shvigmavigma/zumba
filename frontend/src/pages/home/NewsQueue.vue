@@ -38,7 +38,7 @@ function storyNumber(index) {
         >
           <span class="queue__thumb">
             <video v-if="isVideoUrl(entry.item.image_url)" :src="entry.item.image_url" muted playsinline preload="metadata"></video>
-            <img v-else :src="entry.item.image_url" alt="" loading="lazy" />
+            <img v-else-if="entry.item.image_url" :src="entry.item.image_url" alt="" loading="lazy" @error="$event.target.hidden = true" />
           </span>
           <span class="queue__text">
             <small class="ui-num">{{ storyNumber(entry.index) }}</small>

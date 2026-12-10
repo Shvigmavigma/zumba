@@ -1,7 +1,9 @@
 <script setup>
 // Floating Twitch picture-in-picture: draggable, collapsible (remembered per
-// browser) and opening a full player. Shows the live stream or the latest VOD.
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+// browser) and opening a full player. It floats over the page only while the
+// channel is live: offline, a fixed pill covered the hero's actions and the
+// race dates on a phone for no news at all; the channel stays in the footer.
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Maximize2, Minimize2, PlayCircle, Radio, X } from 'lucide-vue-next'
 import { api } from '../../api'
@@ -165,12 +167,20 @@ onMounted(async () => {
   sizeObserver = new ResizeObserver(() => {
     if (!drag.value) onResize()
   })
-  if (pip.value) sizeObserver.observe(pip.value)
   try {
     status.value = { ...DEFAULT_STATUS, ...(await api('/twitch/status')) }
   } catch {
     status.value = { ...DEFAULT_STATUS }
   }
+})
+
+// The pill mounts only once the stream is known to be live: observe and dock it then.
+watch(pip, async (element, previous) => {
+  if (previous) sizeObserver?.unobserve(previous)
+  if (!element) return
+  sizeObserver?.observe(element)
+  await nextTick()
+  placeDefault()
 })
 
 onBeforeUnmount(() => {
@@ -184,6 +194,7 @@ onBeforeUnmount(() => {
 <template>
   <Teleport to="body">
     <div
+      v-if="status.is_live"
       ref="pip"
       class="pip"
       :class="{ 'is-collapsed': collapsed, 'is-live': status.is_live, 'is-dragging': drag }"

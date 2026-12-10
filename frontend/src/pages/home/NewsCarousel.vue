@@ -188,7 +188,7 @@ onBeforeUnmount(() => {
         @keydown.space.prevent="openViewer(index)"
       >
         <video v-if="isVideoUrl(item.image_url)" class="news__media" :src="item.image_url" autoplay muted loop playsinline preload="metadata"></video>
-        <img v-else class="news__media" :src="item.image_url" alt="" :loading="index === 0 ? 'eager' : 'lazy'" />
+        <img v-else-if="item.image_url" class="news__media" :src="item.image_url" alt="" :loading="index === 0 ? 'eager' : 'lazy'" @error="$event.target.hidden = true" />
         <div class="news__shade" aria-hidden="true"></div>
         <div class="news__content">
           <span class="news__number ui-outline-text" aria-hidden="true">{{ slideNumber(index) }}</span>

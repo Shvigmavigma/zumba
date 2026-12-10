@@ -156,9 +156,28 @@ function goToday() {
   monthDirection.value = now > cursor.value ? 'next' : 'prev'
   cursor.value = new Date(now.getFullYear(), now.getMonth(), 1)
   selected.value = todayKey.value
+  dayPicked = true
+}
+
+// On the first load the day panel opened on today, usually an empty day with
+// "no races"; it opens on the nearest day that has a race instead, until the
+// pilot picks a day.
+let dayPicked = false
+
+function selectNearestRaceDay() {
+  if (dayPicked || selectedRaces.value.length) return
+  const next = [...racesByDate.value.keys()].filter((key) => key >= todayKey.value).sort()[0]
+  if (!next) return
+  const [year, month] = next.split('-').map(Number)
+  if (year !== cursor.value.getFullYear() || month - 1 !== cursor.value.getMonth()) {
+    monthDirection.value = 'next'
+    cursor.value = new Date(year, month - 1, 1)
+  }
+  selected.value = next
 }
 
 function selectDay(day) {
+  dayPicked = true
   selected.value = dateKey(day)
   if (day.getMonth() !== cursor.value.getMonth()) shiftMonth(day < cursor.value ? -1 : 1)
 }
@@ -177,6 +196,7 @@ async function loadRaces() {
     appendRaceTypeFilters(params, raceTypeFilters.value)
     races.value = await api(`/races?${params.toString()}`)
     error.value = ''
+    selectNearestRaceDay()
   } catch (err) {
     error.value = err.message
   } finally {
@@ -341,7 +361,7 @@ watch(selectedRaces, () => {
 
       <Transition name="ui-fade" mode="out-in">
         <div v-if="pagedSelectedRaces.length" :key="`${selected}-${selectedPage}`" class="cal__list">
-          <RaceRow v-for="(race, index) in pagedSelectedRaces" :key="race.id" v-reveal="{ delay: index * 60, y: 12, blur: 0 }" :race="race" :assets="assets" :weather-settings="weatherSettings" />
+          <RaceRow v-for="race in pagedSelectedRaces" :key="race.id" :race="race" :assets="assets" :weather-settings="weatherSettings" />
         </div>
         <EmptyState v-else-if="loading" key="loading" loading :title="t('ui.common.loading')" compact />
         <EmptyState v-else key="empty" :icon="CalendarX2" :title="t('calendar.noRacesTitle')" :text="t('calendar.noRacesDescription')" compact />
@@ -388,7 +408,14 @@ watch(selectedRaces, () => {
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
+  min-width: 0;
+  max-width: 100%;
   margin-left: auto;
+}
+
+/* The three long modes scroll inside their pill instead of widening the page. */
+.cal__mode > :deep(.segmented) {
+  min-width: 0;
 }
 
 .cal__board {
@@ -757,6 +784,7 @@ watch(selectedRaces, () => {
 
   .cal__month-label {
     min-width: 0;
+    white-space: nowrap;
   }
 }
 

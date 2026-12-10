@@ -4,7 +4,7 @@
 // all five in the final hours).
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ArrowUpRight, CalendarClock, ExternalLink, Flag, MapPin, Thermometer, Users } from 'lucide-vue-next'
+import { ArrowRight, CalendarClock, ExternalLink, Flag, MapPin, Thermometer, Users } from 'lucide-vue-next'
 import { api } from '../../api'
 import EmptyState from '../../ui/EmptyState.vue'
 import Countdown from '../../ui/fx/Countdown.vue'
@@ -141,14 +141,14 @@ onBeforeUnmount(() => window.clearInterval(clock))
         </a>
         <template v-else-if="registered">
           <span class="ui-chip ui-chip--green next__entered"><span class="ui-dot ui-dot--green"></span>{{ t('home.next.registered') }}</span>
-          <RouterLink class="ui-btn ui-btn--primary ui-btn--lg" :to="raceOpenHref(race)">{{ t('home.next.openRace') }}<ArrowUpRight :size="17" /></RouterLink>
+          <RouterLink class="ui-btn ui-btn--primary ui-btn--lg" :to="raceOpenHref(race)">{{ t('home.next.openRace') }}<ArrowRight :size="17" /></RouterLink>
         </template>
         <RouterLink v-else-if="race.status === 'registration_open'" v-magnet v-spark class="ui-btn ui-btn--primary ui-btn--lg" :to="raceOpenHref(race)">
-          {{ t('home.next.join') }}<ArrowUpRight :size="17" />
+          {{ t('home.next.join') }}<ArrowRight :size="17" />
         </RouterLink>
-        <RouterLink v-else class="ui-btn ui-btn--primary ui-btn--lg" :to="raceOpenHref(race)">{{ t('home.next.openRace') }}<ArrowUpRight :size="17" /></RouterLink>
+        <RouterLink v-else class="ui-btn ui-btn--primary ui-btn--lg" :to="raceOpenHref(race)">{{ t('home.next.openRace') }}<ArrowRight :size="17" /></RouterLink>
         <RouterLink class="ui-btn ui-btn--outline ui-btn--lg" to="/calendar">{{ t('home.next.allRaces') }}</RouterLink>
-        <RouterLink v-if="!state.user && race.status === 'registration_open'" class="next__login" to="/login">* {{ t('home.next.loginToJoin') }}</RouterLink>
+        <RouterLink v-if="!state.user && race.status === 'registration_open'" class="next__login" to="/login">{{ t('home.next.loginToJoin') }}</RouterLink>
       </footer>
     </div>
 

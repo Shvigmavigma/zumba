@@ -1,7 +1,7 @@
 <script setup>
 // iOS-style segmented control. The selection pill glides between options with a
 // shared-layout spring from Motion (the Kokonut UI "smooth tab" idea).
-import { ref, useId } from 'vue'
+import { nextTick, onMounted, ref, useId, watch } from 'vue'
 import { motion } from 'motion-v'
 
 const props = defineProps({
@@ -18,6 +18,20 @@ const pillId = `segment-${useId()}`
 const spring = { type: 'spring', stiffness: 520, damping: 38, mass: 0.9 }
 const navigationSpring = { type: 'spring', stiffness: 480, damping: 40 }
 const hovered = ref(null)
+const root = ref(null)
+
+// When the options are wider than the screen the control scrolls; keep the
+// chosen one in view (it sat off-screen on a phone, so the control looked unset).
+function revealActive() {
+  const element = root.value
+  const active = element?.querySelector('.segmented__option.is-active')
+  if (!element || !active || element.scrollWidth <= element.clientWidth) return
+  const left = active.offsetLeft - (element.clientWidth - active.offsetWidth) / 2
+  element.scrollTo({ left: Math.max(0, left), behavior: 'instant' })
+}
+
+onMounted(revealActive)
+watch(() => props.modelValue, () => nextTick(revealActive))
 
 function select(value) {
   if (value !== props.modelValue) emit('update:modelValue', value)
@@ -34,7 +48,7 @@ function onKeydown(event, index) {
 </script>
 
 <template>
-  <div class="segmented" :class="[`segmented--${size}`, { 'segmented--block': block, 'segmented--nav': navigationStyle }]" role="tablist" :aria-label="ariaLabel" @mouseleave="hovered = null">
+  <div ref="root" class="segmented" :class="[`segmented--${size}`, { 'segmented--block': block, 'segmented--nav': navigationStyle }]" role="tablist" :aria-label="ariaLabel" @mouseleave="hovered = null">
     <button
       v-for="(option, index) in options"
       :key="String(option.value)"

@@ -188,7 +188,7 @@ function pilotCountry(pilot) {
               {{ pilotCountry(pilot) }}
             </span>
             <span class="roster__metric roster__metric--rer ui-num" role="cell" :data-label="`RER ${ratingGame}`">{{ formatRating(ratingForGame(pilot, ratingGame)) }}</span>
-            <span class="roster__metric ui-num" role="cell" data-label="SR">{{ pilot.sr }}</span>
+            <span class="roster__metric ui-num" role="cell" data-label="SR">{{ Number.isFinite(Number(pilot.sr)) ? Number(pilot.sr).toFixed(1) : "—" }}</span>
             <span class="roster__metric ui-num" role="cell" :data-label="t('fields.ratingRaces')">{{ ratingRaceCountForGame(pilot, ratingGame) }}</span>
           </article>
 
@@ -210,6 +210,12 @@ function pilotCountry(pilot) {
 .pilots__panel {
   display: grid;
   gap: 18px;
+}
+
+/* Grid items keep their content width by default; the scrolling tier strip
+   then pushed the page 7px past a 390px screen. */
+.pilots__panel > * {
+  min-width: 0;
 }
 
 .pilots__controls {

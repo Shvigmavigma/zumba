@@ -29,7 +29,8 @@ const props = defineProps({
   rating: { type: Function, required: true },
   /** (team) => best pilot for the selected game or undefined. */
   bestPilot: { type: Function, required: true },
-  /** Changing it re-runs the staggered row reveal. */
+  /** Changing it rebuilds the table body. Rows no longer stagger in: a filter
+      switch is a frequent action and the table is data, so it answers at once. */
   revealKey: { type: String, default: '' }
 })
 
@@ -38,8 +39,6 @@ const { rankOf } = useRanks()
 const isTeams = computed(() => props.kind === 'teams')
 const byRating = computed(() => props.mode === HALL_MODE_RATING)
 const rerLabel = computed(() => (isTeams.value ? t('hallOfFame.averageRer') : 'RER'))
-const STAGGER = 45
-const MAX_STAGGERED = 12
 
 function place(index) {
   return props.offset + index + 1
@@ -56,10 +55,6 @@ function pilotTitle(pilot) {
 
 function ratingNumber(item) {
   return Math.round(Number(props.rating(item)) || 0)
-}
-
-function reveal(index) {
-  return { delay: Math.min(index, MAX_STAGGERED) * STAGGER, y: 12, blur: 0, duration: 700 }
 }
 </script>
 
@@ -84,7 +79,7 @@ function reveal(index) {
       </thead>
 
       <tbody v-if="!isTeams" :key="revealKey">
-        <tr v-for="(pilot, index) in rows" :key="pilot.id" v-reveal="reveal(index)" class="standings__row rank-surface" :class="placeClass(index)" :data-rank="rankOf(pilot)">
+        <tr v-for="(pilot, index) in rows" :key="pilot.id" class="standings__row rank-surface" :class="placeClass(index)" :data-rank="rankOf(pilot)">
           <td class="c-pos"><RankAura :rank="rankOf(pilot)" :seed="pilot.id" /><span class="ui-pos" :class="place(index) <= 3 ? `ui-pos--${place(index)}` : ''">{{ place(index) }}</span></td>
           <td class="c-who">
             <RouterLink class="standings__who" :to="`/pilots/${pilot.id}`">
@@ -118,7 +113,7 @@ function reveal(index) {
       </tbody>
 
       <tbody v-else :key="revealKey">
-        <tr v-for="(team, index) in rows" :key="team.id" v-reveal="reveal(index)" class="standings__row" :class="placeClass(index)">
+        <tr v-for="(team, index) in rows" :key="team.id" class="standings__row" :class="placeClass(index)">
           <td class="c-pos"><span class="ui-pos" :class="place(index) <= 3 ? `ui-pos--${place(index)}` : ''">{{ place(index) }}</span></td>
           <td class="c-who">
             <RouterLink class="standings__who" :to="teamHref(team.id)">
