@@ -1,3 +1,4 @@
+import { ensureLocaleMessages } from '../i18n/locales'
 import { nextTick, watch } from 'vue'
 import { state } from '../store'
 import { timeZoneOptions } from '../timezone'
@@ -73,12 +74,15 @@ export function syncPreferences(locale) {
     saveTheme(theme, themeOnce, browserStorage('localStorage'), browserStorage('sessionStorage'))
   }, { immediate: true })
 
-  watch(() => state.locale, (value) => {
+  watch(() => state.locale, async (value) => {
     const next = value === 'en' ? 'en' : 'ru'
     if (next !== value) {
       state.locale = next
       return
     }
+    // Switching to a language whose copy has not loaded yet fetches it first.
+    await ensureLocaleMessages(next).catch(() => {})
+    if (state.locale !== next) return
     locale.value = next
     document.documentElement.lang = next
     localStorage.setItem('locale', next)

@@ -107,20 +107,67 @@ export function resetForGame(form) {
   }
 }
 
-export function toIso(value) {
-  return new Date(value).toISOString()
+/** The four season dates, in form order, with the label each one shows. */
+export const CHAMPIONSHIP_DATE_LABELS = {
+  registration_start: 'fields.registrationStart',
+  registration_end: 'fields.registrationEnd',
+  championship_start: 'championships.championshipStart',
+  championship_end: 'championships.championshipEnd'
 }
 
-export function optionalIso(value) {
-  return value ? toIso(value) : null
+function convertDate(toIso, wall, zone, original, choice) {
+  return toIso(wall, zone, { original: original || undefined, choice })
 }
 
-/** ISO date → value for <input type="datetime-local"> in the browser's zone. */
-export function toLocalInput(value) {
-  if (!value) return ''
-  const date = new Date(value)
-  const offset = date.getTimezoneOffset() * 60000
-  return new Date(date.getTime() - offset).toISOString().slice(0, 16)
+/**
+ * The `keys` dates of a form draft as API values, read in `zone`. A field the
+ * user did not touch sends its original value back unchanged.
+ * @param {(wall: string, zone: string, options: object) => string | null} toIso  timezone.dateTimeToIso
+ */
+export function serializeFormDates(draft, keys, zone, originals = {}, toIso) {
+  const choices = draft?.dateChoices || {}
+  return Object.fromEntries(keys.map((key) => [key, convertDate(toIso, draft?.[key], zone, originals?.[key], choices[key])]))
+}
+
+/**
+ * Date fields of a stage form for the API. `datetime_start` is left out of a
+ * PATCH when it did not change; the LMU results time is sent only for LMU
+ * stages (null otherwise). Throws "formTime.gap" / "formTime.ambiguous".
+ */
+export function stageDatePayload(draft, isLmu, zone, originals = {}, toIso) {
+  const { dateChoices: choices = {}, ...payload } = draft || {}
+  const start = convertDate(toIso, draft?.datetime_start, zone, originals?.datetime_start, choices.datetime_start)
+  if (originals?.datetime_start && start === originals.datetime_start) delete payload.datetime_start
+  else payload.datetime_start = start
+  payload.lmu_results_at = isLmu
+    ? convertDate(toIso, draft?.lmu_results_at, zone, originals?.lmu_results_at, choices.lmu_results_at)
+    : null
+  return payload
+}
+
+/** Body of POST /championships: dates read in `zone`, blank stages dropped. */
+export function championshipCreatePayload(draft, zone, toIso) {
+  const isLmu = draft.game === 'LMU'
+  const { dateChoices, ...rest } = draft
+  const stages = (draft.stages || [])
+    .filter((stage) => stage.datetime_start)
+    .map((stage) => {
+      const payload = stageDatePayload(stage, isLmu, zone, {}, toIso)
+      return {
+        ...payload,
+        name: stage.name || null,
+        track: stage.track || null,
+        car_class: stage.car_class || null,
+        server_link: stage.server_link || '',
+        has_qualification: isLmu ? false : stage.has_qualification
+      }
+    })
+  return {
+    ...rest,
+    ...serializeFormDates(draft, Object.keys(CHAMPIONSHIP_DATE_LABELS), zone, {}, toIso),
+    video_url: draft.video_url || null,
+    stages
+  }
 }
 
 export function pilotNumberDraft(value) {

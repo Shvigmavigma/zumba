@@ -7,6 +7,8 @@ import { onKeyStroke } from '@vueuse/core'
 import { AlertTriangle, Plus, Trash2, X } from 'lucide-vue-next'
 import FormField from '../../ui/FormField.vue'
 import SwitchToggle from '../../ui/SwitchToggle.vue'
+import ZonedTimeNote from '../../ui/ZonedTimeNote.vue'
+import { timeZoneLabel } from '../../timezone'
 import StageFields from './StageFields.vue'
 import { useFieldModels } from './fieldModels'
 import { defaultStage, resetForGame, toggleInList } from './helpers'
@@ -18,7 +20,11 @@ const props = defineProps({
   assets: { type: Object, default: () => ({ tracks: [], classes: [] }) },
   gameChoices: { type: Array, default: () => [] },
   saving: { type: Boolean, default: false },
-  error: { type: String, default: '' }
+  error: { type: String, default: '' },
+  /** Zone the date inputs are read in, captured when the form opened. */
+  zone: { type: String, required: true },
+  /** API values of the dates when editing, so untouched ones are kept as they are. */
+  originals: { type: Object, default: () => ({}) }
 })
 const emit = defineEmits(['submit', 'close'])
 const form = defineModel('form', { type: Object, required: true })
@@ -33,6 +39,10 @@ const fields = useFieldModels(form, [
   'registration_start', 'registration_end', 'championship_start', 'championship_end',
   'car_change_allowed', 'is_team_event', 'is_published'
 ])
+
+function setDateChoice(key, value) {
+  form.value = { ...form.value, dateChoices: { ...(form.value.dateChoices || {}), [key]: value } }
+}
 
 function setGame(game) {
   form.value = resetForGame({ ...form.value, game })
@@ -130,20 +140,21 @@ watch(() => props.open, async (open) => {
 
           <section class="champ-modal__section">
             <h3 class="champ-modal__step"><span class="ui-num">03</span>{{ t('champPage.form.dates') }}</h3>
+            <p class="champ-modal__hint">{{ t('formTime.zone', { zone: timeZoneLabel(zone) }) }}</p>
             <div class="ui-form-row">
               <FormField :label="t('fields.registrationStart')" required>
-                <template #default="{ id }"><input :id="id" v-model="fields.registration_start" class="ui-input" type="datetime-local" required /></template>
+                <template #default="{ id }"><input :id="id" v-model="fields.registration_start" class="ui-input" type="datetime-local" required /><ZonedTimeNote :wall="form.registration_start" :zone="zone" :original="originals.registration_start" :choice="form.dateChoices?.registration_start" @update:choice="setDateChoice('registration_start', $event)" /></template>
               </FormField>
               <FormField :label="t('fields.registrationEnd')" required>
-                <template #default="{ id }"><input :id="id" v-model="fields.registration_end" class="ui-input" type="datetime-local" required /></template>
+                <template #default="{ id }"><input :id="id" v-model="fields.registration_end" class="ui-input" type="datetime-local" required /><ZonedTimeNote :wall="form.registration_end" :zone="zone" :original="originals.registration_end" :choice="form.dateChoices?.registration_end" @update:choice="setDateChoice('registration_end', $event)" /></template>
               </FormField>
             </div>
             <div class="ui-form-row">
               <FormField :label="t('championships.championshipStart')" required>
-                <template #default="{ id }"><input :id="id" v-model="fields.championship_start" class="ui-input" type="datetime-local" required /></template>
+                <template #default="{ id }"><input :id="id" v-model="fields.championship_start" class="ui-input" type="datetime-local" required /><ZonedTimeNote :wall="form.championship_start" :zone="zone" :original="originals.championship_start" :choice="form.dateChoices?.championship_start" @update:choice="setDateChoice('championship_start', $event)" /></template>
               </FormField>
               <FormField :label="t('championships.championshipEnd')" required>
-                <template #default="{ id }"><input :id="id" v-model="fields.championship_end" class="ui-input" type="datetime-local" required /></template>
+                <template #default="{ id }"><input :id="id" v-model="fields.championship_end" class="ui-input" type="datetime-local" required /><ZonedTimeNote :wall="form.championship_end" :zone="zone" :original="originals.championship_end" :choice="form.dateChoices?.championship_end" @update:choice="setDateChoice('championship_end', $event)" /></template>
               </FormField>
             </div>
           </section>
@@ -174,6 +185,7 @@ watch(() => props.open, async (open) => {
                   :game="form.game"
                   :assets="assets"
                   :name-placeholder="t('championships.stageNumber', { number: index + 1 })"
+                  :zone="zone"
                   @update:model-value="updateStage(index, $event)"
                 />
               </li>

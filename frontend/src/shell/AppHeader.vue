@@ -1,12 +1,12 @@
 <script setup>
 // Floating glass navigation bar. The active section is marked by a pill that
-// glides between links (Motion shared layout); a softer pill follows hover.
+// glides between links (LayoutPill, a small shared-layout glide); a softer pill follows hover.
 // Links that don't fit collapse into "More"; the bar tucks away while
 // scrolling down and returns on the way up.
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
-import { motion } from 'motion-v'
+import LayoutPill from '../ui/motion/LayoutPill.vue'
 import { LogIn, MoreHorizontal, Search, UserPlus } from 'lucide-vue-next'
 import Popover from '../ui/Popover.vue'
 import SettingsMenu from './SettingsMenu.vue'
@@ -36,7 +36,7 @@ const moreOpen = ref(false)
 const hovered = ref(null)
 const hidden = ref(false)
 const scrolled = ref(false)
-const pillSpring = { type: 'spring', stiffness: 480, damping: 40 }
+const pillSpring = { stiffness: 480, damping: 40 }
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || '')
 let resizeObserver = null
 let reflowFrame = 0
@@ -145,8 +145,8 @@ watch(() => route.fullPath, () => { hidden.value = false })
           @mouseenter="hovered = item.key"
           @focus="hovered = item.key"
         >
-          <motion.span v-if="activeKey === item.key" class="hdr__pill" layoutId="hdr-active" :transition="pillSpring" />
-          <motion.span v-else-if="hovered === item.key" class="hdr__hover" layoutId="hdr-hover" :transition="pillSpring" :initial="{ opacity: 0 }" :animate="{ opacity: 1 }" :exit="{ opacity: 0 }" />
+          <LayoutPill v-if="activeKey === item.key" class="hdr__pill" layout-id="hdr-active" v-bind="pillSpring" />
+          <LayoutPill v-else-if="hovered === item.key" class="hdr__hover" layout-id="hdr-hover" v-bind="pillSpring" fade-in />
           <span class="hdr__label">{{ item.label }}<i v-if="item.key === 'liveTiming' && liveAvailable" class="ui-dot ui-dot--live live-dot" :aria-label="state.locale === 'en' ? 'Server online' : 'Сервер на связи'" role="img" /></span>
         </RouterLink>
 

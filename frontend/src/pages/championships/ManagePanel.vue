@@ -12,9 +12,9 @@ import SegmentedControl from '../../ui/SegmentedControl.vue'
 import UserAvatar from '../../components/UserAvatar.vue'
 import { statusLabel } from '../../i18nLabels'
 import { formatPilotNumber, formatRating, pilotName, ratingForGame, teamShortName } from '../../pilotDisplay'
-import { formatDateTime } from '../../timezone'
+import { activeTimeZone, dateTimeToIso, formatDateTime, toDateTimeInput } from '../../timezone'
 import StageFields from './StageFields.vue'
-import { defaultStage, optionalIso, parseCar, parsePilotNumber, pilotNumberDraft, seasonProgress, toIso, toLocalInput } from './helpers'
+import { defaultStage, parseCar, parsePilotNumber, pilotNumberDraft, seasonProgress, stageDatePayload } from './helpers'
 
 const props = defineProps({
   championship: { type: Object, required: true },
@@ -39,6 +39,10 @@ const stageCreateOpen = ref(false)
 const stageForm = ref(defaultStage())
 const stageEditForm = ref(defaultStage())
 const editingStageId = ref(null)
+// Stage dates are typed in the zone chosen when the form opened.
+const stageZone = ref(activeTimeZone())
+const stageEditZone = ref(activeTimeZone())
+const stageEditOriginals = ref({})
 
 const pendingRegistrations = computed(() => props.championship.registrations?.filter((item) => item.status === 'pending') || [])
 const approvedRegistrations = computed(() => props.championship.registrations?.filter((item) => item.status === 'approved') || [])
@@ -74,7 +78,8 @@ async function run(action) {
     if (updated) emit('updated', updated)
     return updated
   } catch (err) {
-    emit('error', err.message)
+    const message = String(err?.message || '')
+    emit('error', message.startsWith('formTime.') ? t(message) : message)
     return null
   }
 }
@@ -143,14 +148,12 @@ async function addStage() {
   const updated = await run(() => api(`${base()}/stages`, {
     method: 'POST',
     body: {
-      ...stageForm.value,
+      ...stageDatePayload(stageForm.value, isLmu, stageZone.value, {}, dateTimeToIso),
       name: stageForm.value.name || null,
       track: stageForm.value.track || null,
       car_class: stageForm.value.car_class || null,
       server_link: stageForm.value.server_link || '',
-      lmu_results_at: isLmu ? optionalIso(stageForm.value.lmu_results_at) : null,
-      has_qualification: isLmu ? false : stageForm.value.has_qualification,
-      datetime_start: toIso(stageForm.value.datetime_start)
+      has_qualification: isLmu ? false : stageForm.value.has_qualification
     }
   }))
   if (!updated) return
@@ -160,13 +163,17 @@ async function addStage() {
 
 function startEditStage(stage) {
   editingStageId.value = stage.id
+  const zone = activeTimeZone()
+  stageEditZone.value = zone
+  stageEditOriginals.value = { datetime_start: stage.datetime_start, lmu_results_at: stage.lmu_results_at || null }
   stageEditForm.value = {
     name: stage.name || '',
-    datetime_start: toLocalInput(stage.datetime_start),
+    datetime_start: toDateTimeInput(stage.datetime_start, zone),
     track: stage.track || '',
     car_class: stage.car_class || '',
     server_link: stage.server_link || '',
-    lmu_results_at: stage.lmu_results_at ? toLocalInput(stage.lmu_results_at) : '',
+    lmu_results_at: stage.lmu_results_at ? toDateTimeInput(stage.lmu_results_at, zone) : '',
+    dateChoices: {},
     has_qualification: Boolean(stage.has_qualification),
     scoring_system: stage.scoring_system || 'fia',
     pole_bonus_enabled: Boolean(stage.pole_bonus_enabled),
@@ -180,13 +187,11 @@ async function updateStage(stageId) {
   const updated = await run(() => api(`${base()}/stages/${stageId}`, {
     method: 'PATCH',
     body: {
-      ...stageEditForm.value,
+      ...stageDatePayload(stageEditForm.value, isLmu, stageEditZone.value, stageEditOriginals.value, dateTimeToIso),
       track: stageEditForm.value.track || null,
       car_class: stageEditForm.value.car_class || null,
       server_link: stageEditForm.value.server_link || '',
-      lmu_results_at: isLmu ? optionalIso(stageEditForm.value.lmu_results_at) : null,
-      has_qualification: isLmu ? false : stageEditForm.value.has_qualification,
-      datetime_start: toIso(stageEditForm.value.datetime_start)
+      has_qualification: isLmu ? false : stageEditForm.value.has_qualification
     }
   }))
   if (updated) resetStageEditForm()
@@ -200,6 +205,7 @@ async function deleteStage(stage) {
 
 function toggleStageCreate() {
   stageCreateOpen.value = !stageCreateOpen.value
+  if (stageCreateOpen.value) stageZone.value = activeTimeZone()
 }
 
 function toggleStageEdit(stage) {
@@ -347,7 +353,7 @@ watch(pilotSearch, () => {
         <Transition name="ui-pop">
           <form v-if="stageCreateOpen" class="manage__stage-form ui-sunken" @submit.prevent="addStage">
             <p class="manage__sub">{{ t('champPage.manage.newStage') }}</p>
-            <StageFields v-model="stageForm" :game="championship.game" :assets="assets" />
+            <StageFields v-model="stageForm" :game="championship.game" :assets="assets" :zone="stageZone" />
             <div class="manage__form-actions">
               <button class="ui-btn ui-btn--primary ui-btn--sm" type="submit"><Plus :size="15" />{{ t('common.create') }}</button>
             </div>
@@ -370,7 +376,7 @@ watch(pilotSearch, () => {
             </div>
             <Transition name="ui-pop">
               <form v-if="editingStageId === item.stage.id" class="manage__stage-form" @submit.prevent="updateStage(item.stage.id)">
-                <StageFields v-model="stageEditForm" :game="championship.game" :assets="assets" name-required />
+                <StageFields v-model="stageEditForm" :game="championship.game" :assets="assets" :zone="stageEditZone" :originals="stageEditOriginals" name-required />
                 <div class="manage__form-actions">
                   <button class="ui-btn ui-btn--ghost ui-btn--sm" type="button" @click="resetStageEditForm">{{ t('champPage.form.cancel') }}</button>
                   <button class="ui-btn ui-btn--primary ui-btn--sm" type="submit">{{ t('common.save') }}</button>

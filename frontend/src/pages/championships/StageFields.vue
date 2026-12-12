@@ -6,6 +6,8 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FormField from '../../ui/FormField.vue'
 import SwitchToggle from '../../ui/SwitchToggle.vue'
+import ZonedTimeNote from '../../ui/ZonedTimeNote.vue'
+import { activeTimeZone } from '../../timezone'
 import { useFieldModels } from './fieldModels'
 import { SCORING_OPTIONS } from './helpers'
 
@@ -14,12 +16,21 @@ const props = defineProps({
   /** Track/class lists for the game (assetConfigForGame). */
   assets: { type: Object, default: () => ({ tracks: [], classes: [] }) },
   nameRequired: { type: Boolean, default: false },
-  namePlaceholder: { type: String, default: '' }
+  namePlaceholder: { type: String, default: '' },
+  /** Zone the date inputs are read in (the page captures it when the form opens). */
+  zone: { type: String, default: '' },
+  /** API values of the dates when editing a stage. */
+  originals: { type: Object, default: () => ({}) }
 })
 const stage = defineModel({ type: Object, required: true })
 
 const { t } = useI18n()
 const isLmu = computed(() => props.game === 'LMU')
+const inputZone = computed(() => props.zone || activeTimeZone())
+
+function setDateChoice(key, value) {
+  stage.value = { ...stage.value, dateChoices: { ...(stage.value.dateChoices || {}), [key]: value } }
+}
 const fields = useFieldModels(stage, [
   'name', 'datetime_start', 'lmu_results_at', 'server_link', 'track', 'car_class',
   'has_qualification', 'is_team_event', 'scoring_system', 'pole_bonus_enabled'
@@ -38,12 +49,14 @@ const fields = useFieldModels(stage, [
       <FormField :label="t('fields.date')" required>
         <template #default="{ id }">
           <input :id="id" v-model="fields.datetime_start" class="ui-input" type="datetime-local" required />
+          <ZonedTimeNote :wall="stage.datetime_start" :zone="inputZone" :original="originals.datetime_start || ''" :choice="stage.dateChoices?.datetime_start" @update:choice="setDateChoice('datetime_start', $event)" />
         </template>
       </FormField>
 
       <FormField v-if="isLmu" :label="t('fields.lmuResultsAt')" required>
         <template #default="{ id }">
           <input :id="id" v-model="fields.lmu_results_at" class="ui-input" type="datetime-local" required />
+          <ZonedTimeNote :wall="stage.lmu_results_at" :zone="inputZone" :original="originals.lmu_results_at || ''" :choice="stage.dateChoices?.lmu_results_at" @update:choice="setDateChoice('lmu_results_at', $event)" />
         </template>
       </FormField>
 

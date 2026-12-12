@@ -1,8 +1,8 @@
 <script setup>
 // iOS-style segmented control. The selection pill glides between options with a
-// shared-layout spring from Motion (the Kokonut UI "smooth tab" idea).
+// shared-layout spring (ui/motion/LayoutPill.vue) (the Kokonut UI "smooth tab" idea).
 import { nextTick, onMounted, ref, useId, watch } from 'vue'
-import { motion } from 'motion-v'
+import LayoutPill from './motion/LayoutPill.vue'
 
 const props = defineProps({
   modelValue: { type: [String, Number, Boolean], default: null },
@@ -15,8 +15,8 @@ const props = defineProps({
 })
 const emit = defineEmits(['update:modelValue'])
 const pillId = `segment-${useId()}`
-const spring = { type: 'spring', stiffness: 520, damping: 38, mass: 0.9 }
-const navigationSpring = { type: 'spring', stiffness: 480, damping: 40 }
+const spring = { stiffness: 520, damping: 38, mass: 0.9 }
+const navigationSpring = { stiffness: 480, damping: 40 }
 const hovered = ref(null)
 const root = ref(null)
 
@@ -30,7 +30,9 @@ function revealActive() {
   element.scrollTo({ left: Math.max(0, left), behavior: 'instant' })
 }
 
-onMounted(revealActive)
+// Measured in the next frame, not during mount: reading scrollWidth while the
+// page is still mounting forces a full synchronous layout of everything.
+onMounted(() => requestAnimationFrame(revealActive))
 watch(() => props.modelValue, () => nextTick(revealActive))
 
 function select(value) {
@@ -62,8 +64,8 @@ function onKeydown(event, index) {
       @mouseenter="hovered = option.value"
       @keydown="onKeydown($event, index)"
     >
-      <motion.span v-if="option.value === modelValue" class="segmented__pill" :layoutId="pillId" :transition="navigationStyle ? navigationSpring : spring" />
-      <motion.span v-else-if="navigationStyle && hovered === option.value" class="segmented__hover" :layoutId="pillId + '-hover'" :transition="navigationSpring" />
+      <LayoutPill v-if="option.value === modelValue" class="segmented__pill" :layout-id="pillId" v-bind="navigationStyle ? navigationSpring : spring" />
+      <LayoutPill v-else-if="navigationStyle && hovered === option.value" class="segmented__hover" :layout-id="pillId + '-hover'" v-bind="navigationSpring" fade-in />
       <span class="segmented__label">
         <span v-if="option.badge" class="segmented__badge">{{ option.badge }}</span>
         <component :is="option.icon" v-if="option.icon" :size="15" aria-hidden="true" />

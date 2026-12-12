@@ -16,17 +16,18 @@ import RegistrationPanel from './championships/RegistrationPanel.vue'
 import StagesList from './championships/StagesList.vue'
 import StandingsBoard from './championships/StandingsBoard.vue'
 import {
+  CHAMPIONSHIP_DATE_LABELS,
   assetConfigForGame,
   carsForClasses,
+  championshipCreatePayload,
   defaultChampionshipForm,
   defaultStage,
-  optionalIso,
   parseCar,
   parsePilotNumber,
   pilotNumberDraft,
-  toIso,
-  toLocalInput
+  serializeFormDates
 } from './championships/helpers'
+import { activeTimeZone, dateTimeToIso, toDateTimeInput } from '../timezone'
 
 const { t } = useI18n()
 const championships = ref([])
@@ -47,6 +48,16 @@ const standingsPage = ref(1)
 const standingsExpanded = ref(false)
 const form = ref(defaultChampionshipForm())
 const editForm = ref(defaultChampionshipForm())
+// Date inputs are read in the zone the pilot had chosen when the form opened,
+// so switching the zone mid-edit cannot silently shift the typed times.
+const createZone = ref(activeTimeZone())
+const editZone = ref(activeTimeZone())
+const editOriginals = ref({})
+const DATE_KEYS = Object.keys(CHAMPIONSHIP_DATE_LABELS)
+
+function formError(err) {
+  return String(err?.message || '').startsWith('formTime.') ? t(err.message) : err.message
+}
 
 const canManage = computed(() => ['admin', 'moder'].includes(state.user?.role))
 const gameChoices = computed(() => gameOptions((key) => key, false))
@@ -74,6 +85,7 @@ function replaceChampionship(updated) {
 
 function openCreate() {
   error.value = ''
+  createZone.value = activeTimeZone()
   createOpen.value = true
 }
 
@@ -104,37 +116,16 @@ async function createChampionship() {
   try {
     const classes = form.value.classes
     if (!classes.length) throw new Error(t('championships.classRequired'))
-    const stages = form.value.stages
-      .filter((stage) => stage.datetime_start)
-      .map((stage) => ({
-        ...stage,
-        datetime_start: toIso(stage.datetime_start),
-        lmu_results_at: form.value.game === 'LMU' ? optionalIso(stage.lmu_results_at) : null,
-        name: stage.name || null,
-        track: stage.track || null,
-        car_class: stage.car_class || null,
-        server_link: stage.server_link || '',
-        has_qualification: form.value.game === 'LMU' ? false : stage.has_qualification
-      }))
     const created = await api('/championships', {
       method: 'POST',
-      body: {
-        ...form.value,
-        classes,
-        registration_start: toIso(form.value.registration_start),
-        registration_end: toIso(form.value.registration_end),
-        championship_start: toIso(form.value.championship_start),
-        championship_end: toIso(form.value.championship_end),
-        video_url: form.value.video_url || null,
-        stages
-      }
+      body: championshipCreatePayload({ ...form.value, classes }, createZone.value, dateTimeToIso)
     })
     championships.value = [created, ...championships.value]
     selectedId.value = created.id
     createOpen.value = false
     resetForm()
   } catch (err) {
-    error.value = err.message
+    error.value = formError(err)
   } finally {
     saving.value = false
   }
@@ -142,14 +133,15 @@ async function createChampionship() {
 
 function startEditChampionship() {
   if (!selected.value) return
+  const zone = activeTimeZone()
+  editZone.value = zone
+  editOriginals.value = Object.fromEntries(DATE_KEYS.map((key) => [key, selected.value[key]]))
   editForm.value = {
     name: selected.value.name || '',
     description: selected.value.description || '',
     classes: [...(selected.value.classes || [])],
-    registration_start: toLocalInput(selected.value.registration_start),
-    registration_end: toLocalInput(selected.value.registration_end),
-    championship_start: toLocalInput(selected.value.championship_start),
-    championship_end: toLocalInput(selected.value.championship_end),
+    ...Object.fromEntries(DATE_KEYS.map((key) => [key, toDateTimeInput(selected.value[key], zone)])),
+    dateChoices: {},
     video_url: selected.value.video_url || '',
     game: selected.value.game || 'ACC',
     car_change_allowed: Boolean(selected.value.car_change_allowed),
@@ -170,22 +162,20 @@ async function updateChampionship() {
   try {
     const classes = editForm.value.classes
     if (!classes.length) throw new Error(t('championships.classRequired'))
+    const { dateChoices, ...draft } = editForm.value
     const updated = await api(`/championships/${selected.value.id}`, {
       method: 'PATCH',
       body: {
-        ...editForm.value,
+        ...draft,
         classes,
-        registration_start: toIso(editForm.value.registration_start),
-        registration_end: toIso(editForm.value.registration_end),
-        championship_start: toIso(editForm.value.championship_start),
-        championship_end: toIso(editForm.value.championship_end),
+        ...serializeFormDates(editForm.value, DATE_KEYS, editZone.value, editOriginals.value, dateTimeToIso),
         video_url: editForm.value.video_url || null
       }
     })
     replaceChampionship(updated)
     editOpen.value = false
   } catch (err) {
-    error.value = err.message
+    error.value = formError(err)
   } finally {
     saving.value = false
   }
@@ -355,6 +345,7 @@ watch(selected, () => {
         mode="create"
         :open="createOpen"
         :assets="formRaceAssets"
+        :zone="createZone"
         :game-choices="gameChoices"
         :saving="saving"
         :error="createOpen ? error : ''"
@@ -366,6 +357,8 @@ watch(selected, () => {
         mode="edit"
         :open="editOpen"
         :assets="editRaceAssets"
+        :zone="editZone"
+        :originals="editOriginals"
         :game-choices="gameChoices"
         :saving="saving"
         :error="editOpen ? error : ''"

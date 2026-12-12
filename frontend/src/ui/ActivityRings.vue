@@ -1,8 +1,7 @@
 <script setup>
 // Concentric progress rings in the style of Apple's Activity rings
-// (Kokonut UI "Apple activity card"). Rings fill with anime.js on first view.
+// (Kokonut UI "Apple activity card"). Rings fill on first view (requestAnimationFrame).
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { animate } from 'animejs'
 import { onceInView, prefersReducedMotion } from './motion/env'
 
 const props = defineProps({
@@ -31,14 +30,21 @@ function fill() {
     progress.value = targets
     return
   }
-  const state = { ...progress.value }
-  animation?.pause()
-  animation = animate(state, {
-    ...Object.fromEntries(targets.map((value, index) => [index, value])),
-    duration: 1600,
-    ease: 'outExpo',
-    onUpdate: () => { progress.value = targets.map((_, index) => state[index]) }
-  })
+  const from = [...progress.value]
+  cancel()
+  const startedAt = performance.now()
+  const step = (now) => {
+    const t = Math.min(1, (now - startedAt) / 1600)
+    const eased = t >= 1 ? 1 : 1 - (2 ** (-10 * t)) // anime.js "outExpo"
+    progress.value = targets.map((value, index) => (from[index] || 0) + ((value - (from[index] || 0)) * eased))
+    animation = t < 1 ? window.requestAnimationFrame(step) : null
+  }
+  animation = window.requestAnimationFrame(step)
+}
+
+function cancel() {
+  if (animation) window.cancelAnimationFrame(animation)
+  animation = null
 }
 
 onMounted(() => {
@@ -52,7 +58,7 @@ watch(() => props.rings.map((ring) => ring.value).join(','), () => {
 })
 onBeforeUnmount(() => {
   stop?.()
-  animation?.pause()
+  cancel()
 })
 </script>
 

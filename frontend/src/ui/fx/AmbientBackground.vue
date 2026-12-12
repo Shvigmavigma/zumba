@@ -3,7 +3,6 @@
 // "light trails" (in the spirit of React Bits' Aurora / Hyperspeed), rendered
 // with OGL at reduced resolution. Scrolling briefly speeds the trails up.
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { Mesh, Program, Renderer, Triangle } from 'ogl'
 import { state } from '../../store'
 import { season, winterPalette } from '../../winter/season'
 import { reducedMotion } from '../motion/env'
@@ -198,8 +197,14 @@ function handlePointer(event) {
   pointerY = 0.5 - event.clientY / window.innerHeight
 }
 
-onMounted(() => {
+// OGL loads as its own chunk after the first paint: until it arrives the
+// gradient on .ambient stands in for the aurora, and the canvas fades in over it.
+let unmounted = false
+
+onMounted(async () => {
   try {
+    const { Mesh, Program, Renderer, Triangle } = await import('ogl')
+    if (unmounted) return
     renderer = new Renderer({ dpr: RESOLUTION_SCALE, alpha: false, antialias: false, powerPreference: 'low-power', webgl: 1 })
     const gl = renderer.gl
     if (!gl) throw new Error('WebGL unavailable')
@@ -264,6 +269,7 @@ watch(reducedMotion, (reduce) => {
 })
 
 onBeforeUnmount(() => {
+  unmounted = true
   stop()
   resizeObserver?.disconnect()
   window.removeEventListener('scroll', handleScroll)
@@ -295,5 +301,14 @@ onBeforeUnmount(() => {
   display: block;
   width: 100% !important;
   height: 100% !important;
+  animation: ambient-in 700ms var(--ease-out, ease-out) both;
+}
+
+@keyframes ambient-in {
+  from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient :deep(canvas) { animation: none; }
 }
 </style>

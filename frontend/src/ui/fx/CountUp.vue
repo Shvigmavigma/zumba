@@ -1,8 +1,7 @@
 <script setup>
 // Number that counts up when it first scrolls into view and eases between
-// later values (React Bits' CountUp, driven by anime.js).
+// later values (React Bits' CountUp, on requestAnimationFrame).
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { animate } from 'animejs'
 import { onceInView, prefersReducedMotion } from '../motion/env'
 
 const props = defineProps({
@@ -36,19 +35,27 @@ const text = computed(() => {
   return fraction ? `${grouped},${fraction}` : grouped
 })
 
+// anime.js "outExpo", the curve this counter used before.
+const outExpo = (t) => (t >= 1 ? 1 : 1 - (2 ** (-10 * t)))
+
+function stopAnimation() {
+  if (animation) window.cancelAnimationFrame(animation)
+  animation = null
+}
+
 function run(from, to) {
-  animation?.pause()
+  stopAnimation()
   if (prefersReducedMotion()) {
     shown.value = to
     return
   }
-  const counter = { value: from }
-  animation = animate(counter, {
-    value: to,
-    duration: props.duration,
-    ease: 'outExpo',
-    onUpdate: () => { shown.value = counter.value }
-  })
+  const startedAt = performance.now()
+  const step = (now) => {
+    const progress = Math.min(1, (now - startedAt) / props.duration)
+    shown.value = from + ((to - from) * outExpo(progress))
+    animation = progress < 1 ? window.requestAnimationFrame(step) : null
+  }
+  animation = window.requestAnimationFrame(step)
 }
 
 onMounted(() => {
@@ -63,7 +70,7 @@ watch(target, (to, from) => {
 })
 
 onBeforeUnmount(() => {
-  animation?.pause()
+  stopAnimation()
   stopObserving?.()
 })
 </script>

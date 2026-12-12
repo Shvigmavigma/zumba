@@ -22,7 +22,8 @@ import { setLicenseTiers } from '../licenseSettings'
 import { DEFAULT_LICENSE_TIERS, formatPilotNumber, formatRating, licenseBadgeStyle, normalizeLicenseTiers, ratingForGame, teamShortName } from '../pilotDisplay'
 import { fetchAllAdminUserMatches } from '../adminUserSearch'
 import { setSession, state } from '../store'
-import { formatDateTime as formatDateTimeInZone } from '../timezone'
+import { activeTimeZone, dateTimeToIso, formatDateTime as formatDateTimeInZone, timeZoneLabel, toDateTimeInput } from '../timezone'
+import ZonedTimeNote from '../ui/ZonedTimeNote.vue'
 import { loadSeason, saveWinterMode, saveWinterPalette, season } from '../winter/season'
 import SegmentedControl from '../ui/SegmentedControl.vue'
 import MedalArt from '../medals/MedalArt.vue'
@@ -39,6 +40,11 @@ const error = ref('')
 const busyUsers = ref({})
 const timeoutDialogUser = ref(null)
 const timeoutUntil = ref('')
+// Ban and timeout ends are typed in the admin's chosen zone, like every date
+// on the site is shown; untouched values go back to the API unchanged.
+const adminZone = ref(activeTimeZone())
+const adminDateOriginals = ref({})
+const adminDateChoices = ref({})
 const timeoutSaving = ref(false)
 const detailDialogUser = ref(null)
 const relatedAccountsDialog = ref(null)
@@ -387,8 +393,16 @@ const dangerFormValid = computed(() => {
 })
 
 function datetimeLocalValue(date) {
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000)
-  return local.toISOString().slice(0, 16)
+  return toDateTimeInput(date, adminZone.value)
+}
+
+function adminDateToIso(key, wall) {
+  return dateTimeToIso(wall, adminZone.value, { original: adminDateOriginals.value[key] || undefined, choice: adminDateChoices.value[key] })
+}
+
+function adminDateError(err) {
+  const message = String(err?.message || '')
+  return message.startsWith('formTime.') ? t(message) : message
 }
 
 function defaultTimeoutUntil() {
@@ -1086,7 +1100,10 @@ async function unban(user) {
 function openTimeoutDialog(user) {
   if (user.is_system_admin || user.role === 'admin') return
   timeoutDialogUser.value = user
-  timeoutUntil.value = user.timeout_end ? datetimeLocalValue(new Date(user.timeout_end)) : defaultTimeoutUntil()
+  adminZone.value = activeTimeZone()
+  adminDateOriginals.value = { timeout_until: user.timeout_end || null }
+  adminDateChoices.value = {}
+  timeoutUntil.value = user.timeout_end ? datetimeLocalValue(user.timeout_end) : defaultTimeoutUntil()
 }
 
 function closeTimeoutDialog() {
@@ -1102,6 +1119,9 @@ function openEditDialog(user) {
     option.value,
     Number(user.game_ratings?.[option.value]?.rating ?? user.rating ?? 1000)
   ]))
+  adminZone.value = activeTimeZone()
+  adminDateOriginals.value = { ban_end: user.ban_end || null, timeout_end: user.timeout_end || null }
+  adminDateChoices.value = {}
   editForm.value = {
     login: user.login || '',
     steam_id: user.steam_id || '',
@@ -1128,8 +1148,8 @@ function openEditDialog(user) {
     role: user.role || 'pilot',
     status: user.status || 'active',
     team_id: user.team_id ?? null,
-    ban_end: user.ban_end ? datetimeLocalValue(new Date(user.ban_end)) : '',
-    timeout_end: user.timeout_end ? datetimeLocalValue(new Date(user.timeout_end)) : '',
+    ban_end: user.ban_end ? toDateTimeInput(user.ban_end, adminZone.value) : '',
+    timeout_end: user.timeout_end ? toDateTimeInput(user.timeout_end, adminZone.value) : '',
     password: ''
   }
   editAvatarFile.value = null
@@ -1190,8 +1210,8 @@ async function saveUserProfile() {
         status: editForm.value.status,
         steam_id: editForm.value.steam_id,
         team_id: editForm.value.team_id ? Number(editForm.value.team_id) : null,
-        ban_end: editForm.value.ban_end ? new Date(editForm.value.ban_end).toISOString() : null,
-        timeout_end: editForm.value.timeout_end ? new Date(editForm.value.timeout_end).toISOString() : null,
+        ban_end: adminDateToIso('ban_end', editForm.value.ban_end),
+        timeout_end: adminDateToIso('timeout_end', editForm.value.timeout_end),
         rating_race_count: Number(editForm.value.rating_race_count),
         game_rating_race_counts: Object.fromEntries(Object.entries(editForm.value.game_rating_race_counts || {}).map(([game, count]) => [game, Number(count)]))
       })
@@ -1209,8 +1229,10 @@ async function saveUserProfile() {
     if (canEditFullAccount.value) mergedUser.steam_id = editForm.value.steam_id
     updateUserInList(mergedUser)
     editDialogUser.value = mergedUser
+    adminDateOriginals.value = { ban_end: mergedUser.ban_end || null, timeout_end: mergedUser.timeout_end || null }
+    adminDateChoices.value = {}
   } catch (err) {
-    error.value = err.message
+    error.value = adminDateError(err)
   } finally {
     editSaving.value = false
   }
@@ -1241,7 +1263,13 @@ async function uploadEditAvatar() {
 async function issueTimeout() {
   const user = timeoutDialogUser.value
   if (!user) return
-  const timeoutEnd = new Date(timeoutUntil.value)
+  let timeoutEnd
+  try {
+    timeoutEnd = new Date(adminDateToIso('timeout_until', timeoutUntil.value) || Number.NaN)
+  } catch (err) {
+    error.value = adminDateError(err)
+    return
+  }
   if (Number.isNaN(timeoutEnd.getTime()) || timeoutEnd <= new Date()) {
     error.value = t('adminUsers.timeoutInvalid')
     return
@@ -2804,6 +2832,8 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
         <label class="field">
           <span>{{ t('adminUsers.timeoutUntil') }}</span>
           <input v-model="timeoutUntil" type="datetime-local" :min="timeoutMin()" required />
+          <ZonedTimeNote :wall="timeoutUntil" :zone="adminZone" :original="adminDateOriginals.timeout_until || ''" :choice="adminDateChoices.timeout_until || null" @update:choice="adminDateChoices.timeout_until = $event" />
+          <small class="muted">{{ t('formTime.zone', { zone: timeZoneLabel(adminZone) }) }}</small>
         </label>
         <p class="admin-timeout-hint">{{ t('adminUsers.timeoutHint') }}</p>
         <div class="admin-timeout-actions">
@@ -2976,10 +3006,12 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
               <label class="field">
                 <span>{{ t('profile.banEnd') }}</span>
                 <input v-model="editForm.ban_end" type="datetime-local" />
+                <ZonedTimeNote :wall="editForm.ban_end || ''" :zone="adminZone" :original="adminDateOriginals.ban_end || ''" :choice="adminDateChoices.ban_end || null" @update:choice="adminDateChoices.ban_end = $event" />
               </label>
               <label class="field">
                 <span>{{ t('profile.timeoutEnd') }}</span>
                 <input v-model="editForm.timeout_end" type="datetime-local" />
+                <ZonedTimeNote :wall="editForm.timeout_end || ''" :zone="adminZone" :original="adminDateOriginals.timeout_end || ''" :choice="adminDateChoices.timeout_end || null" @update:choice="adminDateChoices.timeout_end = $event" />
               </label>
               <label class="field admin-profile-password-field">
                 <span>{{ t('adminUsers.newPassword') }}</span>

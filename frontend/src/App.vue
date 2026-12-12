@@ -1,25 +1,35 @@
 <script setup>
-import { computed, defineAsyncComponent, onMounted } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { Moon, Sun } from 'lucide-vue-next'
 import { api } from './api'
 import { useTimingPolling } from './liveTiming'
 import { brandingSettings, ensureBrandingSettings } from './brandingSettings'
-import AccountModerationNotice from './components/AccountModerationNotice.vue'
 import { setSession, state } from './store'
 import AmbientBackground from './ui/fx/AmbientBackground.vue'
 import InkFilters from './ui/fx/InkFilters.vue'
 import AppHeader from './shell/AppHeader.vue'
 import AppFooter from './shell/AppFooter.vue'
-import CommandPalette from './shell/CommandPalette.vue'
 import MobileTabBar from './shell/MobileTabBar.vue'
 import { syncPreferences, toggleTheme } from './shell/preferences'
-import ThemePilot from './shell/ThemePilot.vue'
+import { themePilot } from './shell/themePilot'
 import { loadSeason, season } from './winter/season'
 
+// Overlays nobody sees on first paint load as chunks of their own, right after
+// the app starts: the ⌘K palette (its shortcut works once it has loaded) and
+// the notice shown only to accounts awaiting moderation.
+const CommandPalette = defineAsyncComponent(() => import('./shell/CommandPalette.vue'))
+const AccountModerationNotice = defineAsyncComponent(() => import('./components/AccountModerationNotice.vue'))
 // The winter dress is a separate chunk, fetched only while winter mode is on.
 const WinterLayer = defineAsyncComponent(() => import('./winter/WinterLayer.vue'))
+// The light-theme pilot (WebGL, his own math library and art) is only seen
+// when someone switches to the light theme: it is a chunk of its own, loaded
+// the first time the scene is asked for and prefetched once the page is idle.
+const loadThemePilot = () => import('./shell/ThemePilot.vue')
+const ThemePilot = defineAsyncComponent(loadThemePilot)
+const themePilotWanted = ref(themePilot.open)
+watch(() => themePilot.open, (open) => { if (open) themePilotWanted.value = true })
 
 const { t, locale } = useI18n()
 const route = useRoute()
@@ -51,6 +61,8 @@ function prepareDevice() {
 }
 
 onMounted(() => {
+  const idle = window.requestIdleCallback || ((callback) => window.setTimeout(callback, 3000))
+  idle(() => { loadThemePilot().catch(() => {}) }, { timeout: 8000 })
   ensureBrandingSettings().catch(() => {})
   loadSeason()
   refreshSession().finally(prepareDevice)
@@ -97,7 +109,7 @@ onMounted(() => {
     <MobileTabBar />
     <CommandPalette />
   </div>
-  <ThemePilot />
+  <ThemePilot v-if="themePilotWanted" />
 </template>
 
 <style scoped>

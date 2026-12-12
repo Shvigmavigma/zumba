@@ -1,4 +1,5 @@
 <script setup>
+import { formatInTimeZone } from '../timezone'
 import { computed, ref, watch, onMounted, onBeforeUnmount, useId } from 'vue'
 import { motion } from 'motion-v'
 import { reducedMotion } from '../ui/motion/env'
@@ -403,7 +404,7 @@ watch(map, () => { mapShown.value = false })
           </table></div>
         </Transition>
       </section>
-      <small v-reveal="{ delay: 600, y: 8 }" class="updated">{{ words('Обновлено','Updated') }} {{ new Date(timing.updated*1000).toLocaleTimeString(locale) }}</small>
+      <small v-reveal="{ delay: 600, y: 8 }" class="updated">{{ words('Обновлено','Updated') }} {{ formatInTimeZone(timing.updated * 1000, { hour: '2-digit', minute: '2-digit', second: '2-digit' }) }}</small>
       </div>
     </Transition>
   </section>

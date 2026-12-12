@@ -15,7 +15,7 @@
 // whole arms, drawn with WebGL as one body that bends at the shoulders, elbows,
 // wrists and neck without coming apart (pilotGL.js, pilotDeform.js); every
 // joint follows its pose as a spring (pilotPoses.js), so he moves like a person.
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { prefersReducedMotion } from '../ui/motion/env'
 import torsoUrl from '../assets/pilot/pilot-torso.webp'
@@ -330,6 +330,12 @@ function onKeydown(event) {
 
 watch(() => themePilot.open, (open) => {
   if (open && phase.value === 'closed') start()
+})
+
+// App.vue loads this scene only once it is asked for, so the request that
+// mounts it is already open by the time it mounts.
+onMounted(() => {
+  if (themePilot.open && phase.value === 'closed') start()
 })
 
 onBeforeUnmount(() => {

@@ -4,6 +4,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { api } from '../api'
 import { gameOptions } from '../i18nLabels'
+import ZonedTimeNote from '../ui/ZonedTimeNote.vue'
+import { activeTimeZone, dateTimeToIso, timeZoneLabel, toDateTimeInput } from '../timezone'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -51,6 +53,12 @@ const form = ref({
   is_team_event: false,
   is_official: false
 })
+// Date inputs are read in the pilot's chosen zone, captured when the page
+// opened; untouched dates go back to the API exactly as they came.
+const DATE_KEYS = ['registration_start', 'datetime_end', 'datetime_start', 'lmu_results_at']
+const inputZone = ref(activeTimeZone())
+const dateOriginals = ref({})
+const dateChoices = ref({})
 const modsText = ref('')
 const carsText = ref('')
 const isAssetRace = computed(() => assetGames.includes(form.value.game))
@@ -97,12 +105,8 @@ function isKnownClass(value) {
   return (currentRaceAssets.value.classes || []).some((item) => item.name === value)
 }
 
-function toIso(value) {
-  return new Date(value).toISOString()
-}
-
-function optionalIso(value) {
-  return value ? toIso(value) : null
+function toIso(key, wall = form.value[key]) {
+  return dateTimeToIso(wall, inputZone.value, { original: dateOriginals.value[key] || undefined, choice: dateChoices.value[key] })
 }
 
 function timeField(value) {
@@ -158,9 +162,9 @@ async function submit() {
     const body = {
       ...form.value,
       description: isLmuRace.value ? (form.value.description || '') : form.value.description,
-      registration_start: toIso(form.value.registration_start),
-      datetime_start: toIso(form.value.datetime_start),
-      datetime_end: toIso(form.value.datetime_end),
+      registration_start: toIso('registration_start'),
+      datetime_start: toIso('datetime_start'),
+      datetime_end: toIso('datetime_end'),
       practice_start_time: form.value.practice_start_time || null,
       practice_end_time: form.value.practice_end_time || null,
       qualification_start_time: form.value.qualification_start_time || null,
@@ -169,7 +173,9 @@ async function submit() {
       race_session_end_time: form.value.race_session_end_time || null,
       briefing_start_time: form.value.briefing_start_time || null,
       briefing_end_time: form.value.briefing_end_time || null,
-      lmu_results_at: isLmuRace.value ? optionalIso(form.value.lmu_results_at || form.value.datetime_start) : null,
+      lmu_results_at: isLmuRace.value
+        ? (form.value.lmu_results_at ? toIso('lmu_results_at') : toIso('datetime_start'))
+        : null,
       max_pilots: isLmuRace.value ? 1 : form.value.max_pilots,
       track: form.value.track,
       car_class: form.value.car_class,
@@ -182,7 +188,8 @@ async function submit() {
       : await api('/races', { method: 'POST', body })
     router.push(`/races/${race.id}`)
   } catch (err) {
-    error.value = err.message
+    const message = String(err?.message || '')
+    error.value = message.startsWith('formTime.') ? t(message) : message
   }
 }
 
@@ -197,9 +204,9 @@ onMounted(async () => {
     ...race,
     weather_chances: { ...defaultWeatherChances(), ...(race.weather_chances || {}) },
     track_temperature: race.track_temperature ?? 25,
-    registration_start: race.registration_start.slice(0, 16),
-    datetime_start: race.datetime_start.slice(0, 16),
-    datetime_end: race.datetime_end.slice(0, 16),
+    registration_start: toDateTimeInput(race.registration_start, inputZone.value),
+    datetime_start: toDateTimeInput(race.datetime_start, inputZone.value),
+    datetime_end: toDateTimeInput(race.datetime_end, inputZone.value),
     practice_start_time: timeField(race.practice_start_time),
     practice_end_time: timeField(race.practice_end_time),
     qualification_start_time: timeField(race.qualification_start_time),
@@ -209,8 +216,9 @@ onMounted(async () => {
     briefing_start_time: timeField(race.briefing_start_time),
     briefing_end_time: timeField(race.briefing_end_time),
     required_pit_stops: race.required_pit_stops ?? 0,
-    lmu_results_at: race.lmu_results_at ? race.lmu_results_at.slice(0, 16) : ''
+    lmu_results_at: race.lmu_results_at ? toDateTimeInput(race.lmu_results_at, inputZone.value) : ''
   }
+  dateOriginals.value = Object.fromEntries(DATE_KEYS.map((key) => [key, race[key] || null]))
   modsText.value = race.mods_pack?.join('\n') || ''
   carsText.value = race.allowed_cars?.join('\n') || ''
   applyAssetDefaults()
@@ -244,17 +252,17 @@ onMounted(async () => {
       </div>
       <section class="race-registration-window-editor">
         <div class="section-header compact">
-          <div><h3>{{ t('raceEdit.registrationWindow') }}</h3></div>
+          <div><h3>{{ t('raceEdit.registrationWindow') }}</h3><p class="muted">{{ t('formTime.zone', { zone: timeZoneLabel(inputZone) }) }}</p></div>
         </div>
         <div class="race-registration-window-fields">
-          <label class="field"><span>{{ t('fields.registrationStart') }}</span><input v-model="form.registration_start" type="datetime-local" required /></label>
-          <label class="field"><span>{{ t('fields.registrationEnd') }}</span><input v-model="form.datetime_end" type="datetime-local" required /></label>
+          <label class="field"><span>{{ t('fields.registrationStart') }}</span><input v-model="form.registration_start" type="datetime-local" required /><ZonedTimeNote :wall="form.registration_start" :zone="inputZone" :original="dateOriginals.registration_start || ''" :choice="dateChoices.registration_start || null" @update:choice="dateChoices.registration_start = $event" /></label>
+          <label class="field"><span>{{ t('fields.registrationEnd') }}</span><input v-model="form.datetime_end" type="datetime-local" required /><ZonedTimeNote :wall="form.datetime_end" :zone="inputZone" :original="dateOriginals.datetime_end || ''" :choice="dateChoices.datetime_end || null" @update:choice="dateChoices.datetime_end = $event" /></label>
         </div>
       </section>
-      <label class="field"><span>{{ t('fields.raceTime') }}</span><input v-model="form.datetime_start" type="datetime-local" required /></label>
+      <label class="field"><span>{{ t('fields.raceTime') }}</span><input v-model="form.datetime_start" type="datetime-local" required /><ZonedTimeNote :wall="form.datetime_start" :zone="inputZone" :original="dateOriginals.datetime_start || ''" :choice="dateChoices.datetime_start || null" @update:choice="dateChoices.datetime_start = $event" /></label>
       <section class="race-session-times-editor">
         <div class="section-header compact">
-          <div><h3>{{ t('raceEdit.sessionTimes') }}</h3></div>
+          <div><h3>{{ t('raceEdit.sessionTimes') }}</h3><p class="muted">{{ t('raceEdit.sessionTimesZone') }}</p></div>
         </div>
         <div class="race-session-time-grid">
           <div v-for="session in sessionTimeFields" :key="session.key" class="race-session-time-row">
@@ -290,7 +298,7 @@ onMounted(async () => {
       </section>
       <label v-if="isLmuRace" class="field">
         <span>{{ t('fields.lmuResultsAt') }}</span>
-        <input v-model="form.lmu_results_at" type="datetime-local" required />
+        <input v-model="form.lmu_results_at" type="datetime-local" required /><ZonedTimeNote :wall="form.lmu_results_at" :zone="inputZone" :original="dateOriginals.lmu_results_at || ''" :choice="dateChoices.lmu_results_at || null" @update:choice="dateChoices.lmu_results_at = $event" />
       </label>
       <div class="form-row race-edit-main-settings">
         <label v-if="!isLmuRace" class="field"><span>{{ t('fields.maxPilots') }}</span><input v-model.number="form.max_pilots" type="number" min="1" required /></label>

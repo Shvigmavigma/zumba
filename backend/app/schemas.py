@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-from datetime import datetime, time
+from datetime import datetime, time, timezone
 import re
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, EmailStr, Field, HttpUrl, field_validator, model_validator
+from pydantic import AfterValidator, BaseModel, EmailStr, Field, HttpUrl, field_validator, model_validator
 
 from app.models import (
     MAX_RATING,
@@ -24,6 +24,20 @@ from app.models import (
     UserStatus,
 )
 
+def _as_utc(value: datetime) -> datetime:
+    """Every timestamp in and out of the API is an aware UTC instant.
+
+    A value without an offset is read as UTC (as the frontend and to_utc() do)
+    instead of being stored as is, where PostgreSQL would read it in the
+    server's zone and Python comparisons with aware values would raise.
+    """
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
+UtcDateTime = Annotated[datetime, AfterValidator(_as_utc)]
+
 GameCode = Literal["ACC", "AC", "iRacing", "LMU"]
 AssetGameCode = Literal["ACC", "AC", "iRacing", "LMU"]
 TEAM_ABBREVIATION_RE = re.compile(r"^[A-Z]{3}$")
@@ -40,7 +54,7 @@ class PilotMedalRead(BaseModel):
 
     id: int
     medal: MedalCode
-    awarded_at: datetime
+    awarded_at: UtcDateTime
 
     model_config = {"from_attributes": True}
 
@@ -67,8 +81,8 @@ class PilotRoleRead(BaseModel):
     image_url: str | None = None
     display_mode: PilotRoleDisplayMode = PilotRoleDisplayMode.text
     border_color: str = Field(default="#2563eb", pattern=r"^#[0-9A-Fa-f]{6}$")
-    created_at: datetime
-    updated_at: datetime
+    created_at: UtcDateTime
+    updated_at: UtcDateTime
 
     model_config = {"from_attributes": True}
 
@@ -190,7 +204,7 @@ class UserPublic(BaseModel):
     team_abbreviation: str | None = None
     pilot_roles: list[PilotRoleRead] = Field(default_factory=list)
     medals: list[PilotMedalRead] = Field(default_factory=list)
-    created_at: datetime
+    created_at: UtcDateTime
 
     model_config = {"from_attributes": True}
 
@@ -199,8 +213,8 @@ class UserRejectionRead(BaseModel):
     request_type: Literal["registration", "profile"]
     reason: str
     request_snapshot: dict[str, Any] = Field(default_factory=dict)
-    rejected_at: datetime
-    resubmit_after: datetime | None = None
+    rejected_at: UtcDateTime
+    resubmit_after: UtcDateTime | None = None
 
 
 class ModerationRejectRequest(BaseModel):
@@ -217,17 +231,17 @@ class ModerationRejectRequest(BaseModel):
 
 class UserPrivate(UserPublic):
     email: EmailStr
-    updated_at: datetime
-    ban_end: datetime | None
-    timeout_start: datetime | None
-    timeout_end: datetime | None
+    updated_at: UtcDateTime
+    ban_end: UtcDateTime | None
+    timeout_start: UtcDateTime | None
+    timeout_end: UtcDateTime | None
     pending_profile_changes: dict | None = None
     last_rejection: UserRejectionRead | None = None
     show_pilot_roles: bool = True
     data_processing_consent_version: str | None = None
-    data_processing_consent_at: datetime | None = None
+    data_processing_consent_at: UtcDateTime | None = None
     terms_version: str | None = None
-    terms_accepted_at: datetime | None = None
+    terms_accepted_at: UtcDateTime | None = None
 
 
 class UserAdminRead(UserPrivate):
@@ -283,8 +297,8 @@ class ModerationHistoryRead(BaseModel):
     ip_id: str | None = None
     same_ip_account_count: int = Field(default=1, ge=1)
     same_ip_logins: list[str] = Field(default_factory=list)
-    created_at: datetime
-    resolved_at: datetime
+    created_at: UtcDateTime
+    resolved_at: UtcDateTime
     resolved_by: int | None = None
 
     model_config = {"from_attributes": True}
@@ -294,8 +308,8 @@ class SteamBlacklistEntryRead(BaseModel):
     id: int
     steam_id: str
     reason: str
-    created_at: datetime
-    updated_at: datetime
+    created_at: UtcDateTime
+    updated_at: UtcDateTime
 
     model_config = {"from_attributes": True}
 
@@ -336,8 +350,8 @@ class UserAdminUpdate(UserUpdate):
     password: str | None = Field(default=None, min_length=8, max_length=128)
     rating_race_count: int | None = Field(default=None, ge=0)
     game_rating_race_counts: dict[GameCode, int] | None = None
-    ban_end: datetime | None = None
-    timeout_end: datetime | None = None
+    ban_end: UtcDateTime | None = None
+    timeout_end: UtcDateTime | None = None
     exclude_from_rer: bool | None = None
 
     @field_validator("game_ratings")
@@ -369,7 +383,7 @@ class ProfileBestLapRead(BaseModel):
     car_model: str | None = None
     race_id: int
     race_name: str
-    recorded_at: datetime
+    recorded_at: UtcDateTime
 
 
 class ProfileRecentResultRead(BaseModel):
@@ -377,7 +391,7 @@ class ProfileRecentResultRead(BaseModel):
     race_name: str
     game: GameCode
     track: str
-    recorded_at: datetime
+    recorded_at: UtcDateTime
     position: int | None = None
     finish_ms: int | None = None
     best_lap_ms: int | None = None
@@ -391,7 +405,7 @@ class ProfileRatingPointRead(BaseModel):
     race_id: int
     race_name: str
     game: GameCode
-    recorded_at: datetime
+    recorded_at: UtcDateTime
     rating: int
     change: int = 0
 
@@ -455,7 +469,7 @@ class TeamMemberRead(BaseModel):
     exclude_from_rer: bool = False
     games: list[str] = Field(default_factory=list)
     pilot_roles: list[PilotRoleRead] = Field(default_factory=list)
-    created_at: datetime
+    created_at: UtcDateTime
 
     model_config = {"from_attributes": True}
 
@@ -465,9 +479,9 @@ class TeamApplicationRead(BaseModel):
     team_id: int
     user_id: int
     status: TeamApplicationStatus
-    created_at: datetime
-    updated_at: datetime
-    resolved_at: datetime | None
+    created_at: UtcDateTime
+    updated_at: UtcDateTime
+    resolved_at: UtcDateTime | None
     resolved_by: int | None
     user: TeamMemberRead
 
@@ -482,9 +496,9 @@ class TeamCreationRequestRead(BaseModel):
     avatar_url: str | None = None
     status: TeamApplicationStatus
     team_id: int | None
-    created_at: datetime
-    updated_at: datetime
-    resolved_at: datetime | None
+    created_at: UtcDateTime
+    updated_at: UtcDateTime
+    resolved_at: UtcDateTime | None
     resolved_by: int | None
     requester: TeamMemberRead
 
@@ -493,7 +507,7 @@ class TeamLiveryImageRead(BaseModel):
     id: int
     image_url: str
     original_filename: str
-    created_at: datetime
+    created_at: UtcDateTime
 
     model_config = {"from_attributes": True}
 
@@ -501,7 +515,7 @@ class TeamLiveryImageRead(BaseModel):
 class TeamLiveryArchiveRead(BaseModel):
     archive_filename: str
     size_bytes: int = Field(ge=0)
-    uploaded_at: datetime
+    uploaded_at: UtcDateTime
 
     model_config = {"from_attributes": True}
 
@@ -510,7 +524,7 @@ class UserLiveryImageRead(BaseModel):
     id: int
     image_url: str
     original_filename: str
-    created_at: datetime
+    created_at: UtcDateTime
 
     model_config = {"from_attributes": True}
 
@@ -523,7 +537,7 @@ class UserLiveryRead(BaseModel):
     cars_archive_size: int = Field(ge=0)
     liveries_archive_url: str
     liveries_archive_size: int = Field(ge=0)
-    uploaded_at: datetime
+    uploaded_at: UtcDateTime
     images: list[UserLiveryImageRead] = Field(default_factory=list)
 
 
@@ -553,8 +567,8 @@ class TeamRead(BaseModel):
     my_application_status: TeamApplicationStatus | None = None
     pending_application_count: int = 0
     is_legacy: bool = False
-    created_at: datetime
-    updated_at: datetime
+    created_at: UtcDateTime
+    updated_at: UtcDateTime
 
 
 class TeamLegacyUpdate(BaseModel):
@@ -589,7 +603,7 @@ class RoleUpdate(BaseModel):
 
 
 class TimeoutRequest(BaseModel):
-    timeout_end: datetime
+    timeout_end: UtcDateTime
 
 
 class AdminDangerDeleteRequest(BaseModel):
@@ -602,7 +616,7 @@ class RegisteredPilot(BaseModel):
     user_id: int
     car_model: str
     pilot_number: int
-    registered_at: datetime
+    registered_at: UtcDateTime
 
 
 class WeatherChances(BaseModel):
@@ -618,10 +632,10 @@ class RaceBase(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     description: str
     server_link: str = Field(max_length=255)
-    lmu_results_at: datetime | None = None
-    registration_start: datetime
-    datetime_start: datetime
-    datetime_end: datetime
+    lmu_results_at: UtcDateTime | None = None
+    registration_start: UtcDateTime
+    datetime_start: UtcDateTime
+    datetime_end: UtcDateTime
     practice_start_time: time | None = None
     practice_end_time: time | None = None
     qualification_start_time: time | None = None
@@ -782,10 +796,10 @@ class RaceUpdate(BaseModel):
     name: str | None = Field(default=None, max_length=100)
     description: str | None = None
     server_link: str | None = Field(default=None, max_length=255)
-    lmu_results_at: datetime | None = None
-    registration_start: datetime | None = None
-    datetime_start: datetime | None = None
-    datetime_end: datetime | None = None
+    lmu_results_at: UtcDateTime | None = None
+    registration_start: UtcDateTime | None = None
+    datetime_start: UtcDateTime | None = None
+    datetime_end: UtcDateTime | None = None
     practice_start_time: time | None = None
     practice_end_time: time | None = None
     qualification_start_time: time | None = None
@@ -825,8 +839,8 @@ class TeamRaceRegistrationRead(BaseModel):
     race_number: int
     drivers: list[dict] = Field(default_factory=list)
     registered_by: int | None = None
-    registered_at: datetime
-    updated_at: datetime
+    registered_at: UtcDateTime
+    updated_at: UtcDateTime
 
     model_config = {"from_attributes": True}
 
@@ -839,14 +853,14 @@ class RaceRead(RaceBase):
     rating_applied: bool
     video_url: str | None = None
     video_filename: str | None = None
-    video_uploaded_at: datetime | None = None
+    video_uploaded_at: UtcDateTime | None = None
     championship_id: int | None = None
     championship_round: int | None = None
     creator_id: int
     registered_pilots: list[dict]
     team_registrations: list[TeamRaceRegistrationRead] = Field(default_factory=list)
-    created_at: datetime
-    updated_at: datetime
+    created_at: UtcDateTime
+    updated_at: UtcDateTime
 
     @field_validator("results", mode="before")
     @classmethod
@@ -876,11 +890,11 @@ class RaceManageRead(BaseModel):
     name: str
     description: str
     server_link: str
-    lmu_results_at: datetime | None = None
+    lmu_results_at: UtcDateTime | None = None
     status: RaceStatus
-    registration_start: datetime
-    datetime_start: datetime
-    datetime_end: datetime
+    registration_start: UtcDateTime
+    datetime_start: UtcDateTime
+    datetime_end: UtcDateTime
     max_pilots: int
     registered_count: int
     car_class: str
@@ -898,8 +912,8 @@ class RaceManageRead(BaseModel):
     championship_round: int | None = None
     creator_id: int
     is_official: bool
-    created_at: datetime
-    updated_at: datetime
+    created_at: UtcDateTime
+    updated_at: UtcDateTime
 
 
 class FanVoteConfigRead(BaseModel):
@@ -934,8 +948,8 @@ class FanVoteRead(BaseModel):
     is_open: bool
     show_results: bool
     duration_hours: int
-    started_at: datetime | None = None
-    ends_at: datetime | None = None
+    started_at: UtcDateTime | None = None
+    ends_at: UtcDateTime | None = None
     total_votes: int = 0
     my_vote_user_id: int | None = None
     options: list[FanVoteOptionRead] = Field(default_factory=list)
@@ -1027,11 +1041,11 @@ class ManualResultsUpload(BaseModel):
 
 class ChampionshipStageCreate(BaseModel):
     name: str | None = Field(default=None, max_length=100)
-    datetime_start: datetime
+    datetime_start: UtcDateTime
     track: str | None = Field(default=None, max_length=100)
     car_class: str | None = Field(default=None, max_length=50)
     server_link: str | None = Field(default="", max_length=255)
-    lmu_results_at: datetime | None = None
+    lmu_results_at: UtcDateTime | None = None
     has_qualification: bool = True
     scoring_system: ChampionshipScoringSystem = ChampionshipScoringSystem.fia
     pole_bonus_enabled: bool = False
@@ -1042,10 +1056,10 @@ class ChampionshipCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     description: str = Field(default="", max_length=3000)
     classes: list[str] = Field(default_factory=list, min_length=1, max_length=8)
-    registration_start: datetime
-    registration_end: datetime
-    championship_start: datetime
-    championship_end: datetime
+    registration_start: UtcDateTime
+    registration_end: UtcDateTime
+    championship_start: UtcDateTime
+    championship_end: UtcDateTime
     video_url: str | None = Field(default=None, max_length=255)
     game: GameCode = "ACC"
     car_change_allowed: bool = False
@@ -1076,10 +1090,10 @@ class ChampionshipUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
     description: str | None = Field(default=None, max_length=3000)
     classes: list[str] | None = Field(default=None, min_length=1, max_length=8)
-    registration_start: datetime | None = None
-    registration_end: datetime | None = None
-    championship_start: datetime | None = None
-    championship_end: datetime | None = None
+    registration_start: UtcDateTime | None = None
+    registration_end: UtcDateTime | None = None
+    championship_start: UtcDateTime | None = None
+    championship_end: UtcDateTime | None = None
     video_url: str | None = Field(default=None, max_length=255)
     game: GameCode | None = None
     car_change_allowed: bool | None = None
@@ -1104,11 +1118,11 @@ class ChampionshipStageAdd(ChampionshipStageCreate):
 
 class ChampionshipStageUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=100)
-    datetime_start: datetime | None = None
+    datetime_start: UtcDateTime | None = None
     track: str | None = Field(default=None, max_length=100)
     car_class: str | None = Field(default=None, max_length=50)
     server_link: str | None = Field(default=None, max_length=255)
-    lmu_results_at: datetime | None = None
+    lmu_results_at: UtcDateTime | None = None
     has_qualification: bool | None = None
     scoring_system: ChampionshipScoringSystem | None = None
     pole_bonus_enabled: bool | None = None
@@ -1150,9 +1164,9 @@ class ChampionshipRegistrationRead(BaseModel):
     status: TeamApplicationStatus
     car_model: str | None = None
     pilot_number: int
-    created_at: datetime
-    updated_at: datetime
-    resolved_at: datetime | None = None
+    created_at: UtcDateTime
+    updated_at: UtcDateTime
+    resolved_at: UtcDateTime | None = None
     resolved_by: int | None = None
     user: TeamMemberRead
 
@@ -1187,10 +1201,10 @@ class ChampionshipRead(BaseModel):
     name: str
     description: str
     classes: list[str]
-    registration_start: datetime
-    registration_end: datetime
-    championship_start: datetime
-    championship_end: datetime
+    registration_start: UtcDateTime
+    registration_end: UtcDateTime
+    championship_start: UtcDateTime
+    championship_end: UtcDateTime
     video_url: str | None = None
     game: str
     car_change_allowed: bool
@@ -1207,8 +1221,8 @@ class ChampionshipRead(BaseModel):
     stages: list[RaceRead] = Field(default_factory=list)
     registrations: list[ChampionshipRegistrationRead] = Field(default_factory=list)
     standings: list[ChampionshipStandingRead] = Field(default_factory=list)
-    created_at: datetime
-    updated_at: datetime
+    created_at: UtcDateTime
+    updated_at: UtcDateTime
 
 
 class PenaltyCreate(BaseModel):
@@ -1236,7 +1250,7 @@ class PenaltyCreate(BaseModel):
 class PenaltyRead(PenaltyCreate):
     id: int
     issuer_id: int
-    created_at: datetime
+    created_at: UtcDateTime
     status: PenaltyStatus
     is_applied: bool
     sr_applied_value: float = 0.0
@@ -1277,7 +1291,7 @@ class AppealModerationRequest(BaseModel):
 
 class AppealRead(BaseModel):
     id: int
-    created_at: datetime
+    created_at: UtcDateTime
     user_id: int
     race_id: int
     penalty_id: int
@@ -1300,7 +1314,7 @@ class SetupCreate(BaseModel):
 class SetupRead(SetupCreate):
     id: int
     user_id: int
-    created_at: datetime
+    created_at: UtcDateTime
 
     model_config = {"from_attributes": True}
 
@@ -1313,7 +1327,7 @@ class BannerUpdate(BaseModel):
 class BannerRead(BannerUpdate):
     id: int
     position: BannerPosition
-    updated_at: datetime
+    updated_at: UtcDateTime
     updated_by: int | None
 
     model_config = {"from_attributes": True}
@@ -1323,7 +1337,7 @@ class BannerFileRead(BaseModel):
     name: str
     url: str
     size: int
-    updated_at: datetime
+    updated_at: UtcDateTime
 
 
 class NewsItemRead(BaseModel):
@@ -1333,8 +1347,8 @@ class NewsItemRead(BaseModel):
     image_url: str
     is_published: bool
     is_pinned: bool
-    created_at: datetime
-    updated_at: datetime
+    created_at: UtcDateTime
+    updated_at: UtcDateTime
     created_by: int | None
 
     model_config = {"from_attributes": True}
@@ -1358,7 +1372,7 @@ class NewsSettingsUpdate(NewsSettingsRead):
 
 class AuditLogRead(BaseModel):
     id: int
-    created_at: datetime
+    created_at: UtcDateTime
     actor_id: int | None = None
     actor_login: str | None = None
     actor_role: str | None = None
@@ -1382,8 +1396,8 @@ class TwitchStatus(BaseModel):
     game_name: str | None = None
     thumbnail_url: str | None = None
     viewer_count: int | None = None
-    started_at: datetime | None = None
-    published_at: datetime | None = None
+    started_at: UtcDateTime | None = None
+    published_at: UtcDateTime | None = None
 
 
 class TwitchConfigRead(BaseModel):

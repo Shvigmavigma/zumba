@@ -8,8 +8,15 @@ server {
     server_name ${APP_DOMAIN};
 
     client_max_body_size 320m;
+    # Built assets ship pre-compressed at level 9 (*.gz next to each file, see
+    # vite.config.js); everything else (API JSON) is compressed on the fly.
     gzip on;
-    gzip_types text/plain text/css application/json application/javascript application/xml image/svg+xml;
+    gzip_static on;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_comp_level 6;
+    gzip_min_length 1024;
+    gzip_types text/plain text/css text/javascript application/javascript application/json application/xml application/manifest+json image/svg+xml;
 
     add_header Content-Security-Policy "default-src 'self'; script-src 'self' https://static.cloudflareinsights.com 'sha256-tk3sakn64f3TqBjzT6H/LAH3++9cUrfZkZJc1+nZIco='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://api.twitch.tv https://id.twitch.tv; frame-src https://player.twitch.tv https://www.twitch.tv https://clips.twitch.tv; object-src 'none'; base-uri 'self'; form-action 'self' https://steamcommunity.com; frame-ancestors 'none'" always;
     add_header X-Frame-Options "DENY" always;

@@ -25,7 +25,14 @@ const championships = ref([])
 const loading = ref(true)
 const error = ref('')
 const canManageRaces = computed(() => ['admin', 'moder'].includes(state.user?.role))
-const cursor = ref(new Date())
+// The grid is a plain calendar (local Date objects used only as y/m/d), but
+// "today" is today in the pilot's chosen zone, not in the browser's zone: near
+// midnight the two can be different days or even months.
+function monthOfKey(key) {
+  const [year, month] = key.split('-').map(Number)
+  return new Date(year, month - 1, 1)
+}
+const cursor = ref(monthOfKey(dateKeyInTimeZone(new Date())))
 const monthDirection = ref('next')
 const selected = ref(dateKeyInTimeZone(new Date()))
 const gameFilter = ref('all')
@@ -152,9 +159,9 @@ function shiftMonth(delta) {
 }
 
 function goToday() {
-  const now = new Date()
-  monthDirection.value = now > cursor.value ? 'next' : 'prev'
-  cursor.value = new Date(now.getFullYear(), now.getMonth(), 1)
+  const month = monthOfKey(todayKey.value)
+  monthDirection.value = month > cursor.value ? 'next' : 'prev'
+  cursor.value = month
   selected.value = todayKey.value
   dayPicked = true
 }

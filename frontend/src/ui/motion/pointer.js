@@ -1,4 +1,3 @@
-import { animate, utils } from 'animejs'
 import { canHover, frameThrottle, prefersReducedMotion } from './env'
 
 const handlers = new WeakMap()
@@ -96,7 +95,7 @@ export const vMagnet = {
 const SPARK_COUNT = 9
 
 /**
- * v-spark — a burst of sparks on click, like React Bits' ClickSpark, drawn with anime.js.
+ * v-spark — a burst of sparks on click, like React Bits' ClickSpark, drawn with the Web Animations API.
  */
 export const vSpark = {
   mounted(el, binding) {
@@ -116,14 +115,12 @@ export const vSpark = {
           return spark
         })
         document.body.appendChild(layer)
-        animate(sparks, {
-          translateY: [0, () => -utils.random(22, 38)],
-          scaleY: [1, 0.2],
-          opacity: [1, 0],
-          duration: 560,
-          ease: 'outExpo',
-          onComplete: () => layer.remove()
-        })
+        // Web Animations: each spark flies out along its own rotation.
+        const flights = sparks.map((spark) => spark.animate([
+          { transform: 'translateY(0) scaleY(1)', opacity: 1 },
+          { transform: `translateY(${-(22 + Math.round(Math.random() * 16))}px) scaleY(0.2)`, opacity: 0 }
+        ], { duration: 560, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'forwards' }))
+        Promise.all(flights.map((flight) => flight.finished)).finally(() => layer.remove())
       }
     })
   },

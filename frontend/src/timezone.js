@@ -37,7 +37,7 @@ function fixedOffsetMinutes(timeZone) {
 }
 
 function dateForTimeZone(value, timeZone) {
-  const date = new Date(value)
+  const date = parseInstant(value) || new Date(Number.NaN)
   const offset = fixedOffsetMinutes(timeZone)
   return offset === null ? date : new Date(date.getTime() + (offset * 60 * 1000))
 }
@@ -122,14 +122,31 @@ export function activeTimeZone() {
   return state.timeZone || 'Europe/Moscow'
 }
 
+// Building an Intl.DateTimeFormat is far slower than using one, and long lists
+// format hundreds of dates per render: keep one formatter per option set.
+const formatterCache = new Map()
+
+function cachedFormatter(locale, options) {
+  const key = `${locale}|${JSON.stringify(options)}`
+  let formatter = formatterCache.get(key)
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, options)
+    if (formatterCache.size > 200) formatterCache.clear()
+    formatterCache.set(key, formatter)
+  }
+  return formatter
+}
+
 export function formatInTimeZone(value, options = {}) {
-  if (!value) return ''
+  if (!value && value !== 0) return ''
   const timeZone = activeTimeZone()
-  return new Intl.DateTimeFormat(localeCode(), {
+  const date = dateForTimeZone(value, timeZone)
+  if (Number.isNaN(date.getTime())) return ''
+  return cachedFormatter(localeCode(), {
     hourCycle: 'h23',
     ...options,
     timeZone: formatterTimeZone(timeZone)
-  }).format(dateForTimeZone(value, timeZone))
+  }).format(date)
 }
 
 export function formatDateTime(value, options = {}) {
@@ -187,20 +204,165 @@ export function formatTimeRangeInTimeZone(start, end, referenceDate) {
 
 export function dateKeyInTimeZone(value) {
   const timeZone = activeTimeZone()
-  const parts = new Intl.DateTimeFormat('en-CA', {
+  const date = dateForTimeZone(value, timeZone)
+  if (Number.isNaN(date.getTime())) return ''
+  const parts = cachedFormatter('en-CA', {
     timeZone: formatterTimeZone(timeZone),
     year: 'numeric',
     month: '2-digit',
     day: '2-digit'
-  }).formatToParts(dateForTimeZone(value, timeZone))
+  }).formatToParts(date)
   const data = Object.fromEntries(parts.filter((part) => part.type !== 'literal').map((part) => [part.type, part.value]))
   return `${data.year}-${data.month}-${data.day}`
 }
 
 /** Short name of the active time zone, e.g. "GMT+3" or "МСК". */
 export function timeZoneShortName(value = Date.now()) {
-  const part = new Intl.DateTimeFormat(localeCode(), { timeZone: activeTimeZone(), timeZoneName: 'short' })
-    .formatToParts(new Date(value))
-    .find((item) => item.type === 'timeZoneName')
-  return part?.value || ''
+  const timeZone = activeTimeZone()
+  // "UTC+05" and the other fixed offsets are not IANA names: Intl throws a
+  // RangeError for them, which used to break the home page and race pages.
+  if (fixedOffsetMinutes(timeZone) !== null) return timeZone
+  try {
+    const part = new Intl.DateTimeFormat(localeCode(), { timeZone, timeZoneName: 'short' })
+      .formatToParts(parseInstant(value) || new Date())
+      .find((item) => item.type === 'timeZoneName')
+    return part?.value || ''
+  } catch {
+    return ''
+  }
+}
+
+/** Label of the zone that form inputs are read in, e.g. "MSK UTC+03" or "UTC+05". */
+export function timeZoneLabel(timeZone = activeTimeZone()) {
+  return timeZoneOptions.find((item) => item.value === timeZone)?.label || timeZone
+}
+
+// ---------------------------------------------------------------------------
+// Form input <-> instant.
+//
+// <input type="datetime-local"> holds a wall-clock time with no zone. Pages
+// show every date in the pilot's chosen zone, so forms must read and write the
+// wall clock in that same zone too, not in the browser's zone: an admin in
+// Los Angeles with MSK chosen sees and types Moscow time.
+// ---------------------------------------------------------------------------
+
+const WALL_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/
+const NAIVE_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/
+const MINUTE = 60 * 1000
+
+/**
+ * Parses an API timestamp. Microseconds are cut to milliseconds, and a value
+ * without an offset (legacy rows) is read as UTC, like the backend does.
+ * @returns {Date | null}
+ */
+export function parseInstant(value) {
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value
+  if (typeof value === 'number') return Number.isFinite(value) ? new Date(value) : null
+  if (!value) return null
+  let text = String(value).trim().replace(/(\.\d{3})\d+/, '$1')
+  if (NAIVE_RE.test(text)) text += 'Z'
+  const date = new Date(text)
+  return Number.isNaN(date.getTime()) ? null : date
+}
+
+const partsFormatters = new Map()
+
+function wallParts(epoch, timeZone) {
+  const offset = fixedOffsetMinutes(timeZone)
+  if (offset !== null) {
+    const date = new Date(epoch + (offset * MINUTE))
+    return [date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate(), date.getUTCHours(), date.getUTCMinutes()]
+  }
+  let formatter = partsFormatters.get(timeZone)
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: 'numeric'
+    })
+    partsFormatters.set(timeZone, formatter)
+  }
+  const parts = Object.fromEntries(formatter.formatToParts(new Date(epoch)).map((part) => [part.type, part.value]))
+  return [Number(parts.year), Number(parts.month), Number(parts.day), Number(parts.hour) % 24, Number(parts.minute)]
+}
+
+function wallString([year, month, day, hour, minute]) {
+  const pad = (number) => String(number).padStart(2, '0')
+  return `${String(year).padStart(4, '0')}-${pad(month)}-${pad(day)}T${pad(hour)}:${pad(minute)}`
+}
+
+/** Instant → "YYYY-MM-DDTHH:mm" for a datetime-local input, in `timeZone`. */
+export function toDateTimeInput(value, timeZone = activeTimeZone()) {
+  const date = parseInstant(value)
+  return date ? wallString(wallParts(date.getTime(), timeZone)) : ''
+}
+
+/** Every instant (ISO, oldest first) that reads as `wall` in `timeZone`. */
+function wallCandidates(wall, timeZone) {
+  const match = WALL_RE.exec(wall || '')
+  if (!match) return []
+  const [year, month, day, hour, minute] = match.slice(1).map(Number)
+  const asUtc = Date.UTC(year, month - 1, day, hour, minute)
+  if (Number.isNaN(asUtc)) return []
+  const fixed = fixedOffsetMinutes(timeZone)
+  const offsets = fixed !== null
+    ? [fixed]
+    : [...new Set([-36, -12, 0, 12, 36].map((hours) => timeZoneOffsetMinutes(asUtc + (hours * 60 * MINUTE), timeZone)))]
+  const target = wallString([year, month, day, hour, minute])
+  const found = new Set()
+  for (const offset of offsets) {
+    const epoch = asUtc - (offset * MINUTE)
+    if (wallString(wallParts(epoch, timeZone)) === target) found.add(epoch)
+  }
+  return [...found].sort((a, b) => a - b).map((epoch) => new Date(epoch).toISOString())
+}
+
+function sameMinute(iso, original) {
+  const date = parseInstant(original)
+  if (!date) return false
+  return Math.floor(date.getTime() / MINUTE) * MINUTE === new Date(iso).getTime()
+}
+
+/**
+ * What a typed wall time means in `timeZone`: its candidate instants (none in
+ * a DST gap, two in the repeated hour) and the one that is chosen, if any.
+ * An untouched value keeps the occurrence of `original`.
+ */
+export function dateTimeInputState(wall, timeZone = activeTimeZone(), { original, choice } = {}) {
+  const candidates = wallCandidates(wall, timeZone)
+  let chosen = null
+  if (candidates.includes(choice)) chosen = choice
+  else if (candidates.length === 1) chosen = candidates[0]
+  else if (original) chosen = candidates.find((item) => sameMinute(item, original)) || null
+  return { candidates, choice: chosen, status: candidates.length === 0 ? 'gap' : candidates.length > 1 ? 'ambiguous' : 'ok' }
+}
+
+/**
+ * Wall time typed in `timeZone` → ISO instant for the API.
+ * An untouched value returns `original` byte for byte (its offset and its
+ * seconds survive any number of saves). A wall time that does not exist (DST
+ * gap) throws "formTime.gap"; a repeated one needs a valid `choice` or throws
+ * "formTime.ambiguous".
+ * @returns {string | null}
+ */
+export function dateTimeToIso(wall, timeZone = activeTimeZone(), { original, choice } = {}) {
+  if (!wall) return null
+  const candidates = wallCandidates(wall, timeZone)
+  if (!candidates.length) throw new Error('formTime.gap')
+  if (original && toDateTimeInput(original, timeZone) === wall) {
+    const kept = candidates.find((item) => sameMinute(item, original))
+    if (kept && (choice === undefined || choice === null || choice === kept || !candidates.includes(choice))) return original
+  }
+  if (candidates.length === 1) return candidates[0]
+  if (candidates.includes(choice)) return choice
+  throw new Error('formTime.ambiguous')
+}
+
+/** Today's calendar date ("YYYY-MM-DD") in the active zone. */
+export function todayKeyInTimeZone(now = Date.now()) {
+  return dateKeyInTimeZone(now)
 }

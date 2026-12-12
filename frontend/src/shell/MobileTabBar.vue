@@ -1,17 +1,19 @@
 <script setup>
 // iOS-style tab bar for phones: races, calendar, rating, profile and the full menu.
-import { computed, ref } from 'vue'
+import { computed, defineAsyncComponent, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
-import { motion } from 'motion-v'
+import LayoutPill from '../ui/motion/LayoutPill.vue'
 import { CalendarDays, Flag, LayoutGrid, Trophy, UserRound } from 'lucide-vue-next'
-import NavSheet from './NavSheet.vue'
 import { state } from '../store'
 
 const { t } = useI18n()
 const route = useRoute()
 const sheetOpen = ref(false)
-const spring = { type: 'spring', stiffness: 520, damping: 40 }
+const spring = { stiffness: 520, damping: 40 }
+// The "more" sheet is closed on load: it is a chunk of its own, fetched as the
+// app starts rather than parsed before the first paint.
+const NavSheet = defineAsyncComponent(() => import('./NavSheet.vue'))
 
 const tabs = computed(() => [
   { key: 'races', to: '/', label: t('ui.tabs.races'), icon: Flag, match: (path) => path === '/' || path.startsWith('/races') },
@@ -25,12 +27,12 @@ const activeKey = computed(() => (sheetOpen.value ? 'more' : tabs.value.find((ta
 <template>
   <nav class="tabbar ui-glass ui-glass--strong" :aria-label="t('ui.nav.primary')">
     <RouterLink v-for="tab in tabs" :key="tab.key" class="tabbar__item" :class="{ 'is-active': activeKey === tab.key }" :to="tab.to">
-      <motion.span v-if="activeKey === tab.key" class="tabbar__pill" layoutId="tabbar-pill" :transition="spring" />
+      <LayoutPill v-if="activeKey === tab.key" class="tabbar__pill" layout-id="tabbar-pill" v-bind="spring" />
       <component :is="tab.icon" :size="21" />
       <span>{{ tab.label }}</span>
     </RouterLink>
     <button class="tabbar__item" :class="{ 'is-active': activeKey === 'more' }" type="button" :aria-expanded="sheetOpen" @click="sheetOpen = true">
-      <motion.span v-if="activeKey === 'more'" class="tabbar__pill" layoutId="tabbar-pill" :transition="spring" />
+      <LayoutPill v-if="activeKey === 'more'" class="tabbar__pill" layout-id="tabbar-pill" v-bind="spring" />
       <LayoutGrid :size="21" />
       <span>{{ t('ui.tabs.more') }}</span>
     </button>
