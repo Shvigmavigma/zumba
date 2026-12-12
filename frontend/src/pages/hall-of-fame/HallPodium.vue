@@ -363,7 +363,7 @@ function gapOf(item) {
 }
 
 :root[data-theme='light'] .is-p1 .podium__points {
-  background: linear-gradient(180deg, #c18f12, #7a5600);
+  background: linear-gradient(180deg, #9a7008, #6b4a00);
   -webkit-background-clip: text;
   background-clip: text;
 }

@@ -57,6 +57,13 @@ defineProps({
   overflow-wrap: anywhere;
 }
 
+/* Long Russian words in the wide display face must not break mid-word on a phone. */
+@media (max-width: 480px) {
+  .page-header__title {
+    font-size: min(var(--fs-h1), 7.2vw);
+  }
+}
+
 .page-header--compact .page-header__title {
   font-size: var(--fs-h2);
 }

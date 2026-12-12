@@ -567,3 +567,42 @@ canvas {
 :root[data-palette='xmas'] .ui-eyebrow--accent {
   color: var(--bm-cyan);
 }
+
+/* Signal colours are too bright to read as text on the light theme's surfaces. */
+:root[data-theme='light'] .ui-chip--green {
+  --chip-fg: color-mix(in srgb, var(--bm-green) 45%, var(--c-text));
+}
+
+:root[data-theme='light'] .ui-chip--amber {
+  --chip-fg: color-mix(in srgb, var(--bm-amber) 45%, var(--c-text));
+}
+
+:root[data-theme='light'] .ui-chip--red {
+  --chip-fg: color-mix(in srgb, var(--bm-red) 62%, var(--c-text));
+}
+
+:root[data-theme='light'] .ui-btn--danger {
+  --btn-fg: color-mix(in srgb, var(--bm-red) 62%, var(--c-text));
+}
+
+/* Fingers need a bigger target than a cursor does. The `:root body` prefix
+   outranks the components' scoped single-class rules. */
+@media (pointer: coarse) {
+  :root body .segmented .segmented__option {
+    min-height: 40px;
+  }
+
+  :root body .news__dot {
+    min-height: 40px;
+    min-width: 32px;
+  }
+
+  :root body .ui-link,
+  :root body .next__login,
+  :root body .foot__link,
+  :root body .standings__team {
+    min-height: 40px;
+    padding-block: 10px;
+    margin-block: -10px;
+  }
+}

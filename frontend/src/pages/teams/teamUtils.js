@@ -37,17 +37,22 @@ function luminance(hex) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
 
-/** Above this luminance a team colour is bright enough to need dark ink. */
+/** Above this luminance a team colour is bright enough to need dark line art. */
 const BRIGHT_LUMINANCE = 0.42
 
-/** True when the team colour is bright, so the ink on it is the dark one. */
+/** True when the team colour is bright: large outlines on it turn dark. */
 export function isBrightTeamColor(value) {
   return luminance(teamColor(value)) > BRIGHT_LUMINANCE
 }
 
-/** Readable text colour on top of a team colour. */
+const DARK_INK = '#05070c'
+
+/** Readable small text on top of a team colour: whichever ink contrasts more.
+    Mid tones such as green or cyan take dark ink although their outlines stay light. */
 export function teamInk(value) {
-  return isBrightTeamColor(value) ? '#05070c' : '#ffffff'
+  const color = luminance(teamColor(value))
+  const onDark = (color + 0.05) / (luminance(DARK_INK) + 0.05)
+  return onDark > 1.05 / (color + 0.05) ? DARK_INK : '#ffffff'
 }
 
 /** CSS custom properties that paint a component in the team's livery. */

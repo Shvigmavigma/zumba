@@ -173,13 +173,17 @@ const showApplication = computed(() => props.team.my_application_status === 'pen
   right: 14px;
   bottom: -18px;
   /* Drawn by .ui-outline-text: the livery band behind it is opaque. */
-  --outline-color: color-mix(in srgb, var(--team-ink) 55%, transparent);
+  --outline-color: color-mix(in srgb, #fff 55%, transparent);
   font-family: var(--font-display);
   font-size: 78px;
   font-weight: 800;
   letter-spacing: 0.02em;
   line-height: 1;
   transition: transform 900ms var(--ease-ios), letter-spacing 900ms var(--ease-ios);
+}
+
+.tcard__abbr.ui-outline-text--dark-ink {
+  --outline-color: color-mix(in srgb, #05070c 55%, transparent);
 }
 
 .tcard:not(.is-preview):hover .tcard__abbr {

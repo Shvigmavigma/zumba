@@ -217,8 +217,13 @@ watch(visible, () => {
   font-size: 13px;
 }
 
+.entries {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .entries__head-side {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 14px;
 }

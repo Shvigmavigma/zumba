@@ -408,6 +408,10 @@ watch(pilotSearch, () => {
   color: color-mix(in srgb, var(--bm-amber) 80%, var(--c-text));
 }
 
+:root[data-theme='light'] .manage__eyebrow {
+  color: color-mix(in srgb, var(--bm-amber) 45%, var(--c-text));
+}
+
 .manage__actions {
   display: flex;
   flex-wrap: wrap;

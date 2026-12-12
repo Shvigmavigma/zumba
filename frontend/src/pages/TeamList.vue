@@ -813,4 +813,9 @@ watch(createOpen, (open) => {
     transform: none;
   }
 }
+
+.teams__guest .ui-link {
+  flex: none;
+  white-space: nowrap;
+}
 </style>

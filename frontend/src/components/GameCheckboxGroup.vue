@@ -96,6 +96,11 @@ function toggle(value) {
   line-height: 1.3;
 }
 
+/* The selected tile is tinted, so the faint tone no longer reads on it. */
+.game-choice.is-selected .game-choice-name {
+  color: var(--c-text-2);
+}
+
 .game-choice-tick {
   position: absolute;
   top: 10px;

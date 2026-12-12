@@ -38,6 +38,8 @@ defineProps({
 .race-layout__main,
 .race-layout__panels {
   display: grid;
+  /* Without this a long button widens the column past a phone screen. */
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--race-gap);
   min-width: 0;

@@ -258,6 +258,10 @@ a.brief__server-value:hover {
   color: color-mix(in srgb, var(--bm-green) 80%, var(--c-text));
 }
 
+:root[data-theme='light'] .brief__facts dd.is-on {
+  color: color-mix(in srgb, var(--bm-green) 45%, var(--c-text));
+}
+
 .brief__group {
   display: grid;
   gap: 10px;

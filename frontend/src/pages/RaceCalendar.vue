@@ -385,6 +385,13 @@ watch(selectedRaces, () => {
   gap: 8px;
 }
 
+/* Only the narrowest phones cannot hold the month and "Today" in one row. */
+@media (max-width: 359px) {
+  .cal__month {
+    flex-wrap: wrap;
+  }
+}
+
 .cal__month-label {
   min-width: 150px;
   font-family: var(--font-display);

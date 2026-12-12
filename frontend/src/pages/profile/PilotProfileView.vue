@@ -117,6 +117,7 @@ const details = computed(() => [
 <style scoped>
 .profile {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: clamp(16px, 2vw, 22px);
 }
 

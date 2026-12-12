@@ -475,7 +475,7 @@ p {
   font-weight: 900;
 }
 
-input,
+input:where(:not([type='checkbox'], [type='radio'])),
 textarea,
 select {
   width: 100%;
@@ -495,6 +495,22 @@ textarea:focus,
 select:focus {
   outline: 2px solid color-mix(in srgb, var(--primary) 40%, transparent);
   border-color: var(--primary);
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  flex: none;
+}
+
+.form > label:has(> input[type='checkbox']) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
 }
 
 textarea {
@@ -5637,6 +5653,10 @@ select,
   font-weight: 900;
 }
 
+:root[data-theme='light'] .license-badge {
+  color: color-mix(in srgb, var(--license-color) 55%, var(--text)) !important;
+}
+
 :root[data-theme='dark'] .license-badge {
   background: color-mix(in srgb, var(--license-color) 22%, var(--panel));
   color: color-mix(in srgb, var(--license-color) 54%, #ffffff) !important;
@@ -10483,7 +10503,7 @@ body,
   border: 1px solid var(--pilot-role-border, color-mix(in srgb, var(--primary) 35%, var(--border)));
   border-radius: 999px;
   background: color-mix(in srgb, var(--pilot-role-border, var(--primary)) 16%, var(--panel));
-  color: var(--pilot-role-border, var(--primary));
+  color: color-mix(in srgb, var(--pilot-role-border, var(--primary)) 55%, var(--text));
   font-size: .72em;
   font-weight: 700;
   line-height: 1.1;
@@ -11298,6 +11318,104 @@ body,
   .pilot-livery-dialog-actions {
     align-items: stretch;
     flex-direction: column-reverse;
+  }
+}
+
+/* Race administration: readable dates on desktop, one card per race on narrow screens. */
+.race-admin-date span {
+  white-space: normal;
+}
+
+.news-publish-toggle {
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .race-admin-table,
+  .race-admin-table tbody,
+  .race-admin-table tr,
+  .race-admin-table tbody td:nth-child(n) {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .race-admin-table thead {
+    display: none;
+  }
+
+  .race-admin-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    padding: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .race-admin-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .race-admin-table tbody td:nth-child(n) {
+    padding: 6px 0;
+    border: 0;
+  }
+
+  .race-admin-table tbody td:nth-child(1),
+  .race-admin-table tbody td:nth-child(3),
+  .race-admin-table tbody td:nth-child(5),
+  .race-admin-table tbody td[colspan] {
+    grid-column: 1 / -1;
+  }
+
+  .race-admin-table tbody td:nth-child(4) {
+    align-self: center;
+  }
+
+  .race-admin-title a,
+  .race-admin-title p {
+    white-space: normal;
+  }
+
+  .race-status-badge {
+    min-width: 0;
+  }
+
+  .race-admin-actions {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .race-admin-actions .icon-button {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* Weather uploads: the description sits above the controls. Side by side, the
+   seven light/dark pairs were squeezed and their file pickers cut off. */
+.card.admin-weather-config-card {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.admin-weather-image-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+}
+
+@media (max-width: 700px) {
+  .user-moderation-meta p {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  /* In the stacked column a flex-basis of 150px became the button's height. */
+  .news-form-actions .button {
+    flex: none;
+  }
+}
+
+@media (max-width: 900px) {
+  :root .race-admin-table tbody td:nth-child(n) {
+    background: transparent;
   }
 }
 }
