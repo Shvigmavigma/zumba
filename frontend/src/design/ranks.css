@@ -149,23 +149,41 @@ tr.rank-surface.rank-surface.rank-surface[data-rank='season'] > td {
   background: #08090c;
 }
 
-/* The gold rim of the champion's plates: a gradient clipped to a thin ring. */
+/* The gold rim of the champion's plates: a gradient clipped to a thin ring.
+   The light moves by shifting the stops of a repeating gradient. Scrolling a
+   tiled background instead showed a seam: a slanted gradient does not tile.
+   The darkest stop stays light enough for the edge to read on the dark plate. */
 .season-rim {
   position: absolute;
   inset: 0;
   padding: 1.5px;
   border-radius: inherit;
-  background: linear-gradient(120deg, #8a6614, #f5c84c 22%, #fff3c4 34%, #b88a1e 50%, #5f470f 70%, #f5c84c 88%, #8a6614);
-  background-size: 300% 300%;
+  background: repeating-linear-gradient(
+    120deg,
+    #a87f1c var(--rim-shift),
+    #f5c84c calc(var(--rim-shift) + 66%),
+    #fff3c4 calc(var(--rim-shift) + 102%),
+    #c9981f calc(var(--rim-shift) + 150%),
+    #a87f1c calc(var(--rim-shift) + 210%),
+    #f5c84c calc(var(--rim-shift) + 264%),
+    #a87f1c calc(var(--rim-shift) + 300%)
+  );
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  animation: season-rim 10s linear infinite;
+  animation: rim-shift 7s linear infinite;
 }
 
-@keyframes season-rim {
+@property --rim-shift {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+
+/* One whole period of the repeating gradient, so the loop has no seam. */
+@keyframes rim-shift {
   to {
-    background-position: 300% 0;
+    --rim-shift: -300%;
   }
 }
 

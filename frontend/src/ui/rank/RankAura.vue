@@ -127,9 +127,17 @@ const glintRun = computed(() => {
 }
 
 .aura[data-rank='platinum'] .aura__rim {
-  background: linear-gradient(120deg, var(--rank-1), var(--rank-2), #c4b5fd, var(--rank-1), var(--rank-2), var(--rank-1));
-  background-size: 300% 300%;
-  animation: aura-flow 6s linear infinite;
+  /* Shifted stops, not a scrolled tile: see .season-rim in ranks.css. */
+  background: repeating-linear-gradient(
+    120deg,
+    var(--rank-1) var(--rim-shift),
+    var(--rank-2) calc(var(--rim-shift) + 60%),
+    #c4b5fd calc(var(--rim-shift) + 120%),
+    var(--rank-1) calc(var(--rim-shift) + 180%),
+    var(--rank-2) calc(var(--rim-shift) + 240%),
+    var(--rank-1) calc(var(--rim-shift) + 300%)
+  );
+  animation: rim-shift 5s linear infinite;
 }
 
 .aura[data-rank='diamond'] .aura__rim,
@@ -451,12 +459,6 @@ const glintRun = computed(() => {
 @keyframes aura-spin {
   to {
     --rank-angle: 360deg;
-  }
-}
-
-@keyframes aura-flow {
-  to {
-    background-position: 300% 0;
   }
 }
 

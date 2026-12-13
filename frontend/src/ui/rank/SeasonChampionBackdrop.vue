@@ -83,16 +83,18 @@ defineProps({
   filter: drop-shadow(0 0 22px rgba(245, 200, 76, 0.4));
   opacity: 0.48;
   animation:
-    season-one-shine 5.5s linear infinite,
+    season-one-shine 4s linear infinite,
     season-one-breathe 4.5s ease-in-out infinite alternate;
 }
 
+/* Exactly one width of the 260% tile (260 / 160 = 162.5%), so the glint does
+   not jump back when the loop restarts. */
 @keyframes season-one-shine {
   from {
     background-position: 130% 0;
   }
   to {
-    background-position: -130% 0;
+    background-position: -32.5% 0;
   }
 }
 

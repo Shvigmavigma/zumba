@@ -90,22 +90,29 @@ const applicationChip = computed(() => ({
       </div>
     </div>
 
+    <!-- The entrance animates what is inside a cell, never the cell: a
+         half-transparent cell lets the light divider colour of the strip
+         through, and the whole strip flashes. -->
     <dl class="hero__stats">
-      <div v-reveal="{ delay: 80, y: 12, blur: 0 }" class="hero__stat">
-        <dt>{{ t('teamsPage.card.rating') }}</dt>
-        <dd class="hero__big"><CountUp :value="formatRating(team.average_rating)" /></dd>
+      <div class="hero__stat">
+        <dt v-reveal="{ delay: 80, y: 12, blur: 0 }">{{ t('teamsPage.card.rating') }}</dt>
+        <dd v-reveal="{ delay: 80, y: 12, blur: 0 }" class="hero__big"><CountUp :value="formatRating(team.average_rating)" /></dd>
       </div>
-      <div v-reveal="{ delay: 160, y: 12, blur: 0 }" class="hero__stat">
-        <dt>{{ t('teamsPage.hero.averageSr') }}</dt>
-        <dd class="hero__big">
+      <div class="hero__stat">
+        <dt v-reveal="{ delay: 160, y: 12, blur: 0 }">{{ t('teamsPage.hero.averageSr') }}</dt>
+        <dd v-reveal="{ delay: 160, y: 12, blur: 0 }" class="hero__big">
           <CountUp v-if="averageSr !== null" :value="averageSr" :decimals="1" />
           <span v-else class="ui-num">-</span>
         </dd>
       </div>
-      <div v-reveal="{ delay: 240, y: 12, blur: 0 }" class="hero__stat hero__stat--seats">
-        <dt>{{ t('teamsPage.card.roster') }}</dt>
-        <dd class="hero__big ui-num">{{ team.member_count }}<small>/{{ team.member_limit }}</small></dd>
-        <SeatMeter class="hero__meter" :count="team.member_count" :limit="team.member_limit" :label="t('teams.membersCount', { count: team.member_count, limit: team.member_limit })" />
+      <div class="hero__stat hero__stat--seats">
+        <dt v-reveal="{ delay: 240, y: 12, blur: 0 }">{{ t('teamsPage.card.roster') }}</dt>
+        <dd v-reveal="{ delay: 240, y: 12, blur: 0 }" class="hero__big ui-num">{{ team.member_count }}<small>/{{ team.member_limit }}</small></dd>
+        <!-- Wrapped: the meter watches its own root to light up, and a second
+             in-view watcher on the same element would replace that one. -->
+        <span v-reveal="{ delay: 240, y: 12, blur: 0 }" class="hero__meter">
+          <SeatMeter :count="team.member_count" :limit="team.member_limit" :label="t('teams.membersCount', { count: team.member_count, limit: team.member_limit })" />
+        </span>
       </div>
     </dl>
   </section>
@@ -152,18 +159,32 @@ const applicationChip = computed(() => ({
 .hero__stripes {
   position: absolute;
   inset: -10% -10% -10% 38%;
+  /* The stripes move by shifting the gradient's stops while the element stays
+     put: a slowly translated layer moved in visible 1px steps in the Firefox
+     engine. Every edge is blended over 2px so that fractions of a pixel show. */
   background: linear-gradient(
     112deg,
-    transparent 0 30%,
-    color-mix(in srgb, var(--team) 85%, transparent) 30% 46%,
-    transparent 46% 49%,
-    color-mix(in srgb, var(--team) 60%, #fff 40%) 49% 52%,
-    transparent 52%
+    transparent calc(30% + var(--hero-shift) - 1px),
+    color-mix(in srgb, var(--team) 85%, transparent) calc(30% + var(--hero-shift) + 1px) calc(46% + var(--hero-shift) - 1px),
+    transparent calc(46% + var(--hero-shift) + 1px) calc(49% + var(--hero-shift) - 1px),
+    color-mix(in srgb, var(--team) 60%, #fff 40%) calc(49% + var(--hero-shift) + 1px) calc(52% + var(--hero-shift) - 1px),
+    transparent calc(52% + var(--hero-shift) + 1px)
   );
   opacity: 0.55;
   -webkit-mask-image: linear-gradient(180deg, #000 30%, transparent 95%);
   mask-image: linear-gradient(180deg, #000 30%, transparent 95%);
-  animation: hero-drift 14s var(--ease-out) infinite alternate;
+  /* The stripes fly in from the right edge and brake, then float gently. The
+     float starts where the fly-in ends, both at rest, so there is no jolt. No
+     delay: the stripes must already be moving while the card fades in. */
+  animation:
+    hero-stripes-fly 1800ms cubic-bezier(0.25, 1, 0.5, 1) both,
+    hero-stripes-float 8s ease-in-out 1800ms infinite alternate;
+}
+
+@property --hero-shift {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
 }
 
 .hero__lines {
@@ -387,6 +408,7 @@ const applicationChip = computed(() => ({
 }
 
 .hero__meter {
+  display: block;
   margin-top: 6px;
 }
 
@@ -401,12 +423,21 @@ const applicationChip = computed(() => ({
   }
 }
 
-@keyframes hero-drift {
+@keyframes hero-stripes-fly {
   from {
-    transform: translateX(0);
+    --hero-shift: 25%;
   }
   to {
-    transform: translateX(-6%);
+    --hero-shift: -8%;
+  }
+}
+
+@keyframes hero-stripes-float {
+  from {
+    --hero-shift: -8%;
+  }
+  to {
+    --hero-shift: -1%;
   }
 }
 
