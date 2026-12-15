@@ -1,4 +1,5 @@
-import { createApp } from 'vue'
+import { createApp, h } from 'vue'
+import { RouterView } from 'vue-router'
 import { createI18n } from 'vue-i18n'
 import App from './App.vue'
 import router from './router'
@@ -19,8 +20,15 @@ bindI18n(i18n)
 
 installChunkRecovery(router)
 
-const app = createApp(App)
+// A direct Wrapped link needs only static files. Leave the session, seasonal
+// effects and live timing pollers unmounted until the visitor returns to the site.
+const app = createApp({
+  render() {
+    const route = router.currentRoute.value
+    return route.name === 'wrapped' ? h(RouterView, { key: route.path }) : h(App)
+  }
+})
 installUi(app)
 app.use(router).use(i18n)
 // English copy is a chunk of its own; mount once the chosen language is in.
-ensureLocaleMessages(state.locale).catch(() => {}).finally(() => app.mount('#app'))
+Promise.all([ensureLocaleMessages(state.locale), router.isReady()]).catch(() => {}).finally(() => app.mount('#app'))

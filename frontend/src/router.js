@@ -29,6 +29,7 @@ const LegalDocuments = () => import('./pages/LegalDocuments.vue')
 
 // Matches the leave phase of the route transition so the old page fades out in place.
 const ROUTE_LEAVE_MS = 200
+const WRAPPED_YEAR = __WRAPPED_YEAR__ || new Date().getFullYear()
 
 const router = createRouter({
   history: createWebHistory(),
@@ -40,6 +41,9 @@ const router = createRouter({
   },
   routes: [
     { path: '/', component: MainMenu, meta: { design: true } },
+    { path: '/wrapped/:year(\\d{4})/:id(\\d+)?', name: 'wrapped', component: () => import('./pages/wrapped/Wrapped.vue') },
+    // Links without a year open the latest season.
+    { path: '/wrapped/:id(\\d{1,3})?', redirect: to => ({ name: 'wrapped', params: { year: WRAPPED_YEAR, id: to.params.id }, query: to.query }) },
     { path: '/live/ac', component: () => import('./pages/LiveTiming.vue'), meta: { design: true } },
     { path: '/pilots', component: PilotList, meta: { design: true } },
     { path: '/pilots/:id', component: PilotDetails, meta: { design: true } },

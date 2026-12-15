@@ -1,0 +1,9 @@
+/* Same geometry as the band between two slides, over the whole window. */
+.wrapped-curtain { position: fixed; inset: 0; z-index: 100; overflow: hidden; container-type: size; }
+.wrapped-curtain div {
+  --travel: calc(100cqw + 46.8cqh + var(--lead));
+  position: absolute; inset: 0 -23.4cqh; background: var(--fill); transform: skewX(-25deg); will-change: transform;
+}
+.wrapped-curtain div::before, .wrapped-curtain div::after { content: ''; position: absolute; inset-block: 0; width: var(--lead); background: var(--band); }
+.wrapped-curtain div::before { right: 100%; }
+.wrapped-curtain div::after { left: 100%; }

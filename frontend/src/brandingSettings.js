@@ -65,4 +65,4 @@ export function ensureBrandingSettings() {
   return pendingLoad
 }
 
-applyBrowserBranding()
+if (!/^\/wrapped(?:\/|$)/.test(location.pathname)) applyBrowserBranding()

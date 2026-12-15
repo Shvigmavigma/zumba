@@ -7,6 +7,8 @@ COPY frontend/ ./
 COPY branding/site.env /branding/site.env
 ARG VITE_API_BASE=/api
 ENV VITE_API_BASE=${VITE_API_BASE}
+ARG SITE_URL=
+ENV SITE_URL=${SITE_URL}
 RUN pnpm build
 
 FROM nginx:1.27-alpine

@@ -15,6 +15,8 @@ import { DEFAULT_LICENSE_TIERS, ratedGames, ratingForGame, ratingLicenseTier } f
 import { isRerExcluded } from '../../ranks'
 import { state } from '../../store'
 import { formatShortDate } from '../../timezone'
+import WrappedLink from '../wrapped/WrappedLink.vue'
+import { YEAR as wrappedYear, hasStory } from '../wrapped/release'
 
 const props = defineProps({
   pilot: { type: Object, required: true },
@@ -27,6 +29,7 @@ const LIVERY_ROLES = ['admin', 'moder', 'marshall', 'smm', 'pilot']
 
 const { t } = useI18n()
 const tab = ref('overview')
+const storied = computed(() => hasStory(props.pilot.id))
 const avatarOpen = ref(false)
 
 const tabs = computed(() => [
@@ -59,7 +62,10 @@ const details = computed(() => [
 <template>
   <div class="profile">
     <PilotHero :pilot="pilot" :tiers="tiers" :own="own" @open-avatar="avatarOpen = true">
-      <template v-if="$slots.actions" #actions><slot name="actions" /></template>
+      <template v-if="storied || $slots.actions" #actions>
+        <WrappedLink v-if="storied" :id="pilot.id" class="ui-btn ui-btn--primary ui-btn--sm">BMRL Wrapped {{ wrappedYear }}</WrappedLink>
+        <slot name="actions" />
+      </template>
     </PilotHero>
 
     <slot name="alerts" />

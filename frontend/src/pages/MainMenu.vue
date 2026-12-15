@@ -14,6 +14,8 @@ import SetupsSection from './home/SetupsSection.vue'
 import SponsorBanner from './home/SponsorBanner.vue'
 import TopPilots from './home/TopPilots.vue'
 import TwitchWidget from './home/TwitchWidget.vue'
+import WrappedCallout from './home/WrappedCallout.vue'
+import { onHome } from './wrapped/release'
 
 const DEFAULT_NEWS_SETTINGS = { auto_rotate_seconds: 30, manual_pause_seconds: 300 }
 
@@ -26,6 +28,7 @@ const newsSettings = ref(DEFAULT_NEWS_SETTINGS)
 const weatherSettings = ref({})
 const championships = ref([])
 const { t } = useI18n()
+const showWrapped = onHome()
 const loadFailed = ref(false)
 const loading = ref(false)
 // The news banner waits for its data, so the empty state never flashes first.
@@ -88,6 +91,8 @@ onMounted(loadHome)
     <HomeHero :stats="stats" />
 
     <div class="home__body ui-shell ui-shell--wide">
+      <WrappedCallout v-if="showWrapped" />
+
       <p v-if="loadFailed" class="ui-alert home__alert" role="alert">
         <span>{{ t('main.dataLoadError') }}</span>
         <button class="ui-btn ui-btn--outline ui-btn--sm" type="button" :disabled="loading" @click="loadHome">

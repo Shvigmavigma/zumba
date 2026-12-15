@@ -21,6 +21,8 @@ import { rankLadder } from '../ranks'
 import { state } from '../store'
 import { useRanks } from '../useRanks'
 import RankAura from '../ui/rank/RankAura.vue'
+import WrappedLink from './wrapped/WrappedLink.vue'
+import { YEAR as wrappedYear } from './wrapped/release'
 
 const { t } = useI18n()
 const { rankOf } = useRanks()
@@ -99,6 +101,7 @@ function pilotCountry(pilot) {
   <div class="ui-page ui-shell ui-shell--wide pilots">
     <PageHeader :eyebrow="t('pilotsPage.eyebrow')" :title="t('nav.pilots')" :lead="t('pilotsPage.lead')">
       <template #actions>
+        <WrappedLink v-if="wrappedYear" class="ui-btn ui-btn--primary ui-btn--sm">BMRL Wrapped {{ wrappedYear }}</WrappedLink>
         <SegmentedControl v-model="activeTab" :options="tabOptions" :aria-label="t('nav.pilots')" />
       </template>
     </PageHeader>
