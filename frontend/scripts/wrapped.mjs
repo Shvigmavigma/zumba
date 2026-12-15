@@ -62,8 +62,18 @@ function summarize(pilot, starts, year) {
       opponents.set(other.pilot.id, record)
     }
   }
-  const rival = [...opponents.values()].filter(r => r.meetings >= 2)
-    .sort((a, b) => b.meetings - a.meetings || a.spread - b.spread || a.pilot.id - b.pilot.id)[0]
+  // The closest finisher, not the most frequent one. But a few close finishes do not
+  // outweigh somebody met twice as often.
+  const most = Math.max(0, ...[...opponents.values()].map(r => r.meetings))
+  const enough = Math.max(2, Math.min(3, most), most / 2)
+  const gap = r => r.spread / r.meetings
+  const uneven = r => Math.abs(2 * r.ahead - r.meetings) / r.meetings
+  const [closest, ...others] = [...opponents.values()].filter(r => r.meetings >= enough)
+    .sort((a, b) => gap(a) - gap(b) || uneven(a) - uneven(b) || b.meetings - a.meetings || a.pilot.id - b.pilot.id)
+  // A fight needs a score: the loser of the pair has won at least a third of the races.
+  // Beyond three more places apart it is not a fight either, so the closest one stays.
+  const fair = r => Math.min(r.ahead, r.meetings - r.ahead) * 3 >= r.meetings
+  const rival = closest && !fair(closest) && others.find(r => fair(r) && gap(r) - gap(closest) <= 3) || closest
   return {
     year, pilot, short, races: starts.length, wins, podiums, laps, km, title,
     track: favorite(starts.map(s => s.track)),

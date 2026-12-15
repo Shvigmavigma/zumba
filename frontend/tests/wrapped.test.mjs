@@ -81,6 +81,35 @@ test('stable chronology, common finishes, most frequent simulator and award prio
   assert.deepEqual(build(races), build([...races].reverse()))
 })
 
+test('the rival is the closest finisher among frequent opponents, then the most even one', () => {
+  // Each array holds one opponent's positions by race; pilot 1 always finishes tenth.
+  const rival = (...opponents) => {
+    const count = Math.max(...opponents.map(p => p.length))
+    const races = [...Array(count).keys()].map(i => race(i + 1, [row(1, { position: 10 }),
+      ...opponents.flatMap((p, n) => p[i] ? [row(n + 2, { position: p[i] })] : [])]))
+    const ids = [1, ...opponents.map((_, n) => n + 2)]
+    return build(races, { users: ids.map(id => ({ ...users[0], id, pilot_number: id })) }).stories[0].rival
+  }
+  // Closer beats more frequent.
+  assert.deepEqual(rival([1, 1, 1, 1], [9, 11, 9]), { pilot: { id: 3, name: 'BMRL #3', number: 3 }, meetings: 3, ahead: 1, spread: 3 })
+  // Two shared finishes are not enough while somebody has three.
+  assert.equal(rival([1, 1, 1], [9, 11]).pilot.id, 2)
+  // Less than half of the most frequent opponent's finishes is not enough either.
+  assert.equal(rival([1, 1, 1, 1, 1, 1, 1], [9, 11, 9]).pilot.id, 2)
+  assert.equal(rival([1, 1, 1, 1, 1, 1], [9, 11, 9]).pilot.id, 3)
+  // Equally close: the more even score wins.
+  assert.equal(rival([9, 9, 9, 9], [9, 11, 9, 11]).pilot.id, 3)
+  // A one-sided score gives way to a fair one, where the loser won at least a third...
+  assert.equal(rival([9, 9, 9], [8, 8, 12]).pilot.id, 3)
+  assert.equal(rival([9, 9, 9, 9], [8, 8, 8, 12]).pilot.id, 2)
+  // ...unless the fair opponent finished more than three places farther away.
+  assert.equal(rival([9, 9, 9], [6, 6, 14]).pilot.id, 3)
+  assert.equal(rival([9, 9, 9], [6, 5, 14]).pilot.id, 2)
+  // Nobody has three: two are enough, one is not.
+  assert.equal(rival([1, 1], [0, 9, 11]).pilot.id, 3)
+  assert.equal(rival([1], [0, 9], [0, 0, 9]), null)
+})
+
 test('night threshold is strict and fallback always exists', () => {
   const races = [1, 2, 3, 4].map(n => race(n, [row(1, { position: 11 })],
     n <= 2 ? {} : { datetime_start: '2026-03-03T15:59:59Z' }))
