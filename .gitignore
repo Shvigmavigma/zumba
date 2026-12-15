@@ -14,4 +14,3 @@ tmp/
 desktop/**/publish/
 postgres_data/
 backups/
-frontend/public/wrapped-data/
