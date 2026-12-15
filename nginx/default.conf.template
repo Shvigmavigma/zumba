@@ -98,7 +98,9 @@ server {
         add_header X-Content-Type-Options "nosniff" always;
         add_header Referrer-Policy "strict-origin-when-cross-origin" always;
         add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()" always;
-        try_files $uri $uri/ /index.html;
+        # /wrapped/2026/23 has a page of its own with the preview of that link.
+        # No $uri/ here: the directory of a season has no index and would answer 403.
+        try_files $uri $uri.html /index.html;
     }
 
     location ^~ /assets/ {

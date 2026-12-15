@@ -10,6 +10,12 @@ export default {
         open: 'Открытых регистраций',
         staff: 'Судей и модераторов'
       },
+      wrapped: {
+        yours: 'Ваш сезон {year}',
+        story: 'Личные итоги в BMRL Wrapped',
+        league: 'Итоги года лиги',
+        open: 'Смотреть'
+      },
       next: {
         eyebrow: 'Ближайшая гонка',
         live: 'Гонка идёт',
@@ -117,6 +123,12 @@ export default {
         completed: 'Races completed',
         open: 'Open registrations',
         staff: 'Stewards and moderators'
+      },
+      wrapped: {
+        yours: 'Your {year} season',
+        story: 'Your BMRL Wrapped story',
+        league: 'The league year in review',
+        open: 'Watch'
       },
       next: {
         eyebrow: 'Next race',

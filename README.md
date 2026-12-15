@@ -121,6 +121,8 @@ docker compose logs -f backend
 
 ## Разработка
 
+[BMRL Wrapped — сборка годовых итогов и правила расчёта](docs/wrapped.md)
+
 Backend:
 
 ```bash

@@ -1,8 +1,10 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { constants, gzipSync } from 'node:zlib'
+import { wrappedPages } from './scripts/pages.mjs'
 
 const brandingConfig = new URL('../branding/site.env', import.meta.url)
 
@@ -96,15 +98,41 @@ function localeMessages() {
 }
 
 const siteBranding = readBrandingConfig()
+// One directory per season; the site links to the latest, older ones keep their addresses.
+const wrappedData = fileURLToPath(new URL('./public/wrapped-data/', import.meta.url))
+const seasons = existsSync(wrappedData)
+  ? readdirSync(wrappedData).filter(name => /^\d{4}$/.test(name) && existsSync(join(wrappedData, name, 'league.json'))).sort()
+  : []
+const wrapped = seasons.length ? JSON.parse(readFileSync(join(wrappedData, seasons.at(-1), 'league.json'), 'utf8')) : null
 const siteTitle = (siteBranding.SITE_TITLE || 'BMRL - BeamMP Racing League').slice(0, 120)
 const siteDescription = (siteBranding.SITE_DESCRIPTION || '').slice(0, 320)
 
+// Link previews need absolute addresses, and the static build does not know its domain.
+const site = (process.env.SITE_URL || 'https://bmrl.site').replace(/\/+$/, '')
+
+function wrappedPreviews() {
+  return {
+    name: 'wrapped-previews',
+    apply: 'build',
+    enforce: 'post',
+    generateBundle(_, bundle) {
+      const html = bundle['index.html']?.source
+      if (!html) return
+      for (const [fileName, source] of Object.entries(wrappedPages({ html: String(html), data: wrappedData, seasons, site }))) {
+        this.emitFile({ type: 'asset', fileName, source })
+      }
+    }
+  }
+}
+
 export default defineConfig({
   define: {
+    __WRAPPED_YEAR__: JSON.stringify(wrapped?.year || null),
+    __WRAPPED_PILOTS__: JSON.stringify(wrapped?.pilots.map(p => p.id) || []),
     __SITE_TITLE__: JSON.stringify(siteTitle),
     __SITE_DESCRIPTION__: JSON.stringify(siteDescription)
   },
-  plugins: [vue(), localeMessages(), precompress(), {
+  plugins: [vue(), localeMessages(), precompress(), wrappedPreviews(), {
     name: 'site-branding',
     transformIndexHtml(html) {
       return html
