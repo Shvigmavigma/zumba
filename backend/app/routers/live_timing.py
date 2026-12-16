@@ -27,6 +27,10 @@ _local = {"1": {}, "2": {}}
 _map_cache = {}
 _track_info_cache = {}
 logger = logging.getLogger(__name__)
+# The race server's messages carry the whole session, laps included, and grow
+# while it runs (2.4 MB seen). websockets drops the connection above 1 MiB by
+# default, which silently stopped the live positions.
+UPSTREAM_MAX_MESSAGE = 64 * 1024 * 1024
 _server_urls = {"1": settings.ac_server_1_info_url, "2": settings.ac_server_2_info_url}
 _server_locks = {server_id: asyncio.Lock() for server_id in _server_urls}
 _server_cache = {}
@@ -96,7 +100,8 @@ async def positions(websocket: WebSocket, server_id: Literal["1", "2"] = "1"):
     origin = urlsplit(_origin)
     scheme = "wss" if origin.scheme == "https" else "ws"
     try:
-        async with websockets.connect(f"{scheme}://{origin.netloc}/api/race-control?server={int(server_id) - 1}", open_timeout=8) as upstream:
+        url = f"{scheme}://{origin.netloc}/api/race-control?server={int(server_id) - 1}"
+        async with websockets.connect(url, open_timeout=8, max_size=UPSTREAM_MAX_MESSAGE) as upstream:
             async for raw in upstream:
                 event = orjson.loads(raw)
                 data = event.get("Message") or {}
@@ -119,8 +124,10 @@ async def positions(websocket: WebSocket, server_id: Literal["1", "2"] = "1"):
                             update["s"] = round(min(max(float(spline), 0.0), 1.0), 6)
                             update["t"] = round(time() * 1000)
                         await websocket.send_json(update)
-    except (WebSocketDisconnect, websockets.exceptions.WebSocketException, OSError, ValueError, TypeError, KeyError):
+    except WebSocketDisconnect:
         pass
+    except (websockets.exceptions.WebSocketException, OSError, ValueError, TypeError, KeyError) as exc:
+        logger.warning("Live positions of server %s stopped: %s", server_id, exc)
     finally:
         try:
             await websocket.close()
