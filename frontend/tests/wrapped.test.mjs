@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { describe } from '../scripts/pages.mjs'
 import { wrapped } from '../scripts/wrapped.mjs'
 
@@ -110,13 +111,47 @@ test('the rival is the closest finisher among frequent opponents, then the most 
   assert.equal(rival([1], [0, 9], [0, 0, 9]), null)
 })
 
-test('night threshold is strict and fallback always exists', () => {
-  const races = [1, 2, 3, 4].map(n => race(n, [row(1, { position: 11 })],
-    n <= 2 ? {} : { datetime_start: '2026-03-03T15:59:59Z' }))
-  assert.equal(build(races.slice(0, 3)).stories[0].title.key, 'night')
-  assert.equal(build(races).stories[0].title.key, 'racer')
-  races[0].results.rows[0].qualification_position = 21
-  assert.equal(build(races).stories[0].title.key, 'comeback')
+test('titles need their own evidence, in order, and the schedule gives none', () => {
+  // One row of pilot 1 per race; the rival in second place shares the lap count.
+  const title = (rows, other = () => []) => build(rows.map((patch, i) =>
+    race(i + 1, [row(1, { position: 11, ...patch }), ...other(i)]))).stories.find(s => s.pilot.id === 1).title
+  const times = (n, patch = i => ({ position: 11 + (i % 2) * 7 })) => [...Array(n).keys()].map(patch)
+
+  // Every race of this league starts at 19:00.
+  assert.deepEqual(title(times(4)), { key: 'racer', value: 4 })
+  assert.deepEqual(title(times(4, i => ({ position: 11 + (i % 2) * 6 }))), { key: 'steady', value: 6 })
+  assert.equal(title(times(3, () => ({}))).key, 'racer')
+  assert.deepEqual(title(times(4, i => ({ position: 11 + (i % 2) * 7, car_model: 'Car ' + i }))), { key: 'cars', value: 4 })
+  assert.equal(title(times(4, i => ({ position: 11 + (i % 2) * 7, car_model: 'Car ' + i % 3 }))).key, 'racer')
+
+  const rated = gain => times(3, i => ({ rating_old: 1000, rating_new: i === 2 ? 1000 + gain : 1000 }))
+  assert.deepEqual(title(rated(1000)), { key: 'rise', value: 1000 })
+  assert.equal(title(rated(999)).key, 'racer')
+
+  // Neighbours on the same lap, less than a second apart, twice.
+  const near = (gap, patch = {}) => i => [row(2, { position: 12, finish_ms: 100100 + (i < 2 ? gap : 5000), ...patch })]
+  assert.deepEqual(title(times(3, () => ({})), near(999)), { key: 'duel', value: 2 })
+  assert.equal(title(times(3, () => ({})), near(1000)).key, 'racer')
+  assert.equal(title(times(3, () => ({})), near(10, { lap_count: 1 })).key, 'racer')
+  assert.equal(title(times(3, () => ({})), near(10, { position: 13 })).key, 'racer')
+
+  // The fastest lap counts wherever the pilot finished, and beats the duel.
+  const laps = i => [row(2, { position: 12, best_lap_ms: i < 2 ? 90001 : 89999 })]
+  assert.deepEqual(title(times(3, () => ({ best_lap_ms: 90000 })), laps), { key: 'fastlap', value: 2 })
+  assert.equal(title(times(3, () => ({ best_lap_ms: 0 })), () => []).key, 'racer')
+
+  assert.equal(title([{ qualification_position: 21 }, {}, {}]).key, 'comeback')
+})
+
+test('every title has its texts in both languages', async () => {
+  const { default: copy } = await import('../src/pages/wrapped/copy.js')
+  const source = readFileSync(new URL('../scripts/wrapped.mjs', import.meta.url), 'utf8')
+  const keys = [...new Set([...source.matchAll(/key: '(\w+)'/g)].map(m => m[1]))].sort()
+  for (const lang of ['ru', 'en']) {
+    assert.deepEqual(Object.keys(copy[lang].titles).sort(), keys)
+    assert.deepEqual(Object.keys(copy[lang].reasons).sort(), keys)
+    assert.deepEqual(Object.keys(copy[lang].thresholds).sort(), keys.filter(k => k !== 'spark' && k !== 'racer'))
+  }
 })
 
 test('a link page replaces the common description, escapes names and skips a missing picture', () => {

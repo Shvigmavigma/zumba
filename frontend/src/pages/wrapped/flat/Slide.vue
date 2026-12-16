@@ -154,7 +154,7 @@ onUnmounted(() => run?.cancel())
       <div>
         <h1>{{ t('title') }}</h1>
         <strong class="words" :style="fit(title)">{{ title }}</strong>
-        <p>{{ t('reasons.' + data.title.key, { n: data.title.value, total: data.races }) }}</p>
+        <p>{{ t('reasons.' + data.title.key, { n: data.title.value }) }}</p>
         <small v-if="data.title.key in messages.ru.thresholds">{{ t('rule', { text: t('thresholds.' + data.title.key) }) }}</small>
       </div>
       <div ref="poster" class="poster" role="img" :aria-label="data.pilot.name + ', ' + title"></div>
@@ -245,6 +245,6 @@ small { display: block; margin-top: 10px; font-size: .8em; }
   .chart { max-width: 56cqh; width: calc(100% - 20px); }
   .title { grid-template-columns: minmax(0, 1fr); gap: 3cqh; }
   .title .words { --cap: 10.8cqw; --deep: 22cqh; }
-  .poster { width: min(60cqw, 33cqh); }
+  .poster { width: min(60cqw, 31cqh); }
 }
 </style>

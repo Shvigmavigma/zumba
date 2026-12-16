@@ -20,17 +20,28 @@ function favorite(values) {
 }
 
 // First matching title wins. Store the evidence together with the award.
-function award(starts, wins, podiums) {
+// Every title is for something done on the track: the league sets the schedule, not the pilot.
+function award({ pilot, starts, finishes, wins, podiums, ratings }) {
   const poles = starts.filter(s => s.grid === 1).length
   const comeback = Math.max(0, ...starts.map(s => s.grid && s.position ? s.grid - s.position : 0))
-  const nights = starts.filter(s => s.hour >= 19).length
+  const fastest = finishes.filter(s => s.lap > 0 && s.fieldResults.every(o => !(o.lap > 0) || s.lap <= o.lap)).length
+  const duels = finishes.filter(s => s.fieldResults.some(o => o.pilot.id !== pilot.id && o.laps === s.laps &&
+    Math.abs(o.position - s.position) === 1 && Math.abs(o.time - s.time) < 1000)).length
+  const rise = ratings.length >= 2 ? ratings.at(-1) - ratings[0] : 0
+  const places = finishes.map(s => s.position)
+  const spread = Math.max(...places) - Math.min(...places)
+  const cars = new Set(starts.map(s => s.car).filter(Boolean)).size
   if (starts.length < 3) return { key: 'spark', value: starts.length }
   if (poles >= 2) return { key: 'pole', value: poles }
   if (wins >= 2) return { key: 'winner', value: wins }
-  if (comeback >= 10) return { key: 'comeback', value: comeback }
+  if (fastest >= 2) return { key: 'fastlap', value: fastest }
   if (podiums >= 3) return { key: 'podium', value: podiums }
+  if (comeback >= 10) return { key: 'comeback', value: comeback }
+  if (duels >= 2) return { key: 'duel', value: duels }
   if (starts.length >= 10) return { key: 'endurance', value: starts.length }
-  if (nights > starts.length / 2) return { key: 'night', value: nights }
+  if (rise >= 1000) return { key: 'rise', value: rise }
+  if (places.length >= 4 && spread <= 6) return { key: 'steady', value: spread }
+  if (cars >= 4) return { key: 'cars', value: cars }
   return { key: 'racer', value: starts.length }
 }
 
@@ -38,7 +49,6 @@ function summarize(pilot, starts, year) {
   const finishes = starts.filter(s => s.position)
   const wins = finishes.filter(s => s.position === 1).length
   const podiums = finishes.filter(s => s.position <= 3).length
-  const title = award(starts, wins, podiums)
   const short = starts.length < 3
   const best = finishes.sort((a, b) => a.position - b.position || b.field - a.field)[0]
   const laps = starts.reduce((total, s) => total + s.laps, 0)
@@ -50,6 +60,7 @@ function summarize(pilot, starts, year) {
   const points = rated.filter(s => s.game === game)
   const ratings = points.map(s => Math.round(s.rating))
   if (Number.isFinite(points[0]?.before)) ratings.unshift(Math.round(points[0].before))
+  const title = award({ pilot, starts, finishes, wins, podiums, ratings })
 
   const opponents = new Map()
   for (const start of finishes) {
@@ -114,8 +125,8 @@ export function wrapped({ year, users, races, carIds = {}, exclude = [] }) {
       const classified = time > 0 && position > 0 && !['dnf', 'dsq'].includes(row.status?.toLowerCase())
       const model = String(row.car_model ?? '').trim()
       starters.set(pilot.id, {
-        pilot, race, track: race.track, hour: local.getUTCHours(), game: event.game,
-        laps: row.lap_count, time, position: classified ? position : null,
+        pilot, race, track: race.track, game: event.game,
+        laps: row.lap_count, lap: row.best_lap_ms, time, position: classified ? position : null,
         grid: row.qualification_position > 0 ? row.qualification_position : null,
         car: /^\d+$/.test(model) ? models.get(model) : model,
         rating: excludedRer.has(pilot.id) || row.exclude_from_rer ? null : row.rating_new,

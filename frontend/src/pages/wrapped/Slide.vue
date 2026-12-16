@@ -185,7 +185,7 @@ onUnmounted(() => run?.cancel())
           </span>{{ ' ' }}
         </template>
       </strong>
-      <p class="in" style="--beat: 10">{{ t('reasons.' + data.title.key, { n: data.title.value, total: data.races }) }}</p>
+      <p class="in" style="--beat: 10">{{ t('reasons.' + data.title.key, { n: data.title.value }) }}</p>
       <div ref="poster" class="poster" role="img" :aria-label="data.pilot.name + ' · ' + title"></div>
       <small v-if="data.title.key in messages.ru.thresholds" class="in" style="--beat: 18">{{ t('rule', { text: t('thresholds.' + data.title.key) }) }}</small>
     </template>

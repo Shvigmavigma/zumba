@@ -1,6 +1,6 @@
 export default {
   ru: {
-    titlesMethod: 'Титул даём по первому подходящему правилу. За один или два старта — «Искра скорости». Дальше по порядку идут два поула, две победы, отыгрыш десяти мест от квалификации до финиша, три подиума, десять стартов, больше половины стартов с 19:00 по Москве. Каждый порог включительный. Остальным участникам с тремя и более стартами присваиваем титул «Пилот лиги».',
+    titlesMethod: 'Титул даём по первому подходящему правилу. За один или два старта — «Искра скорости». Дальше по порядку идут два поула, две победы, два лучших круга гонки, три подиума, отыгрыш десяти мест от квалификации до финиша, два финиша меньше чем в секунде от соседа на том же круге, десять стартов, рост рейтинга RER на 1000 в основном симуляторе, разница не больше шести мест между лучшим и худшим из четырёх и более финишей, четыре разные машины. Каждый порог включительный, кроме секунды. Остальным участникам с тремя и более стартами присваиваем титул «Пилот лиги».',
     home: 'На главную', league: 'Итоги лиги', personal: 'Итоги пилота',
     search: 'Найти пилота по имени или номеру', empty: 'Пилот не найден. Попробуйте другое имя или номер.',
     leaders: 'Лидеры сезона', records: 'Рекорды лиги', largest: 'Самая массовая гонка', popular: 'Популярная трасса',
@@ -15,7 +15,7 @@ export default {
     grid: 'В квалификации', rival: 'Главный соперник', meetings: 'Совместных финишей', score: 'Личный счёт',
     trend: 'Рейтинг RER', open: 'Смотреть сезон', raced: 'Гонки за сезон', kmAbout: 'Километры, примерно', favoriteTrack: 'Любимая трасса', favoriteCar: 'Любимая машина', peakRating: 'Пик рейтинга RER',
     peak: 'Пик сезона', start: 'В начале', end: 'В конце', title: 'Титул сезона',
-    titles: { spark: 'Искра скорости', pole: 'Король поулов', winner: 'Охотник за победами', comeback: 'Мастер камбэков', podium: 'Завсегдатай подиума', endurance: 'Марафонец', night: 'Ночной волк', racer: 'Пилот лиги' },
+    titles: { spark: 'Искра скорости', pole: 'Король поулов', winner: 'Охотник за победами', comeback: 'Мастер камбэков', podium: 'Завсегдатай подиума', endurance: 'Марафонец', fastlap: 'Хозяин быстрого круга', duel: 'Дуэлянт', rise: 'На взлёте', steady: 'Как часы', cars: 'Мастер на все руки', racer: 'Пилот лиги' },
     reasons: {
       spark: 'За один или два старта в лиге. Каждый круг в зачёте!',
       pole: 'Поулов за сезон — {n}.',
@@ -23,17 +23,24 @@ export default {
       comeback: 'Отыграно позиций относительно квалификации — {n}.',
       podium: 'Финишей в первой тройке — {n}.',
       endurance: 'Стартов за сезон — {n}.',
-      night: 'Вечерних стартов с 19:00 по Москве — {n} из {total}.',
+      fastlap: 'Лучших кругов гонки за сезон — {n}.',
+      duel: 'Финишей меньше чем в секунде от соседа — {n}.',
+      rise: 'Рейтинг RER за сезон вырос на {n}.',
+      steady: 'Разница в местах между лучшим и худшим финишем — {n}.',
+      cars: 'Разных машин за сезон — {n}.',
       racer: 'За три и более старта в лиге. В этом сезоне их было {n}.'
     },
     rule: 'Правило титула: {text}.',
     thresholds: {
       pole: 'от двух поулов за сезон', winner: 'от двух побед за сезон', comeback: 'от десяти отыгранных мест за гонку',
-      podium: 'от трёх подиумов за сезон', endurance: 'от десяти стартов за сезон', night: 'больше половины стартов вечером'
+      podium: 'от трёх подиумов за сезон', endurance: 'от десяти стартов за сезон',
+      fastlap: 'от двух лучших кругов гонки за сезон', duel: 'от двух финишей меньше чем в секунде от соседа на том же круге',
+      rise: 'от 1000 очков роста в основном симуляторе', steady: 'от четырёх финишей, между лучшим и худшим не больше шести мест',
+      cars: 'от четырёх разных машин за сезон'
     }
   },
   en: {
-    titlesMethod: 'The first matching rule wins. One or two starts earn Spark of speed. Then we check, in order, at least two poles, two wins, ten places gained from qualifying in one race, three podiums, ten starts, or more than half of all starts at 19:00 or later Moscow time. Other drivers with three or more starts earn League racer.',
+    titlesMethod: 'The first matching rule wins. One or two starts earn Spark of speed. Then we check, in order, at least two poles, two wins, two fastest race laps, three podiums, ten places gained from qualifying in one race, two finishes less than a second from a neighbour on the same lap, ten starts, 1000 RER gained in the main simulator, at most six places between the best and worst of four or more finishes, or four different cars. Other drivers with three or more starts earn League racer.',
     home: 'Home', league: 'League recap', personal: 'Driver recap',
     search: 'Find a driver by name or number', empty: 'No driver found. Try another name or number.',
     leaders: 'Season leaders', records: 'League records', largest: 'Biggest grid', popular: 'Most popular track',
@@ -48,7 +55,7 @@ export default {
     grid: 'Qualifying', rival: 'Top rival', meetings: 'Shared finishes', score: 'Head to head',
     trend: 'RER rating', open: 'See the season', raced: 'Races this season', kmAbout: 'Kilometres, approx.', favoriteTrack: 'Favourite track', favoriteCar: 'Favourite car', peakRating: 'Peak RER rating',
     peak: 'Season peak', start: 'Start', end: 'End', title: 'Season title',
-    titles: { spark: 'Spark of speed', pole: 'Pole king', winner: 'Victory hunter', comeback: 'Comeback master', podium: 'Podium regular', endurance: 'Endurance ace', night: 'Night owl', racer: 'League racer' },
+    titles: { spark: 'Spark of speed', pole: 'Pole king', winner: 'Victory hunter', comeback: 'Comeback master', podium: 'Podium regular', endurance: 'Endurance ace', fastlap: 'Fastest lap ace', duel: 'Duelist', rise: 'On the rise', steady: 'Like clockwork', cars: 'All-rounder', racer: 'League racer' },
     reasons: {
       spark: 'For one or two league starts. Every lap counts!',
       pole: '{n} pole positions.',
@@ -56,13 +63,20 @@ export default {
       comeback: '{n} places gained from qualifying.',
       podium: '{n} podiums.',
       endurance: '{n} starts.',
-      night: '{n} out of {total} starts at 19:00 or later Moscow time.',
+      fastlap: '{n} fastest race laps.',
+      duel: '{n} finishes less than a second from a neighbour.',
+      rise: '{n} RER gained over the season.',
+      steady: 'Places between the best and worst finish: {n}.',
+      cars: '{n} different cars.',
       racer: 'For at least three league starts. This season you had {n}.'
     },
     rule: 'Title rule: {text}.',
     thresholds: {
       pole: 'two or more poles', winner: 'two or more wins', comeback: 'ten or more places gained in one race',
-      podium: 'three or more podiums', endurance: 'ten or more starts', night: 'more than half of starts in the evening'
+      podium: 'three or more podiums', endurance: 'ten or more starts',
+      fastlap: 'two or more fastest race laps', duel: 'two or more finishes less than a second from a neighbour on the same lap',
+      rise: '1000 or more points gained in the main simulator', steady: 'four or more finishes within six places',
+      cars: 'four or more different cars'
     }
   }
 }
