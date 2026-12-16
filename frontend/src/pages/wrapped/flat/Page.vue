@@ -24,7 +24,7 @@ const number = computed(() => formatPilotNumber(wrapped.data.pilot.number))
 </script>
 
 <template>
-  <div class="page" :class="kind">
+  <div class="leaf" :class="kind">
     <header>
       <RouterLink to="/" class="logo"><Logo :kind="logo" /></RouterLink>
       <span class="edition">Wrapped {{ wrapped.data.year }}</span>
@@ -51,7 +51,8 @@ const number = computed(() => formatPilotNumber(wrapped.data.pilot.number))
 </template>
 
 <style scoped>
-.page { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; padding: 5cqh 5cqw; font: 500 clamp(15px, 1.05cqw, 21px)/1.3 var(--font-body); }
+/* Not `.page`: the site's own class of that name caps the width at 1760px. */
+.leaf { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; padding: 5cqh 5cqw; font: 500 clamp(15px, 1.05cqw, 21px)/1.3 var(--font-body); }
 header { display: flex; align-items: center; gap: 3cqw; height: 44px; }
 a { color: inherit; text-decoration: none; }
 .logo { width: clamp(96px, 7.7cqw, 148px); }
@@ -87,7 +88,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid currentColor; outline
   .white .fail { right: auto; left: 0; }
 }
 @container (max-width: 720px) {
-  .page { padding: 2.2cqh 5cqw 2.6cqh; }
+  .leaf { padding: 2.2cqh 5cqw 2.6cqh; }
   header { gap: 8px; }
   .edition { display: none; }
   .logo { width: 88px; }

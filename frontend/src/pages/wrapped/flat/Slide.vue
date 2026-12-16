@@ -199,7 +199,8 @@ h1.words span { display: block; }
 .rail i { display: block; height: 100%; background: currentColor; transform: scaleX(var(--share)); transform-origin: 0 0; }
 .trend { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 5cqw; align-items: center; }
 .trend .figure { --tall: 34cqh; --span: 40cqw; }
-.chart { position: relative; margin: 10px; }
+/* Twice as wide as high, so on a very wide screen the height is the limit. */
+.chart { position: relative; margin: 10px; width: calc(100% - 20px); max-width: 140cqh; justify-self: end; }
 svg { display: block; width: 100%; overflow: visible; }
 .trace { overflow: hidden; margin: -10px; padding: 10px; }
 .dot { position: absolute; inset: 0; pointer-events: none; }
@@ -242,7 +243,7 @@ small { display: block; margin-top: 10px; font-size: .8em; }
   .lanes { grid-template-columns: 1fr; gap: 2cqh; margin-top: 2.5cqh; }
   .trend { grid-template-columns: minmax(0, 1fr); gap: 4cqh; }
   .slide.trend .figure { --tall: 20cqh; --span: 88cqw; }
-  .chart { max-width: 56cqh; width: calc(100% - 20px); }
+  .chart { max-width: 56cqh; justify-self: start; }
   .title { grid-template-columns: minmax(0, 1fr); gap: 3cqh; }
   .title .words { --cap: 10.8cqw; --deep: 22cqh; }
   .poster { width: min(60cqw, 31cqh); }
