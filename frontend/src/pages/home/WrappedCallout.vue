@@ -34,6 +34,11 @@ const title = computed(() => id.value ? t('home.wrapped.yours', { year: YEAR }) 
   border-radius: var(--r-xl); text-decoration: none; isolation: isolate;
 }
 .plate.year { --at: 18cqw; }
+/* On a light page the electric blue vibrates against the pale ground; a
+   deeper blue of the same hue and a short shadow seat the plate. */
+:root[data-theme='light'] .plate { box-shadow: var(--shadow-1); }
+:root[data-theme='light'] .ground { --bg: #1a3fc4; }
+:root[data-theme='light'] .cut { --fg: #1a3fc4; }
 .ground, .cut { position: absolute; inset: 0; background: var(--bg); color: var(--fg); }
 .ground { --bg: #0340f6; --fg: white; }
 .cut {
@@ -72,5 +77,14 @@ strong { font: 700 clamp(20px, 2.3cqw, 34px)/1.1 var(--font-display); letter-spa
   b { font-size: 46cqh; }
 }
 @media (max-width: 900px) { .plate, .plate.year { --at: 20cqw; --wide: 13cqw; } }
-@media (max-width: 680px) { .plate, .plate.year { --at: 46cqw; --wide: 20cqw; height: 178px; } }
+/* On a phone the copy stacks under the figure and the stripe stands right of
+   it, so no word is cut: the league's plate ("BMRL Wrapped", needs 233px)
+   still has the year's last digit crossed, as the figure alone is on wide
+   screens; a pilot's own plate has longer copy ("Личные итоги в BMRL
+   Wrapped", needs 279px) and the stripe passes beside it. In px: the copy and
+   the figure are sized by the plate's fixed height, not its width. */
+@media (max-width: 680px) {
+  .plate { --at: 286px; --wide: 26cqw; height: 178px; }
+  .plate.year { --at: 246px; }
+}
 </style>

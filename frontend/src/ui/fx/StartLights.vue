@@ -114,6 +114,13 @@ onBeforeUnmount(clearTimers)
   background: #0b111d;
 }
 
+/* On the light page an unlit gantry (the footer's) read as a blank black bar:
+   the dark lamps barely parted from the housing. Off, they show as glass. */
+:root[data-theme='light'] .lights__lamp:not(.is-on) {
+  background: radial-gradient(circle at 35% 30%, #6b4a52, #2c1a1f 72%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), inset 0 -2px 4px rgba(0, 0, 0, 0.5);
+}
+
 .lights--sm {
   --lamp: 8px;
   --gap: 5px;

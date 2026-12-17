@@ -511,6 +511,30 @@ watch(selectedRaces, () => {
   box-shadow: 0 0 0 1px var(--bm-blue), var(--shadow-blue);
 }
 
+/* Daylight: empty days are bare outlines, race days white plates edged in
+   the accent, so the month reads at a glance instead of as one tinted slab;
+   days of the next and previous month keep only their number. */
+:root[data-theme='light'] .day {
+  background: transparent;
+}
+
+:root[data-theme='light'] .day.has-races {
+  border-color: var(--c-blue-line);
+  background: var(--c-surface-solid);
+  box-shadow: var(--shadow-1);
+}
+
+:root[data-theme='light'] .day.is-selected {
+  border-color: var(--bm-blue);
+  background: color-mix(in srgb, var(--bm-blue) 7%, var(--c-surface-solid));
+  box-shadow: 0 0 0 1px var(--bm-blue), var(--shadow-blue);
+}
+
+:root[data-theme='light'] .day.is-outside {
+  border-color: transparent;
+  opacity: 0.55;
+}
+
 .day__num {
   display: grid;
   place-items: center;

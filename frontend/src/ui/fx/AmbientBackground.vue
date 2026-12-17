@@ -49,7 +49,8 @@ void main() {
   vec2 p = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;
   float t = uTime;
   vec3 col = uBg;
-  float tint = mix(1.0, 0.55, uLight);
+  // On light the glow is a faint daylight wash, not a stain through the cards.
+  float tint = mix(1.0, 0.3, uLight);
 
   // Aurora: two drifting pools of blue shaped by domain-warped noise.
   vec2 q = p * 1.15 + vec2(0.0, t * 0.015);

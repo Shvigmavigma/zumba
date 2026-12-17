@@ -210,8 +210,20 @@ onBeforeUnmount(() => window.clearInterval(clock))
     repeating-linear-gradient(115deg, transparent 0 22px, color-mix(in srgb, var(--c-text) 4%, transparent) 22px 23px);
 }
 
+/* Daylight: the photo at full strength rather than washed to grey; the
+   card's white covers it under the text and gives way at the right edge,
+   where the photo shows clean. */
 :root[data-theme='light'] .next__image {
-  opacity: 0.32;
+  opacity: 1;
+  filter: saturate(1.05) contrast(1.04);
+}
+
+:root[data-theme='light'] .next__shade {
+  background: linear-gradient(90deg,
+    var(--c-surface-solid) 0%,
+    color-mix(in srgb, var(--c-surface-solid) 90%, transparent) 50%,
+    color-mix(in srgb, var(--c-surface-solid) 55%, transparent) 70%,
+    transparent 88%);
 }
 
 .next__shade {
@@ -302,8 +314,17 @@ onBeforeUnmount(() => window.clearInterval(clock))
   background: color-mix(in srgb, var(--bm-blue) 16%, color-mix(in srgb, var(--c-bg) 50%, transparent));
 }
 
-.next__slot.is-passed {
-  opacity: 0.55;
+/* A past moment steps back by colour, not by fading the whole slot: at half
+   opacity its label fell to about 2.4:1 on the light theme. The start loses
+   its accent once it has passed. */
+.next__slot.is-passed,
+.next__slot.is-key.is-passed {
+  border-color: var(--c-line);
+  background: color-mix(in srgb, var(--c-bg) 45%, transparent);
+}
+
+.next__slot.is-passed strong {
+  color: var(--c-text-2);
 }
 
 .next__slot-label {
@@ -427,6 +448,10 @@ onBeforeUnmount(() => window.clearInterval(clock))
 
   .next__shade {
     background: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--c-bg) 55%, transparent) 40%, color-mix(in srgb, var(--c-bg) 80%, transparent) 100%);
+  }
+
+  :root[data-theme='light'] .next__shade {
+    background: linear-gradient(180deg, transparent 0, color-mix(in srgb, var(--c-surface-solid) 55%, transparent) 84px, var(--c-surface-solid) 132px);
   }
 
   .next__body {

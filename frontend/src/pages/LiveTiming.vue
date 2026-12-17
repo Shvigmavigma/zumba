@@ -505,6 +505,10 @@ header span,.live small,.metrics {font-size:13px;color:var(--c-text-2)}
 }
 .outline::before {content:'';position:absolute;inset:-12%;z-index:0;pointer-events:none;background:radial-gradient(ellipse,rgba(3,8,20,.48),transparent 70%)}
 .outline img {position:relative}
+/* Daylight: no dark pool behind the map, and the white circuit drawn in ink. */
+:root[data-theme='light'] .outline::before {display:none}
+:root[data-theme='light'] .outline img {filter:invert(1);opacity:.82}
+:root[data-theme='light'] .summary,:root[data-theme='light'] .mapcard {background:var(--c-surface-solid)}
 .outline img {width:100%;display:block}.dot {position:absolute;transform:translate(-50%,-50%);transition:left .4s linear,top .4s linear;border:2px solid #102034;background:#78baff;color:#091422;border-radius:100px;min-width:21px;padding:1px 3px;text-align:center;font:700 12px/16px var(--font-mono)}.dot.pit {background:#ffc66c}
 .outline--rotated img {position:absolute;left:50%;top:50%;width:calc(100% * var(--map-ratio));max-width:none;transform:translate(-50%, -50%) rotate(90deg)}
 .outline--rotated.outline--flipped img {transform:translate(-50%, -50%) rotate(270deg)}

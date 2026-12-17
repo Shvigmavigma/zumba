@@ -110,6 +110,13 @@ const glintRun = computed(() => {
   box-shadow: inset 0 0 34px -10px var(--rank-glow);
 }
 
+/* On a light page the inner glow reads as a coloured wash over the whole
+   row; the metal rim alone carries the rank there. The champion's plate is
+   dark in both themes and keeps it. */
+:root[data-theme='light'] .aura:not([data-rank='season']) {
+  box-shadow: none;
+}
+
 /* The rim is a gradient clipped to a thin ring along the host's border. */
 .aura__rim {
   position: absolute;

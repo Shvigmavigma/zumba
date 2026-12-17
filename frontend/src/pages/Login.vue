@@ -208,8 +208,11 @@ onMounted(async () => {
   text-align: center;
 }
 
+/* Steam's own dark button in both themes, so its text stays white. */
 .login__steam-btn {
   --btn-bg: linear-gradient(135deg, #171a21, #1b2838);
+  --btn-fg: #fff;
+  --btn-line: transparent;
 }
 
 .login__steam-logo {

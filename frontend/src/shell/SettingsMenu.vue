@@ -8,7 +8,7 @@ import Popover from '../ui/Popover.vue'
 import SegmentedControl from '../ui/SegmentedControl.vue'
 import { state } from '../store'
 import { timeZoneOptions } from '../timezone'
-import { setLocale, setTimeZone, toggleTheme } from './preferences'
+import { chooseTheme as pickTheme, chosenTheme, setLocale, setTimeZone } from './preferences'
 import SwitchToggle from '../ui/SwitchToggle.vue'
 import { season, setSnowfall } from '../winter/season'
 
@@ -30,7 +30,7 @@ function rememberPointer(event) {
 }
 
 function chooseTheme(value) {
-  if (value !== state.theme) toggleTheme(lastPointer)
+  pickTheme(value, lastPointer)
 }
 </script>
 
@@ -45,7 +45,7 @@ function chooseTheme(value) {
       <p class="ui-eyebrow settings__heading">{{ t('ui.settings.title') }}</p>
       <div class="settings__row">
         <span class="settings__label">{{ t('ui.settings.theme') }}</span>
-        <SegmentedControl :model-value="state.theme" :options="themeOptions" size="sm" block :aria-label="t('ui.settings.theme')" @update:model-value="chooseTheme" />
+        <SegmentedControl :model-value="chosenTheme" :options="themeOptions" size="sm" block :aria-label="t('ui.settings.theme')" @update:model-value="chooseTheme" />
       </div>
       <div class="settings__row">
         <span class="settings__label">{{ t('common.language') }}</span>

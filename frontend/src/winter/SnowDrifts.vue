@@ -128,6 +128,25 @@ const box = computed(() => {
 
 :root[data-theme='light'] .drifts__c3 { stop-color: #d7e2f4; }
 
+/* The red and New Year palettes warm the light page (--c-bg #f7f1f2): the
+   blue shade, outline and shadow read there as grime. They take the page's
+   own warm ink (84, 16, 30, as --c-line) instead; the snow stays white. */
+:root[data-season='winter']:is([data-palette='red'], [data-palette='xmas'])[data-theme='light'] .drifts__shadow {
+  fill: rgba(84, 16, 30, 0.14);
+}
+
+:root[data-season='winter']:is([data-palette='red'], [data-palette='xmas'])[data-theme='light'] .drifts__snow,
+:root[data-season='winter']:is([data-palette='red'], [data-palette='xmas'])[data-theme='light'] .drifts__crumb {
+  stroke: rgba(150, 105, 116, 0.5);
+}
+
+:root[data-season='winter']:is([data-palette='red'], [data-palette='xmas'])[data-theme='light'] .drifts__base {
+  stroke: rgba(170, 130, 140, 0.45);
+}
+
+:root[data-season='winter']:is([data-palette='red'], [data-palette='xmas'])[data-theme='light'] .drifts__c2 { stop-color: #f3eef0; }
+:root[data-season='winter']:is([data-palette='red'], [data-palette='xmas'])[data-theme='light'] .drifts__c3 { stop-color: #e6dce0; }
+
 @media (prefers-reduced-motion: reduce) {
   .drifts__drift { animation: none; }
   .drifts__glint { animation: none; }

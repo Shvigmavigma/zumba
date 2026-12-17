@@ -124,6 +124,30 @@ tr.rank-surface.rank-surface[data-rank]:not([data-rank='rookie']) > td {
   background: color-mix(in srgb, var(--rank-2) 12%, transparent);
 }
 
+/* Daylight: the same banners at half strength. On a white page a 12-24%
+   metal tint reads as pastel highlighter on nearly every row, not as a
+   finish; halved, the rim and the name carry the rank and the list keeps a
+   neutral ground. */
+:root[data-theme='light'] [data-rank] {
+  --rank-tint: linear-gradient(100deg, color-mix(in srgb, var(--rank-2) 12%, transparent), color-mix(in srgb, var(--rank-2) 4%, transparent) 55%, transparent);
+}
+
+:root[data-theme='light'] [data-rank='platinum'] {
+  --rank-tint: linear-gradient(100deg, rgba(55, 211, 230, 0.12), rgba(196, 181, 253, 0.05) 55%, transparent);
+}
+
+:root[data-theme='light'] [data-rank='diamond'] {
+  --rank-tint: linear-gradient(100deg, rgba(109, 123, 255, 0.14), rgba(192, 132, 252, 0.06) 55%, transparent);
+}
+
+:root[data-theme='light'] [data-rank='champ'] {
+  --rank-tint: linear-gradient(100deg, rgba(176, 92, 255, 0.15), rgba(255, 122, 217, 0.07) 50%, transparent);
+}
+
+:root[data-theme='light'] tr.rank-surface.rank-surface[data-rank]:not([data-rank='rookie']) > td {
+  background: color-mix(in srgb, var(--rank-2) 6%, transparent);
+}
+
 /* ---------- Season champion ----------
    The champion's row or card is a plate of its own, dark in both themes (the
    dark tokens come with it, see tokens.css); the drifting title and the rim

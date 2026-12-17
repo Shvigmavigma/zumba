@@ -14,7 +14,13 @@ const open = defineModel('open', { type: Boolean, default: false })
 const root = ref(null)
 const route = useRoute()
 
-onClickOutside(root, () => { open.value = false })
+// A click aimed at <html> itself comes only while the theme's view transition
+// runs (the page takes no clicks then); shell/preferences.js passes it on to
+// what was under the pointer, so it is not a click outside.
+onClickOutside(root, (event) => {
+  if (event.target === document.documentElement) return
+  open.value = false
+})
 onKeyStroke('Escape', () => { open.value = false })
 watch(() => route.fullPath, () => { open.value = false })
 
