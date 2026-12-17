@@ -10,7 +10,7 @@ import SegmentedControl from '../ui/SegmentedControl.vue'
 import { state } from '../store'
 import { servers } from '../liveTiming'
 import { timeZoneOptions } from '../timezone'
-import { setLocale, setTimeZone, toggleTheme } from './preferences'
+import { chooseTheme, chosenTheme, setLocale, setTimeZone } from './preferences'
 import { useNavigation } from './useNavigation'
 
 const open = defineModel('open', { type: Boolean, default: false })
@@ -53,9 +53,6 @@ function onDragEnd() {
   startY = null
 }
 
-function chooseTheme(value) {
-  if (value !== state.theme) toggleTheme()
-}
 </script>
 
 <template>
@@ -98,7 +95,7 @@ function chooseTheme(value) {
 
         <p class="ui-eyebrow sheet__section">{{ t('ui.settings.title') }}</p>
         <div class="sheet__settings">
-          <SegmentedControl :model-value="state.theme" :options="themeOptions" size="sm" block :aria-label="t('ui.settings.theme')" @update:model-value="chooseTheme" />
+          <SegmentedControl :model-value="chosenTheme" :options="themeOptions" size="sm" block :aria-label="t('ui.settings.theme')" @update:model-value="chooseTheme" />
           <SegmentedControl :model-value="state.locale" :options="localeOptions" size="sm" block :aria-label="t('common.language')" @update:model-value="setLocale" />
           <select class="sheet__select" :value="state.timeZone" :aria-label="t('common.timezone')" @change="setTimeZone($event.target.value)">
             <option v-for="option in timeZoneOptions" :key="option.value" :value="option.value">{{ option.label }}</option>

@@ -325,8 +325,20 @@ onBeforeUnmount(() => window.clearInterval(clock))
     repeating-linear-gradient(115deg, transparent 0 22px, color-mix(in srgb, var(--c-text) 4%, transparent) 22px 23px);
 }
 
+/* Daylight: the photo at full strength rather than washed to grey; the
+   plate's white covers it under the text and gives way on the right, as on
+   the home page's next-race card. */
 :root[data-theme='light'] .hero__art {
-  opacity: 0.34;
+  opacity: 1;
+  filter: saturate(1.05) contrast(1.04);
+}
+
+:root[data-theme='light'] .hero__shade {
+  background: linear-gradient(90deg,
+    var(--c-surface-solid) 0%,
+    color-mix(in srgb, var(--c-surface-solid) 90%, transparent) 46%,
+    color-mix(in srgb, var(--c-surface-solid) 50%, transparent) 66%,
+    transparent 86%);
 }
 
 .hero__lines {
@@ -853,6 +865,10 @@ a.hero__finish-tile:hover {
 
   .hero__shade {
     background: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--c-bg) 55%, transparent) 36%, color-mix(in srgb, var(--c-bg) 82%, transparent) 100%);
+  }
+
+  :root[data-theme='light'] .hero__shade {
+    background: linear-gradient(180deg, transparent 0, color-mix(in srgb, var(--c-surface-solid) 60%, transparent) 48px, var(--c-surface-solid) 96px);
   }
 
   .hero__body {

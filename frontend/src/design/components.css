@@ -230,6 +230,13 @@
   white-space: nowrap;
 }
 
+/* On light the accent-tinted band reads as a highlight (pink in the winter
+   palettes); a neutral ink wash keeps it a header. */
+:root[data-theme='light'] .ui-table th {
+  border-bottom-color: var(--c-line-strong);
+  background: color-mix(in srgb, var(--c-text) 3%, var(--c-surface-solid));
+}
+
 .ui-table td {
   padding: 12px 14px;
   border-bottom: 1px solid var(--c-line);

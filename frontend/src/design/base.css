@@ -35,6 +35,12 @@ body,
   color: #fff;
 }
 
+/* On a light page the see-through accent turns pastel and white text on it
+   drops to 3.6:1; the solid accent keeps it above 5:1. */
+:root[data-theme='light'] ::selection {
+  background: var(--bm-blue);
+}
+
 :focus-visible {
   outline: 2px solid var(--bm-blue-bright);
   outline-offset: 3px;
@@ -507,6 +513,13 @@ canvas {
   border-color: var(--c-blue-line);
   background: var(--c-blue-soft);
   color: var(--c-text);
+}
+
+/* In the red and New Year palettes on light the accent tint is the colour of
+   an error; a notice stays neutral there so the two never look alike. */
+:root[data-season='winter']:is([data-palette='red'], [data-palette='xmas'])[data-theme='light'] .ui-alert--info:not(.ui-dark *) {
+  border-color: var(--c-line-strong);
+  background: var(--c-sunken);
 }
 
 .ui-alert--success {

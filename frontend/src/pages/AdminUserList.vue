@@ -30,6 +30,7 @@ import MedalArt from '../medals/MedalArt.vue'
 import { MEDAL_BOXES, MEDAL_CODES, medalName } from '../medals/catalog'
 import TeamAvatar from '../components/TeamAvatar.vue'
 import { teamStyle } from './teams/teamUtils'
+import { logoFitsTheme, readLogoPixels } from '../shell/logoContrast'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -759,6 +760,12 @@ async function saveLogo(theme, file) {
   logoSaved.value = { ...logoSaved.value, [theme]: false }
   error.value = ''
   try {
+    // A logo that blends into its own theme's background never reaches the site
+    // (a white wordmark once went up as the light logo and vanished there).
+    const pixels = await readLogoPixels(file)
+    if (pixels && !logoFitsTheme(pixels, theme)) {
+      throw new Error(t('adminUsers.logoInvisible', { theme: t(theme === 'light' ? 'adminUsers.logoThemeLight' : 'adminUsers.logoThemeDark') }))
+    }
     const formData = new FormData()
     formData.append('file', file)
     setBrandingSettings(await api(`/app-settings/branding/${theme}/upload`, {

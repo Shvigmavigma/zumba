@@ -104,6 +104,19 @@ const { t } = useI18n()
   text-transform: uppercase;
 }
 
+/* The garland's wires and bulbs run right through the small labels: each one
+   sits on a frosted chip of the page colour, so it reads over them. */
+:root[data-season='winter'] .hero__stat dt {
+  width: max-content;
+  max-width: 100%;
+  margin-left: -6px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--c-bg) 86%, transparent);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+
 .hero__stat dd {
   margin: 0;
   color: var(--c-text);

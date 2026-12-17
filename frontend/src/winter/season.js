@@ -8,6 +8,7 @@
 // the rest of the dress is still and costs next to nothing.
 import { reactive, watch } from 'vue'
 import { api } from '../api'
+import { syncThemeColor } from '../shell/themeColor'
 
 const SNOW_KEY = 'snowfall'
 // The last answer is remembered so a returning visitor's page opens already
@@ -97,5 +98,6 @@ if (typeof document !== 'undefined') {
     // The palette only means something while it is winter.
     if (winter && palette !== 'blue') root.dataset.palette = palette
     else delete root.dataset.palette
+    syncThemeColor()
   }, { immediate: true })
 }

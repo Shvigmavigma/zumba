@@ -192,8 +192,11 @@ function yearTime(value) {
     repeating-linear-gradient(115deg, transparent 0 22px, color-mix(in srgb, var(--c-text) 4%, transparent) 22px 23px);
 }
 
+/* Daylight: the photo at full strength rather than washed to grey; white
+   covers it under the text, as on the home page's next-race card. */
 :root[data-theme='light'] .hero__image {
-  opacity: 0.28;
+  opacity: 1;
+  filter: saturate(1.05) contrast(1.04);
 }
 
 :root[data-theme='light'] .hero__image--fallback {
@@ -206,6 +209,14 @@ function yearTime(value) {
   z-index: 0;
   background: linear-gradient(90deg, color-mix(in srgb, var(--c-bg) 72%, transparent) 0%, color-mix(in srgb, var(--c-bg) 38%, transparent) 55%, color-mix(in srgb, var(--c-bg) 10%, transparent) 100%);
   pointer-events: none;
+}
+
+:root[data-theme='light'] .hero__shade {
+  background: linear-gradient(90deg,
+    var(--c-surface-solid) 0%,
+    color-mix(in srgb, var(--c-surface-solid) 90%, transparent) 46%,
+    color-mix(in srgb, var(--c-surface-solid) 50%, transparent) 66%,
+    transparent 86%);
 }
 
 @keyframes hero-drift {
@@ -495,6 +506,10 @@ function yearTime(value) {
   .hero__shade {
     background: linear-gradient(180deg, color-mix(in srgb, var(--c-bg) 20%, transparent) 0%, color-mix(in srgb, var(--c-bg) 55%, transparent) 40%, color-mix(in srgb, var(--c-bg) 70%, transparent) 100%);
   }
+
+  :root[data-theme='light'] .hero__shade {
+    background: linear-gradient(180deg, transparent 0, color-mix(in srgb, var(--c-surface-solid) 60%, transparent) 48px, var(--c-surface-solid) 96px);
+  }
 }
 
 @media (max-width: 860px) {
@@ -512,6 +527,14 @@ function yearTime(value) {
 }
 
 @media (max-width: 520px) {
+  /* The 30px floor is too large for one long word on a phone: CHAMPIONSHIP
+     came out 3px wider than the line and broke into CHAMPIONSHI / P. Scaled
+     with the screen, it fits down to a 320px one; overflow-wrap stays only
+     as a last resort for a name with no spaces at all. */
+  .hero__title {
+    font-size: clamp(20px, 7.2vw, 30px);
+  }
+
   .hero__stat {
     padding: 10px 12px;
   }

@@ -380,6 +380,12 @@ function ratingNumber(item) {
   color: color-mix(in srgb, var(--bm-gold) 80%, var(--c-text));
 }
 
+/* Gold on a light row falls to about 2:1; a deep old gold keeps the hint
+   and reads at about 5:1. The champion's dark plate keeps the bright one. */
+:root[data-theme='light'] .standings__row.is-p1:not([data-rank='season']) .c-pts {
+  color: #8a6614;
+}
+
 .c-pts-head {
   color: var(--c-accent-text) !important;
 }

@@ -17,3 +17,14 @@ try {
 } catch (error) {
   // No storage: the page dresses itself once the setting arrives.
 }
+// The browser's bar wears the page's background from the start (--c-bg in
+// src/design/tokens.css; src/shell/themeColor.js keeps it in step afterwards).
+try {
+  var root = document.documentElement
+  var warm = root.dataset.season === 'winter' && !!root.dataset.palette
+  var barColor = root.dataset.theme === 'light' ? (warm ? '#f7f1f2' : '#eef1f7') : (warm ? '#060406' : '#04060b')
+  var themeColorMeta = document.querySelector('meta[name="theme-color"]')
+  if (themeColorMeta) themeColorMeta.setAttribute('content', barColor)
+} catch (error) {
+  // The static colour in index.html stays.
+}

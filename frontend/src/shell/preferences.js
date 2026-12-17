@@ -1,12 +1,20 @@
 import { ensureLocaleMessages } from '../i18n/locales'
-import { nextTick, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { state } from '../store'
 import { timeZoneOptions } from '../timezone'
 import { prefersReducedMotion } from '../ui/motion/env'
 import { browserStorage, pilotStillAsks, readTheme, saveTheme, themePilot } from './themePilot'
+import { syncThemeColor } from './themeColor'
 
 // A light theme taken "just this once" (ThemePilot.vue) is kept for this tab only.
 let themeOnce = readTheme(browserStorage('localStorage'), browserStorage('sessionStorage')).once
+
+// The theme being switched to while its transition runs: state.theme changes
+// only inside the transition (620ms later), and a second click in between was
+// compared with the old theme and lost.
+const pendingTheme = ref(null)
+/** The theme as chosen: the one under way, else the current one. Theme controls show this. */
+export const chosenTheme = computed(() => pendingTheme.value ?? state.theme)
 
 /**
  * Switches theme. Light goes through the GETPC pilot first (ThemePilot.vue),
@@ -14,7 +22,7 @@ let themeOnce = readTheme(browserStorage('localStorage'), browserStorage('sessio
  * @param {MouseEvent} [event]
  */
 export function toggleTheme(event) {
-  const next = state.theme === 'light' ? 'dark' : 'light'
+  const next = chosenTheme.value === 'light' ? 'dark' : 'light'
   const origin = Number.isFinite(event?.clientX) ? { x: event.clientX, y: event.clientY } : null
   if (next === 'light' && pilotStillAsks(browserStorage('localStorage'))) {
     if (!themePilot.open) Object.assign(themePilot, { open: true, origin })
@@ -32,7 +40,11 @@ export function toggleTheme(event) {
  */
 export function switchTheme(next, origin = null, { once = false } = {}) {
   themeOnce = next === 'light' && once
-  const apply = () => { state.theme = next }
+  pendingTheme.value = next
+  const apply = () => {
+    state.theme = next
+    if (pendingTheme.value === next) pendingTheme.value = null
+  }
   if (!document.startViewTransition || prefersReducedMotion()) {
     apply()
     return
@@ -44,12 +56,44 @@ export function switchTheme(next, origin = null, { once = false } = {}) {
     apply()
     await nextTick()
   })
+  watchClicksDuring(transition)
   transition.ready.then(() => {
     document.documentElement.animate(
       { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
       { duration: 620, easing: 'cubic-bezier(0.32, 0.72, 0, 1)', pseudoElement: '::view-transition-new(root)' }
     )
   }).catch(() => {})
+}
+
+/**
+ * The whole page stops taking clicks while a document view transition runs:
+ * a click in those 620ms reached only <html> and was lost (a quick second pick
+ * of the theme, a link). Such a click now ends the circle at once and is passed
+ * on to what is under the pointer once the new theme is in place.
+ * @param {ViewTransition} transition
+ */
+function watchClicksDuring(transition) {
+  const forward = (event) => {
+    if (event.target !== document.documentElement) return
+    const { clientX, clientY } = event
+    transition.skipTransition()
+    // Once the new theme is rendered, so the controls show it and compare with it.
+    transition.updateCallbackDone.catch(() => {}).then(() => {
+      const target = document.elementFromPoint(clientX, clientY)
+      if (target && target !== document.documentElement) target.click()
+    })
+  }
+  document.addEventListener('click', forward, true)
+  transition.finished.finally(() => document.removeEventListener('click', forward, true))
+}
+
+/**
+ * A theme picked from a control (the settings menu, the mobile sheet).
+ * @param {'light' | 'dark'} value
+ * @param {MouseEvent} [event]
+ */
+export function chooseTheme(value, event) {
+  if (value !== chosenTheme.value) toggleTheme(event)
 }
 
 /** @param {'ru' | 'en'} value */
@@ -70,7 +114,7 @@ export function syncPreferences(locale) {
   watch(() => state.theme, (value) => {
     const theme = value === 'light' ? 'light' : 'dark'
     document.documentElement.dataset.theme = theme
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#eef1f7' : '#04060b')
+    syncThemeColor()
     saveTheme(theme, themeOnce, browserStorage('localStorage'), browserStorage('sessionStorage'))
   }, { immediate: true })
 
