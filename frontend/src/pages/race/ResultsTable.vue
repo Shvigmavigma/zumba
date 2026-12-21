@@ -73,12 +73,12 @@ function penaltyNotes(row) {
                 <span class="timing__name-line">
                   <RouterLink v-if="row.pilotId" class="timing__name rank-name" :data-rank="rankOfRow(row)" :to="`/pilots/${row.pilotId}`">{{ row.name }}</RouterLink>
                   <strong v-else class="timing__name">{{ row.name }}</strong>
-                  <LicenseBadge :rating="row.ratingValue" />
+                  <LicenseBadge v-if="!row.isCrew" :rating="row.ratingValue" />
                   <PilotRoles :roles="row.roles" />
                 </span>
                 <span class="timing__meta">
                   <span>{{ row.subtitle }}</span>
-                  <span class="ui-num">RER {{ row.rating }}</span>
+                  <span v-if="!row.isCrew" class="ui-num">RER {{ row.rating }}</span>
                   <RouterLink v-if="row.teamId" class="timing__team" :to="teamHref(row.teamId)">{{ row.team }}</RouterLink>
                   <span v-else class="timing__team">{{ row.team }}</span>
                 </span>

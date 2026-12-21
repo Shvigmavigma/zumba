@@ -145,6 +145,73 @@ def result_rows(results: dict | list | None) -> list[dict]:
     return []
 
 
+CREW_DRIVER_RATING_KEYS = (*RATING_ROW_KEYS, "rating_share", "rating_full_delta")
+# Crew-row fields that describe the whole car, not one of its drivers.
+CREW_ONLY_TIMING_KEYS = (
+    "best_lap_ms",
+    "best_sectors_ms",
+    "valid_laps",
+    "qualification_best_lap_ms",
+    "qualification_best_sectors_ms",
+    "qualification_valid_laps",
+    "drivers",
+)
+
+
+def is_crew_row(row: dict) -> bool:
+    """A result row of a crew: one car, several drivers in ``drivers``."""
+    return row.get("crew_id") is not None and isinstance(row.get("drivers"), list)
+
+
+def crew_row_drivers(row: dict) -> list[dict]:
+    return [driver for driver in row.get("drivers") or [] if isinstance(driver, dict) and driver.get("user_id") is not None]
+
+
+def driver_shares(row: dict) -> dict[int, float]:
+    """How much of a full rating change each driver of a crew row earns.
+
+    A driver's fair share is the crew's distance split evenly between the
+    drivers who drove; whoever drove at least that much earns the full change
+    (it is never split), whoever drove less earns the part they drove, and a
+    driver without a lap earns nothing. Laps are used when known, otherwise
+    driving time; with neither, every listed driver counts in full.
+    """
+    drivers = crew_row_drivers(row)
+    weights: dict[int, float] = {}
+    for key in ("laps", "drive_ms"):
+        values = {int(driver["user_id"]): driver.get(key) for driver in drivers}
+        if any(isinstance(value, (int, float)) and value > 0 for value in values.values()):
+            weights = {user_id: float(value) if isinstance(value, (int, float)) and value > 0 else 0.0 for user_id, value in values.items()}
+            break
+    if not weights:
+        return {int(driver["user_id"]): 1.0 for driver in drivers}
+    drove = [value for value in weights.values() if value > 0]
+    fair_share = sum(drove) / len(drove)
+    return {user_id: min(1.0, value / fair_share) if value > 0 else 0.0 for user_id, value in weights.items()}
+
+
+def pilot_result_rows(results: dict | list | None) -> list[dict]:
+    """Result rows as seen by each pilot.
+
+    A solo row stays as it is. A crew row becomes one row per driver: the
+    crew's place, laps and race time with the driver's own best laps and
+    rating change. A driver who did not drive is marked ``missing``.
+    """
+    pilot_rows: list[dict] = []
+    for row in result_rows(results):
+        if not is_crew_row(row):
+            pilot_rows.append(row)
+            continue
+        shares = driver_shares(row)
+        base = {key: value for key, value in row.items() if key not in CREW_ONLY_TIMING_KEYS}
+        for driver in crew_row_drivers(row):
+            view = {**base, **driver, "crew_lap_count": row.get("lap_count")}
+            if shares.get(int(driver["user_id"]), 0) <= 0 and view.get("status") != "missing":
+                view["status"] = "missing"
+            pilot_rows.append(view)
+    return pilot_rows
+
+
 def update_result_rows(results: dict | list | None, rows: list[dict]) -> dict | list | None:
     if isinstance(results, list):
         return rows
@@ -179,7 +246,7 @@ def sr_bonus_meta(results: dict | list | None) -> dict | None:
 def sr_bonus_user_ids(results: dict | list | None) -> list[int]:
     user_ids: list[int] = []
     seen: set[int] = set()
-    for row in result_rows(results):
+    for row in pilot_result_rows(results):
         user_id = row.get("user_id")
         if user_id is None or row.get("status") == "missing":
             continue
@@ -317,28 +384,13 @@ def build_rating_changes(
         user_id = int(row["user_id"])
         user = users[user_id]
         old_rating, race_count_before = user_game_rating_state(user, game)
-        expected = 0.0
-        for opponent_row in eligible_rows:
-            opponent_id = int(opponent_row["user_id"])
-            if opponent_id == user_id:
-                continue
-            opponent_rating = user_game_rating_state(users[opponent_id], game)[0]
-            expected += 1 / (1 + 10 ** ((opponent_rating - old_rating) / 400))
-        position = positions[user_id]
-        opponents = participant_count - 1
-        score = (participant_count - position) / opponents
-        expected_score = expected / opponents
-        field_factor = min(1.0, opponents / (RATING_FULL_FIELD_SIZE - 1))
-        delta = round(
-            (
-                RATING_POSITION_WEIGHT * (score - 0.5)
-                + RATING_EXPECTATION_WEIGHT * (score - expected_score)
-            )
-            * field_factor
-            * RATING_DELTA_SCALE
-            * max(0.01, float(rating_change_coefficient))
-        )
-        delta = _bound_rating_delta(old_rating, delta)
+        opponent_ratings = [
+            user_game_rating_state(users[int(opponent_row["user_id"])], game)[0]
+            for opponent_row in eligible_rows
+            if int(opponent_row["user_id"]) != user_id
+        ]
+        place = place_rating_change(old_rating, positions[user_id], opponent_ratings, rating_change_coefficient)
+        delta = _bound_rating_delta(old_rating, place["delta"])
         changes.append(
             {
                 "user_id": user_id,
@@ -346,15 +398,9 @@ def build_rating_changes(
                 "new_rating": old_rating + delta,
                 "delta": delta,
                 "position": positions[user_id],
-                "score": round(score, 4),
-                "expected": round(expected_score, 4),
-                "k": round(
-                    RATING_POSITION_WEIGHT
-                    * field_factor
-                    * RATING_DELTA_SCALE
-                    * max(0.01, float(rating_change_coefficient)),
-                    4,
-                ),
+                "score": place["score"],
+                "expected": place["expected"],
+                "k": place["k"],
                 "time_ms": rating_time_ms(row),
                 "race_count_before": race_count_before,
                 "race_count_after": race_count_before + 1,
@@ -362,6 +408,154 @@ def build_rating_changes(
         )
     _balance_rating_changes(changes)
     return changes, sof
+
+
+def place_rating_change(
+    old_rating: float,
+    position: float,
+    opponent_ratings: list[float],
+    rating_change_coefficient: float = 1.0,
+) -> dict:
+    """RER change of one entrant: a pilot with ``old_rating`` finishing at
+    ``position`` against opponents rated ``opponent_ratings``. Solo races and
+    crew races both rate a place with this one formula."""
+    participant_count = len(opponent_ratings) + 1
+    expected = 0.0
+    for opponent_rating in opponent_ratings:
+        expected += 1 / (1 + 10 ** ((opponent_rating - old_rating) / 400))
+    opponents = participant_count - 1
+    score = (participant_count - position) / opponents
+    expected_score = expected / opponents
+    field_factor = min(1.0, opponents / (RATING_FULL_FIELD_SIZE - 1))
+    raw_delta = (
+        (
+            RATING_POSITION_WEIGHT * (score - 0.5)
+            + RATING_EXPECTATION_WEIGHT * (score - expected_score)
+        )
+        * field_factor
+        * RATING_DELTA_SCALE
+        * max(0.01, float(rating_change_coefficient))
+    )
+    return {
+        "delta": round(raw_delta),
+        "raw_delta": raw_delta,
+        "score": round(score, 4),
+        "expected": round(expected_score, 4),
+        "k": round(
+            RATING_POSITION_WEIGHT
+            * field_factor
+            * RATING_DELTA_SCALE
+            * max(0.01, float(rating_change_coefficient)),
+            4,
+        ),
+    }
+
+
+def crew_rating_source_rows(results: dict | list | None) -> list[dict]:
+    return [row for row in result_rows(results) if is_crew_row(row) and rating_time_ms(row) is not None]
+
+
+def build_crew_rating_changes(
+    crew_rows: list[dict],
+    users: dict[int, User],
+    game: str,
+    rating_change_coefficient: float = 1.0,
+) -> tuple[list[dict], float]:
+    """RER changes of a crew race, one per driver.
+
+    The crews are the entrants: places and the field size are counted in
+    crews. A crew is rated as the average of its drivers weighted by how much
+    each drove. Every driver's change is the change a solo pilot with the
+    driver's own rating would get for the crew's place against the other
+    crews, times the driver's share (see ``driver_shares``): a driver who drove
+    their fair part gets it in full.
+    """
+    entrants: list[dict] = []
+    for row in crew_rows:
+        shares = driver_shares(row)
+        drivers = []
+        for driver in crew_row_drivers(row):
+            user = users.get(int(driver["user_id"]))
+            share = shares.get(int(driver["user_id"]), 0.0)
+            if user is None or user.exclude_from_rer or share <= 0:
+                continue
+            drivers.append((user, share))
+        if not drivers:
+            continue
+        weight = sum(share for _, share in drivers)
+        crew_rating = sum(user_game_rating_state(user, game)[0] * share for user, share in drivers) / weight
+        entrants.append({"row": row, "crew_id": int(row["crew_id"]), "drivers": drivers, "rating": crew_rating})
+    if len(entrants) < 2:
+        return [], 0
+
+    # rating_positions reads places by "user_id": key the crews by their id.
+    positions = rating_positions([{**entrant["row"], "user_id": entrant["crew_id"]} for entrant in entrants])
+    sof = sum(entrant["rating"] for entrant in entrants) / len(entrants)
+    changes: list[dict] = []
+    for entrant in entrants:
+        opponent_ratings = [other["rating"] for other in entrants if other is not entrant]
+        position = positions[entrant["crew_id"]]
+        for user, share in entrant["drivers"]:
+            old_rating, race_count_before = user_game_rating_state(user, game)
+            place = place_rating_change(old_rating, position, opponent_ratings, rating_change_coefficient)
+            delta = _bound_rating_delta(old_rating, round(place["raw_delta"] * share) if share < 1 else place["delta"])
+            changes.append(
+                {
+                    "user_id": user.id,
+                    "crew_id": entrant["crew_id"],
+                    "old_rating": old_rating,
+                    "new_rating": clamp_rating(old_rating + delta),
+                    "delta": clamp_rating(old_rating + delta) - old_rating,
+                    "full_delta": place["delta"],
+                    "share": round(share, 4),
+                    "position": position,
+                    "score": place["score"],
+                    "expected": place["expected"],
+                    "k": place["k"],
+                    "time_ms": rating_time_ms(entrant["row"]),
+                    "race_count_before": race_count_before,
+                    "race_count_after": race_count_before + 1,
+                }
+            )
+    return changes, sof
+
+
+def annotate_crew_rating_rows(results: dict | list | None, changes: list[dict], sof: float, game: str) -> dict | list | None:
+    changes_by_user = {int(change["user_id"]): change for change in changes}
+    annotated_rows: list[dict] = []
+    for row in result_rows(results):
+        if not is_crew_row(row):
+            annotated_rows.append(row)
+            continue
+        drivers = []
+        for driver in row.get("drivers") or []:
+            updated = {key: value for key, value in driver.items() if key not in CREW_DRIVER_RATING_KEYS} if isinstance(driver, dict) else driver
+            change = changes_by_user.get(int(driver["user_id"])) if isinstance(driver, dict) and driver.get("user_id") is not None else None
+            if change:
+                updated.update(
+                    {
+                        "rating_old": change["old_rating"],
+                        "rating_new": change["new_rating"],
+                        "rating_delta": change["delta"],
+                        "rating_expected": change["expected"],
+                        "rating_score": change["score"],
+                        "rating_k": change["k"],
+                        "rating_share": change["share"],
+                        "rating_full_delta": change["full_delta"],
+                    }
+                )
+            drivers.append(updated)
+        annotated_rows.append({**row, "drivers": drivers})
+    updated_results = update_result_rows(results, annotated_rows)
+    if isinstance(updated_results, dict):
+        updated_results["rating"] = {
+            "system": "RER",
+            "game": game,
+            "sof": int(round(sof)),
+            "participants": len({change["crew_id"] for change in changes}),
+            "changes": changes,
+        }
+    return updated_results
 
 
 def annotate_rating_rows(results: dict | list | None, changes: list[dict], sof: float, game: str) -> dict | list | None:
@@ -405,6 +599,11 @@ def clear_rating_annotations(results: dict | list | None) -> dict | list | None:
             updated = dict(row)
             for key in RATING_ROW_KEYS:
                 updated.pop(key, None)
+            if is_crew_row(updated):
+                updated["drivers"] = [
+                    {key: value for key, value in driver.items() if key not in CREW_DRIVER_RATING_KEYS} if isinstance(driver, dict) else driver
+                    for driver in updated["drivers"]
+                ]
             clean_rows.append(updated)
         updated_results = update_result_rows(results, clean_rows)
     elif isinstance(results, dict):
@@ -465,6 +664,10 @@ async def apply_race_rating(
     if not race.is_official:
         return
     game = rating_game(race.game)
+    crew_rows = crew_rating_source_rows(race.results)
+    if crew_rows:
+        await apply_crew_race_rating(session, race, crew_rows, game, rating_change_coefficient)
+        return
     rows = rating_source_rows(race.results)
     user_ids = [int(row["user_id"]) for row in rows if row.get("user_id") is not None]
     if len(user_ids) < 2:
@@ -480,6 +683,30 @@ async def apply_race_rating(
             continue
         set_user_game_rating(user, game, change["new_rating"], int(change["race_count_after"]))
     race.results = annotate_rating_rows(race.results, changes, sof, game)
+    race.rating_applied = True
+
+
+async def apply_crew_race_rating(
+    session: AsyncSession,
+    race: Race,
+    crew_rows: list[dict],
+    game: str,
+    rating_change_coefficient: float | None = None,
+) -> None:
+    user_ids = {int(driver["user_id"]) for row in crew_rows for driver in crew_row_drivers(row)}
+    if not user_ids:
+        return
+    users = {user.id: user for user in (await session.scalars(select(User).where(User.id.in_(user_ids)))).all()}
+    coefficient = rating_change_coefficient if rating_change_coefficient is not None else await get_rating_change_coefficient(session)
+    changes, sof = build_crew_rating_changes(crew_rows, users, game, coefficient)
+    if not changes:
+        return
+    for change in changes:
+        user = users.get(int(change["user_id"]))
+        if user is None:
+            continue
+        set_user_game_rating(user, game, change["new_rating"], int(change["race_count_after"]))
+    race.results = annotate_crew_rating_rows(race.results, changes, sof, game)
     race.rating_applied = True
 
 
@@ -526,13 +753,17 @@ def recalculate_results(results: dict | list | None, penalties: list[Penalty]) -
             active_sr_penalties[target_id] = active_sr_penalties.get(target_id, 0) + sr_value
 
     def apply_to_row(row: dict) -> dict:
-        user_id = row.get("user_id")
-        if user_id is None:
+        if is_crew_row(row):
+            # A penalty to any driver of a crew costs the crew's car its time.
+            penalized_ids = [int(driver["user_id"]) for driver in crew_row_drivers(row)]
+        elif row.get("user_id") is not None:
+            penalized_ids = [int(row["user_id"])]
+        else:
             return row
         updated = dict(row)
         base_ms = updated.get("finish_ms")
-        time_penalty = active_time_penalties.get(int(user_id), 0)
-        sr_penalty = active_sr_penalties.get(int(user_id), 0)
+        time_penalty = sum(active_time_penalties.get(user_id, 0) for user_id in penalized_ids)
+        sr_penalty = sum(active_sr_penalties.get(user_id, 0) for user_id in penalized_ids)
         updated["time_penalty_ms"] = time_penalty
         updated["sr_penalty"] = sr_penalty
         if isinstance(base_ms, (int, float)):

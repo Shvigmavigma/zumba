@@ -52,6 +52,10 @@ const notice = computed(() => {
   if (status.value === 'pending') return { tone: 'amber', icon: Clock3, title: t('championships.requestPending'), text: t('champPage.reg.pendingText') }
   if (status.value === 'rejected') return { tone: 'red', icon: XCircle, title: t('championships.requestRejected'), text: t('champPage.reg.rejectedText') }
   if (props.championship.can_apply) return null
+  // Crews register in the crew panel below the header, not here.
+  if (props.championship.is_crew_event && ['open', 'soon'].includes(phase.value)) {
+    return { tone: 'blue', icon: Users, title: t('crews.champ.title', { max: props.championship.crew_max_pilots }), text: t('crews.champ.text'), crews: true }
+  }
   if (phase.value === 'draft') return { tone: 'amber', icon: AlertCircle, title: t('champPage.reg.draftTitle'), text: t('champPage.reg.draftText') }
   if (phase.value === 'soon') return { tone: 'blue', icon: Clock3, title: t('champPage.reg.soonTitle', { date: longDate(props.championship.registration_start) }), text: t('champPage.reg.soonText') }
   if (phase.value === 'closed') return { tone: '', icon: Lock, title: t('champPage.reg.closedTitle'), text: t('champPage.reg.closedText') }
@@ -104,6 +108,8 @@ function shortDate(value) {
         <p v-if="notice.text">{{ notice.text }}</p>
       </div>
     </div>
+
+    <a v-if="notice?.crews" class="ui-btn ui-btn--primary ui-btn--lg ui-btn--block" href="#race-registration"><Users :size="17" />{{ t('crews.champ.cta') }}</a>
 
     <RouterLink v-if="notice?.login" v-magnet class="ui-btn ui-btn--primary ui-btn--lg ui-btn--block" to="/login">
       <LogIn :size="17" />{{ t('champPage.reg.loginCta') }}

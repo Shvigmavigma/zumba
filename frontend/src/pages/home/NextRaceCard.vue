@@ -112,6 +112,7 @@ onBeforeUnmount(() => window.clearInterval(clock))
         <li v-if="race.car_class"><span class="ui-chip ui-chip--blue">{{ race.car_class }}</span></li>
         <li v-if="race.is_official"><span class="ui-chip ui-chip--amber"><Flag :size="12" />{{ t('home.next.official') }}</span></li>
         <li v-if="race.is_team_event"><span class="ui-chip">{{ t('home.next.team') }}</span></li>
+        <li v-if="race.is_crew_event"><span class="ui-chip">{{ t('crews.chip') }}</span></li>
       </ul>
 
       <ol class="next__schedule">

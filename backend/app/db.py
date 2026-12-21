@@ -544,6 +544,25 @@ async def init_db() -> None:
         await conn.execute(text("ALTER TABLE championships ALTER COLUMN pole_bonus_enabled SET NOT NULL"))
         await conn.execute(text("ALTER TABLE championships ALTER COLUMN is_team_event SET NOT NULL"))
         await conn.execute(text("ALTER TABLE championships ALTER COLUMN is_published SET NOT NULL"))
+        # Crew format (pilots from any teams share a car) for races and championships.
+        for table in ("races", "championships"):
+            await conn.execute(text(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS is_crew_event BOOLEAN DEFAULT FALSE"))
+            await conn.execute(text(f"UPDATE {table} SET is_crew_event = FALSE WHERE is_crew_event IS NULL"))
+            await conn.execute(text(f"ALTER TABLE {table} ALTER COLUMN is_crew_event SET DEFAULT FALSE"))
+            await conn.execute(text(f"ALTER TABLE {table} ALTER COLUMN is_crew_event SET NOT NULL"))
+            await conn.execute(text(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS crew_max_pilots INTEGER"))
+            await conn.execute(text(f"ALTER TABLE {table} DROP CONSTRAINT IF EXISTS ck_{table}_crew_format"))
+            await conn.execute(
+                text(
+                    f"ALTER TABLE {table} ADD CONSTRAINT ck_{table}_crew_format CHECK ("
+                    "NOT (is_crew_event AND is_team_event) "
+                    "AND (NOT is_crew_event OR (crew_max_pilots IS NOT NULL AND crew_max_pilots >= 1)))"
+                )
+            )
+        await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_crew_members_user_status ON crew_members (user_id, status)"))
+        await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_crews_status_submitted ON crews (status, submitted_at)"))
+        await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_notifications_user_created ON notifications (user_id, created_at)"))
+        await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_notifications_user_unread ON notifications (user_id) WHERE read_at IS NULL"))
         await conn.execute(
             text(
                 """

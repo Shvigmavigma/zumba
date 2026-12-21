@@ -6,12 +6,17 @@ export const WEATHER_KEYS = ['clear', 'partly_cloudy', 'overcast', 'light_rain',
 export function registeredCount(race) {
   if (race?.game === 'LMU') return 0
   if (race?.is_team_event) return race.team_registrations?.length || 0
+  // A crew race counts its approved crews: max_pilots is the number of cars.
+  if (race?.is_crew_event) return race.crew_entries?.length || 0
   return race?.registered_pilots?.length || 0
 }
 
 /** @param {object} race */
 export function isRaceRegistered(race) {
   if (!race || race.game === 'LMU') return false
+  if (race.is_crew_event) {
+    return Boolean(state.user && race.crew_entries?.some((crew) => crew.drivers?.some((driver) => driver.user_id === state.user.id)))
+  }
   if (race.is_team_event) {
     return Boolean(state.user?.team_id && race.team_registrations?.some((item) => item.team_id === state.user.team_id))
   }

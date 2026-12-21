@@ -20,7 +20,9 @@ const props = defineProps({
   /** Zone the date inputs are read in (the page captures it when the form opens). */
   zone: { type: String, default: '' },
   /** API values of the dates when editing a stage. */
-  originals: { type: Object, default: () => ({}) }
+  originals: { type: Object, default: () => ({}) },
+  /** A stage of a crew championship takes its format from the championship. */
+  crew: { type: Boolean, default: false }
 })
 const stage = defineModel({ type: Object, required: true })
 
@@ -95,7 +97,7 @@ const fields = useFieldModels(stage, [
 
     <div class="stage-fields__switches">
       <SwitchToggle v-if="!isLmu" v-model="fields.has_qualification" :label="t('fields.qualification')" />
-      <SwitchToggle v-if="!isLmu" v-model="fields.is_team_event" :label="t('champPage.teamStage')" />
+      <SwitchToggle v-if="!isLmu && !crew" v-model="fields.is_team_event" :label="t('champPage.teamStage')" />
       <SwitchToggle v-model="fields.pole_bonus_enabled" :label="t('championships.poleBonus')" />
     </div>
   </div>

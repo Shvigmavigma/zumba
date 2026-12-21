@@ -10,6 +10,10 @@ import UserAvatar from '../components/UserAvatar.vue'
 import { formatPilotNumber, formatRating, teamShortName } from '../pilotDisplay'
 import { state } from '../store'
 import { formatDateTime as formatDateTimeInZone } from '../timezone'
+import { dropPendingUser, loadPendingUsers } from '../moderationCounts'
+
+// Inside the moderation page the title and tabs come from it.
+defineProps({ embedded: { type: Boolean, default: false } })
 
 const { t } = useI18n()
 const users = ref([])
@@ -106,7 +110,7 @@ function closeUserCard() {
 }
 
 async function loadCurrent() {
-  users.value = await api('/users/moderation/pending')
+  users.value = await loadPendingUsers()
 }
 
 async function loadHistory() {
@@ -137,6 +141,7 @@ async function approve(user) {
   try {
     await api(`/users/${user.id}/approve`, { method: 'POST' })
     users.value = users.value.filter((item) => item.id !== user.id)
+    dropPendingUser(user.id)
   } catch (err) {
     error.value = err.message
   }
@@ -159,6 +164,7 @@ async function confirmReject() {
       body: { reason: rejectionReason.value.trim() }
     })
     users.value = users.value.filter((item) => item.id !== rejectingUser.value.id)
+    dropPendingUser(rejectingUser.value.id)
     rejectingUser.value = null
     rejectionReason.value = ''
     error.value = ''
@@ -178,6 +184,7 @@ async function deleteRequest(user) {
   try {
     await api(`/users/${user.id}/moderation`, { method: 'DELETE' })
     users.value = users.value.filter((item) => item.id !== user.id)
+    dropPendingUser(user.id)
   } catch (err) {
     error.value = err.message
   }
@@ -208,7 +215,7 @@ watch([users, history, viewMode], () => {
 
 <template>
   <section class="section">
-    <h1>{{ t('nav.moderation') }}</h1>
+    <h1 v-if="!embedded">{{ t('nav.moderation') }}</h1>
     <div class="moderation-view-switch" role="tablist" :aria-label="t('moderation.viewAria')">
       <button type="button" :class="{ active: viewMode === 'current' }" :aria-selected="viewMode === 'current'" role="tab" @click="switchMode('current')">
         {{ t('moderation.current') }} <span>{{ users.length }}</span>

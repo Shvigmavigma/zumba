@@ -51,6 +51,8 @@ const form = ref({
   game: 'ACC',
   has_qualification: true,
   is_team_event: false,
+  is_crew_event: false,
+  crew_max_pilots: null,
   is_official: false
 })
 // Date inputs are read in the pilot's chosen zone, captured when the page
@@ -63,6 +65,15 @@ const modsText = ref('')
 const carsText = ref('')
 const isAssetRace = computed(() => assetGames.includes(form.value.game))
 const isLmuRace = computed(() => form.value.game === 'LMU')
+// Solo, team or crew race: one choice, stored as the two flags the API keeps.
+const raceFormat = computed({
+  get: () => (form.value.is_crew_event ? 'crew' : form.value.is_team_event ? 'team' : 'solo'),
+  set: (value) => {
+    form.value.is_team_event = value === 'team'
+    form.value.is_crew_event = value === 'crew'
+    if (value === 'crew' && !form.value.crew_max_pilots) form.value.crew_max_pilots = 2
+  }
+})
 const currentRaceAssets = computed(() => {
   if (form.value.game === 'ACC') return raceAssets.value.games?.ACC || raceAssets.value
   return raceAssets.value.games?.[form.value.game] || { tracks: [], classes: [] }
@@ -181,7 +192,10 @@ async function submit() {
       car_class: form.value.car_class,
       mods_pack: isLmuRace.value ? [] : modsText.value.split('\n').map((item) => item.trim()).filter(Boolean),
       allowed_cars: allowedCars,
-      has_qualification: isLmuRace.value ? false : form.value.has_qualification
+      has_qualification: isLmuRace.value ? false : form.value.has_qualification,
+      is_team_event: !isLmuRace.value && form.value.is_team_event,
+      is_crew_event: !isLmuRace.value && form.value.is_crew_event,
+      crew_max_pilots: !isLmuRace.value && form.value.is_crew_event ? Number(form.value.crew_max_pilots) : null
     }
     const race = isEdit
       ? await api(`/races/${route.params.id}`, { method: 'PATCH', body })
@@ -330,7 +344,21 @@ onMounted(async () => {
         </div>
       </div>
       <label v-if="!isLmuRace"><input v-model="form.has_qualification" type="checkbox" /> {{ t('fields.qualification') }}</label>
-      <label v-if="!isLmuRace"><input v-model="form.is_team_event" type="checkbox" /> Командная гонка</label>
+      <div v-if="!isLmuRace" class="form-row">
+        <label class="field">
+          <span>{{ t('crews.format.label') }}</span>
+          <select v-model="raceFormat">
+            <option value="solo">{{ t('crews.format.solo') }}</option>
+            <option value="team">{{ t('crews.format.team') }}</option>
+            <option value="crew">{{ t('crews.format.crew') }}</option>
+          </select>
+        </label>
+        <label v-if="raceFormat === 'crew'" class="field">
+          <span>{{ t('crews.format.maxPilots') }}</span>
+          <input v-model.number="form.crew_max_pilots" type="number" min="1" max="20" step="1" required />
+        </label>
+      </div>
+      <p v-if="raceFormat === 'crew'" class="muted">{{ t('crews.format.crewHint') }}</p>
       <label v-if="!isLmuRace"><input v-model="form.is_official" type="checkbox" /> {{ t('fields.officialRace') }}</label>
       <p v-if="error" class="error">{{ error }}</p>
       <button class="button primary" type="submit">{{ t('common.save') }}</button>

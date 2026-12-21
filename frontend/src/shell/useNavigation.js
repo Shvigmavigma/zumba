@@ -27,7 +27,7 @@ export function useNavigation() {
   const staffItems = computed(() => [
     { key: 'races', to: '/races/manage', label: t('nav.races'), icon: ListChecks, visible: has(['admin', 'moder']) },
     { key: 'appeals', to: '/appeals', label: t('nav.appeals'), icon: Shield, visible: has(['admin', 'moder', 'marshall']) },
-    { key: 'moderation', to: '/moderation/users', label: t('nav.moderation'), icon: User, visible: has(['admin', 'moder']) },
+    { key: 'moderation', to: '/moderation', label: t('nav.moderation'), icon: User, visible: has(['admin', 'moder']) },
     { key: 'banners', to: '/banners', label: t('nav.banners'), icon: Image, visible: has(['admin', 'moder', 'smm']) },
     { key: 'news', to: '/news/manage', label: t('nav.news'), icon: Newspaper, visible: has(['admin', 'moder', 'smm']) },
     { key: 'competitions', to: '/competitions/manage', label: t('nav.competitions'), icon: Vote, visible: has(['admin', 'moder']) },

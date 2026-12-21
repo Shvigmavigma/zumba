@@ -353,7 +353,7 @@ watch(pilotSearch, () => {
         <Transition name="ui-pop">
           <form v-if="stageCreateOpen" class="manage__stage-form ui-sunken" @submit.prevent="addStage">
             <p class="manage__sub">{{ t('champPage.manage.newStage') }}</p>
-            <StageFields v-model="stageForm" :game="championship.game" :assets="assets" :zone="stageZone" />
+            <StageFields v-model="stageForm" :game="championship.game" :assets="assets" :zone="stageZone" :crew="Boolean(championship.is_crew_event)" />
             <div class="manage__form-actions">
               <button class="ui-btn ui-btn--primary ui-btn--sm" type="submit"><Plus :size="15" />{{ t('common.create') }}</button>
             </div>
@@ -376,7 +376,7 @@ watch(pilotSearch, () => {
             </div>
             <Transition name="ui-pop">
               <form v-if="editingStageId === item.stage.id" class="manage__stage-form" @submit.prevent="updateStage(item.stage.id)">
-                <StageFields v-model="stageEditForm" :game="championship.game" :assets="assets" :zone="stageEditZone" :originals="stageEditOriginals" name-required />
+                <StageFields v-model="stageEditForm" :game="championship.game" :assets="assets" :zone="stageEditZone" :originals="stageEditOriginals" :crew="Boolean(championship.is_crew_event)" name-required />
                 <div class="manage__form-actions">
                   <button class="ui-btn ui-btn--ghost ui-btn--sm" type="button" @click="resetStageEditForm">{{ t('champPage.form.cancel') }}</button>
                   <button class="ui-btn ui-btn--primary ui-btn--sm" type="submit">{{ t('common.save') }}</button>

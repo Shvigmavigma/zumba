@@ -74,6 +74,7 @@ function open(event) {
       <div class="row__tags">
         <span v-if="race.car_class" class="ui-chip ui-chip--blue">{{ race.car_class }}</span>
         <span v-if="race.is_team_event" class="ui-chip">{{ t('raceFilters.teamShort') }}</span>
+        <span v-if="race.is_crew_event" class="ui-chip">{{ t('crews.chip') }}</span>
       </div>
 
       <div class="row__time">

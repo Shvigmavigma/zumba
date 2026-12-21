@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { Download, Eye, Pencil, Plus, RotateCw, SquareCheckBig, Trash2 } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
-import { api } from '../api'
+import { api, apiDownload } from '../api'
 import PaginationControls from '../components/PaginationControls.vue'
 import RaceTypeFilters from '../components/RaceTypeFilters.vue'
 import { gameLabel, gameOptions, isExternalRace, raceOpenHref, statusLabel } from '../i18nLabels'
@@ -104,12 +104,16 @@ async function exportRegistrations(race) {
   busyRace.value = { ...busyRace.value, [race.id]: true }
   error.value = ''
   try {
-    const data = await api(`/races/${race.id}/registered-pilots`)
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+    // Assetto Corsa gets the server's entry_list.ini, the other games get JSON.
+    const blob = race.game === 'AC'
+      ? await apiDownload(`/races/${race.id}/entry-list.ini`)
+      : new Blob([JSON.stringify(await api(`/races/${race.id}/registered-pilots`), null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = race.game === 'ACC'
+    link.download = race.game === 'AC'
+      ? 'entry_list.ini'
+      : race.game === 'ACC'
       ? `race-${race.id}-entrylist.json`
       : race.is_team_event
       ? `race-${race.id}-team-registrations.json`
@@ -187,6 +191,7 @@ watch(page, load)
                   <a v-if="isExternalRace(race)" :href="raceOpenHref(race)" target="_blank" rel="noopener noreferrer">{{ race.name }}</a>
                   <RouterLink v-else :to="raceOpenHref(race)">{{ race.name }}</RouterLink>
                   <span v-if="race.is_team_event" class="status-badge race-team-badge">{{ t('raceFilters.teamBadge') }}</span>
+                  <span v-if="race.is_crew_event" class="status-badge race-team-badge">{{ t('crews.chip') }}</span>
                 </div>
                 <p class="muted">
                   {{ [gameLabel(t, race.game), race.track, race.car_class, race.game !== 'LMU' ? (race.has_qualification ? t('raceDetails.withQualification') : t('raceDetails.withoutQualification')) : ''].filter(Boolean).join(' - ') }}
@@ -207,7 +212,7 @@ watch(page, load)
             <td>
               <div v-if="race.game !== 'LMU'" class="race-registration-cell">
                 <strong>{{ race.registered_count }} / {{ race.max_pilots }}</strong>
-                <small>{{ race.is_team_event ? t('raceDetails.teams') : t('fields.participants') }}</small>
+                <small>{{ race.is_team_event ? t('raceDetails.teams') : race.is_crew_event ? t('crews.panel.list') : t('fields.participants') }}</small>
                 <span class="race-registration-meter">
                   <span :style="{ width: `${fillPercent(race)}%` }"></span>
                 </span>

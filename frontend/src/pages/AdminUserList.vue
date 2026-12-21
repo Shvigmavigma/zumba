@@ -7,6 +7,7 @@ import { api, apiDownload } from '../api'
 import { brandingSettings, setBrandingSettings } from '../brandingSettings'
 import AvatarViewer from '../components/AvatarViewer.vue'
 import AuditLogPanel from '../components/AuditLogPanel.vue'
+import CarModsEditor from '../components/CarModsEditor.vue'
 import CountryCombobox from '../components/CountryCombobox.vue'
 import GameCheckboxGroup from '../components/GameCheckboxGroup.vue'
 import ImageCropper from '../components/ImageCropper.vue'
@@ -2386,6 +2387,8 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
     </form>
 
     <RaceAssetsEditor @error="error = $event" />
+
+    <CarModsEditor />
 
     <AuditLogPanel ref="auditLogPanel" @clear="openDangerDialog('audit')" />
 
