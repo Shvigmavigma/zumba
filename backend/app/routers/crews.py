@@ -18,8 +18,9 @@ Rules (see also app.crews):
   needs a reason.
 """
 
-from __future__ import annotations
-
+# No `from __future__ import annotations` here: the pinned FastAPI cannot resolve
+# postponed annotations behind the rate limiter's wrapper and then reads every
+# request body as a query parameter.
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
