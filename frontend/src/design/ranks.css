@@ -80,6 +80,43 @@
   --rank-metal: linear-gradient(135deg, #fff3c4, #f5c84c 45%, #b88a1e 78%, #f5c84c);
 }
 
+/* The winners of the endurance race (enduranceWinner.js): headlights to tail
+   lights on a night sky. */
+[data-rank='endurance'] {
+  --rank-1: #eef6ff;
+  --rank-2: #7db8ff;
+  --rank-3: #173a7a;
+  --rank-glow: rgba(111, 177, 255, 0.5);
+  --rank-ink: #04102a;
+  --rank-metal: linear-gradient(110deg, #ffffff, #a9d2ff 38%, #7db8ff 58%, #ff7466 84%, #ffc2b8);
+}
+
+/* The colours of a title's plate where the host keeps its RER tier in
+   data-rank (the profile banner, licences) or is no rank surface. */
+[data-title='season'] {
+  --title-1: #fff3c4;
+  --title-2: #f5c84c;
+  --title-3: #8a6614;
+  --title-glow: 245, 200, 76;
+  --title-ink: #1a1304;
+  --title-base: #06070a;
+  --title-ring: #fff3c4, #f5c84c, #8a6614, #f5c84c, #fff3c4;
+  --title-pill: linear-gradient(120deg, #fff3c4, #f5c84c 45%, #c9971c);
+  --title-plate: linear-gradient(135deg, #fff3c4, #f5c84c 50%, #b88a1e);
+}
+
+[data-title='endurance'] {
+  --title-1: #eef6ff;
+  --title-2: #9ccaff;
+  --title-3: #2a5fb8;
+  --title-glow: 111, 177, 255;
+  --title-ink: #04102a;
+  --title-base: #050b1a;
+  --title-ring: #ffffff, #7db8ff, #1b438c, #ff4a3d, #ffffff;
+  --title-pill: linear-gradient(110deg, #ffffff, #a9d2ff 55%, #7db8ff);
+  --title-plate: linear-gradient(135deg, #ffffff, #a9d2ff 55%, #6aa6f5);
+}
+
 /* Rank name written in the rank's metal. */
 .rank-text {
   background: var(--rank-metal);
@@ -156,7 +193,7 @@ tr.rank-surface.rank-surface[data-rank]:not([data-rank='rookie']) > td {
    outrank the tint every ranked surface gets above and the cards' own scoped
    backgrounds, which load later. */
 .rank-surface.rank-surface.rank-surface[data-rank='season'],
-.season-plate.season-plate.season-plate {
+.season-plate.season-plate.season-plate[data-rank='season'] {
   border-color: transparent;
   background-color: #07080b;
   background-image:
@@ -165,12 +202,28 @@ tr.rank-surface.rank-surface[data-rank]:not([data-rank='rookie']) > td {
   color: var(--c-text);
 }
 
-tr.rank-surface.rank-surface.rank-surface[data-rank='season'] {
+/* The endurance winners' plate: the same, on a night sky. */
+.rank-surface.rank-surface.rank-surface[data-rank='endurance'],
+.season-plate.season-plate.season-plate[data-rank='endurance'] {
+  border-color: transparent;
+  background-color: #060c1c;
+  background-image:
+    radial-gradient(70% 160% at 0% 50%, rgba(111, 177, 255, 0.22), transparent 70%),
+    radial-gradient(50% 140% at 100% 100%, rgba(255, 58, 48, 0.14), transparent 70%),
+    linear-gradient(135deg, #0b1a38 0%, #050b1a 55%, #0a0d1c 100%);
+  color: var(--c-text);
+}
+
+tr.rank-surface.rank-surface.rank-surface:is([data-rank='season'], [data-rank='endurance']) {
   background-image: none;
 }
 
 tr.rank-surface.rank-surface.rank-surface[data-rank='season'] > td {
   background: #08090c;
+}
+
+tr.rank-surface.rank-surface.rank-surface[data-rank='endurance'] > td {
+  background: #071022;
 }
 
 /* The gold rim of the champion's plates: a gradient clipped to a thin ring.
@@ -196,6 +249,21 @@ tr.rank-surface.rank-surface.rank-surface[data-rank='season'] > td {
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   animation: rim-shift 7s linear infinite;
+}
+
+/* The endurance winners' rim: headlights running into tail lights. Its first
+   and last stops match, like the gold one's. */
+.season-rim--endurance {
+  background: repeating-linear-gradient(
+    120deg,
+    #2f62b5 var(--rim-shift),
+    #7db8ff calc(var(--rim-shift) + 66%),
+    #ffffff calc(var(--rim-shift) + 102%),
+    #4d8ef0 calc(var(--rim-shift) + 150%),
+    #2f62b5 calc(var(--rim-shift) + 190%),
+    #ff4a3d calc(var(--rim-shift) + 250%),
+    #2f62b5 calc(var(--rim-shift) + 300%)
+  );
 }
 
 @property --rim-shift {
@@ -230,7 +298,8 @@ tr.rank-surface.rank-surface.rank-surface[data-rank='season'] > td {
 
 .rank-avatar[data-rank='diamond'],
 .rank-avatar[data-rank='champ'],
-.rank-avatar[data-rank='season'] {
+.rank-avatar[data-rank='season'],
+.rank-avatar[data-rank='endurance'] {
   animation: rank-ring 4s linear infinite;
 }
 
@@ -274,7 +343,8 @@ tr.rank-surface.rank-surface.rank-surface[data-rank='season'] > td {
 
 .rank-name.rank-name[data-rank='diamond'],
 .rank-name.rank-name[data-rank='champ'],
-.rank-name.rank-name[data-rank='season'] {
+.rank-name.rank-name[data-rank='season'],
+.rank-name.rank-name[data-rank='endurance'] {
   background: var(--rank-metal) 0 0 / 220% 100%;
   -webkit-background-clip: text;
   background-clip: text;

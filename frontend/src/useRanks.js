@@ -8,7 +8,8 @@ import { state } from './store'
  * Pilot finishes for lists: the admin's licence tiers (loaded once per
  * session) and lookups of the key that RankAura, .rank-surface, .rank-avatar
  * and .rank-name take. That key is the pilot's overall rank, except for the
- * season champion, who has a finish of their own ('season').
+ * season champion and the endurance winners, whose titles have finishes of
+ * their own ('season', 'endurance').
  */
 export function useRanks() {
   const tiers = computed(() => state.licenseTiers || DEFAULT_LICENSE_TIERS)

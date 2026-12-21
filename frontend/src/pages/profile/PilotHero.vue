@@ -6,13 +6,15 @@
 // simulator is on the licences further down.
 // The season champion (seasonChampion.js) gets a banner of their own instead
 // of the rank backdrop: the title is not a rating, so the rank strip stays
-// and keeps showing the RER tier next to it.
+// and keeps showing the RER tier next to it. The endurance winners
+// (enduranceWinner.js) get theirs the same way.
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { CalendarDays, CircleOff, Crown, MessageCircle, Users } from 'lucide-vue-next'
+import { CalendarDays, CircleOff, Crown, MessageCircle, Timer, Users } from 'lucide-vue-next'
 import RankAura from '../../ui/rank/RankAura.vue'
 import RankEmblem from '../../ui/rank/RankEmblem.vue'
 import RankScene from '../../ui/rank/RankScene.vue'
+import EnduranceBackdrop from '../../ui/rank/EnduranceBackdrop.vue'
 import SeasonChampionBackdrop from '../../ui/rank/SeasonChampionBackdrop.vue'
 import PilotRoles from '../../components/PilotRoles.vue'
 import MedalShelf from './MedalShelf.vue'
@@ -22,7 +24,7 @@ import { countryCode } from '../../countries'
 import { countryLabel, roleLabel } from '../../i18nLabels'
 import { DEFAULT_LICENSE_TIERS, formatPilotNumber, pilotName, teamHref, teamShortName } from '../../pilotDisplay'
 import { isRerExcluded, overallRank } from '../../ranks'
-import { seasonTitleEvent, seasonTitleRole } from '../../seasonChampion'
+import { ENDURANCE_FINISH, pilotTitle } from '../../pilotTitle'
 import { formatShortDate } from '../../timezone'
 
 const props = defineProps({
@@ -38,12 +40,15 @@ const code = computed(() => countryCode(props.pilot.country))
 // A pilot outside the rating has no tiers to climb: no strip.
 const excluded = computed(() => isRerExcluded(props.pilot))
 const rank = computed(() => overallRank(props.pilot, props.tiers))
-const seasonTitle = computed(() => seasonTitleRole(props.pilot))
+const title = computed(() => pilotTitle(props.pilot))
+const endurance = computed(() => title.value?.finish === ENDURANCE_FINISH)
+const titleCopy = computed(() => (endurance.value ? 'profilePage.enduranceTitle' : 'profilePage.seasonTitle'))
 </script>
 
 <template>
-  <section class="hero ui-carbon" :class="{ 'hero--season ui-dark': seasonTitle }" :data-rank="rank.key">
-    <SeasonChampionBackdrop v-if="seasonTitle" cx="var(--scene-cx)" cy="var(--scene-cy)" />
+  <section class="hero ui-carbon" :class="{ 'hero--title ui-dark': title }" :data-rank="rank.key" :data-title="title?.finish">
+    <EnduranceBackdrop v-if="endurance" cx="var(--scene-cx)" cy="var(--scene-cy)" />
+    <SeasonChampionBackdrop v-else-if="title" cx="var(--scene-cx)" cy="var(--scene-cy)" />
     <template v-else>
       <div class="hero__rank" aria-hidden="true">
         <span class="hero__rank-glow"></span>
@@ -65,10 +70,10 @@ const seasonTitle = computed(() => seasonTitleRole(props.pilot))
             <span v-if="code" class="hero__code">{{ code }}</span>{{ countryLabel(t, pilot.country) }}
           </span>
         </p>
-        <p v-if="seasonTitle" class="hero__title">
-          <span class="hero__title-pill"><Crown :size="14" />{{ t('profilePage.seasonTitle.pill') }}</span>
-          <b class="hero__title-event">{{ seasonTitleEvent(seasonTitle) }}</b>
-          <span class="hero__title-note">{{ t('profilePage.seasonTitle.note') }}</span>
+        <p v-if="title" class="hero__title">
+          <span class="hero__title-pill"><component :is="endurance ? Timer : Crown" :size="14" />{{ t(`${titleCopy}.pill`) }}</span>
+          <b class="hero__title-event">{{ title.event }}</b>
+          <span class="hero__title-note">{{ t(`${titleCopy}.note`) }}</span>
         </p>
         <h1 v-split class="hero__name ui-display">{{ name }}</h1>
         <p class="hero__nick">
@@ -153,17 +158,18 @@ const seasonTitle = computed(() => seasonTitleRole(props.pilot))
   transform: translateY(-50%) rotate(-12deg);
 }
 
-/* ---------- Season champion ---------- */
-/* Dark in both themes (.ui-dark); the backdrop draws its own gold rim. */
-.hero--season {
+/* ---------- Title: season champion, endurance winner ---------- */
+/* Dark in both themes (.ui-dark); the backdrop draws its own rim. The
+   colours come with [data-title] (design/ranks.css). */
+.hero--title {
   border-color: transparent;
-  background: #06070a;
-  box-shadow: var(--shadow-2), 0 30px 90px -44px rgba(245, 200, 76, 0.6);
+  background: var(--title-base);
+  box-shadow: var(--shadow-2), 0 30px 90px -44px rgba(var(--title-glow), 0.6);
 }
 
-.hero--season .hero__avatar {
-  background: conic-gradient(from var(--rank-angle), #fff3c4, #f5c84c, #8a6614, #f5c84c, #fff3c4);
-  box-shadow: 0 0 44px rgba(245, 200, 76, 0.45);
+.hero--title .hero__avatar {
+  background: conic-gradient(from var(--rank-angle), var(--title-ring));
+  box-shadow: 0 0 44px rgba(var(--title-glow), 0.45);
   animation: hero-ring 9s linear infinite;
 }
 
@@ -182,18 +188,18 @@ const seasonTitle = computed(() => seasonTitleRole(props.pilot))
   min-height: 28px;
   padding: 0 12px;
   border-radius: var(--r-pill);
-  background: linear-gradient(120deg, #fff3c4, #f5c84c 45%, #c9971c);
-  color: #1a1304;
+  background: var(--title-pill);
+  color: var(--title-ink);
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  box-shadow: 0 8px 24px -10px rgba(245, 200, 76, 0.9);
+  box-shadow: 0 8px 24px -10px rgba(var(--title-glow), 0.9);
 }
 
 .hero__title-event {
-  color: #f5c84c;
+  color: var(--title-2);
   font-family: var(--font-display);
   font-size: 13px;
   font-weight: 800;
@@ -201,7 +207,7 @@ const seasonTitle = computed(() => seasonTitleRole(props.pilot))
   text-transform: uppercase;
 }
 
-/* Says what the title is: won over a season, not a rating. */
+/* Says what the title is: won on track, not a rating. */
 .hero__title-note {
   flex-basis: 100%;
   color: var(--c-text-2);

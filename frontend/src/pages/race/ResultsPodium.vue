@@ -7,7 +7,7 @@ import LicenseBadge from '../../components/LicenseBadge.vue'
 import PilotRoles from '../../components/PilotRoles.vue'
 import UserAvatar from '../../components/UserAvatar.vue'
 import RankAura from '../../ui/rank/RankAura.vue'
-import { SEASON_FINISH } from '../../ranks'
+import { isTitleFinish } from '../../pilotTitle'
 import { useRanks } from '../../useRanks'
 
 defineProps({
@@ -31,7 +31,7 @@ const CEREMONY_DELAY = [320, 160, 0]
       class="podium__slot"
       :class="[`is-p${index + 1}`, { 'is-me': row.isMe }]"
     >
-      <article v-tilt="5" class="step" :class="{ 'season-plate ui-dark': rankOfRow(row) === SEASON_FINISH }" :data-rank="rankOfRow(row)">
+      <article v-tilt="5" class="step" :class="{ 'season-plate ui-dark': isTitleFinish(rankOfRow(row)) }" :data-rank="rankOfRow(row)">
         <span class="ui-glare" aria-hidden="true"></span>
         <RankAura :rank="rankOfRow(row)" :seed="index" />
         <header class="step__head">

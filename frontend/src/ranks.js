@@ -1,5 +1,5 @@
 import { DEFAULT_LICENSE_TIERS, OVERALL_RATING_GAME, ratingForGame } from './pilotDisplay'
-import { seasonTitleRole } from './seasonChampion'
+import { pilotTitle } from './pilotTitle'
 
 // Visual ranks follow the licence tiers by position, not by name, so tiers that
 // are renamed or re-priced in the admin keep their look: the first tier is
@@ -52,19 +52,16 @@ export function overallRank(user, tiers) {
   return rankFor(isRerExcluded(user) ? null : ratingForGame(user, OVERALL_RATING_GAME), tiers)
 }
 
-/** The finish lists give the season champion instead of an RER rank's (see seasonChampion.js). */
-export const SEASON_FINISH = 'season'
-
 /**
- * How a pilot is finished in lists: the season champion's own finish, or else
- * the key of their overall rank. A finish is a look, not a rank: for the RER
+ * How a pilot is finished in lists: the finish of their title (pilotTitle.js), or
+ * else the key of their overall rank. A finish is a look, not a rank: for the RER
  * tier itself use overallRank.
  * @param {object | null | undefined} user
  * @param {object[]} [tiers]
  * @returns {string}
  */
 export function finishOf(user, tiers) {
-  return seasonTitleRole(user) ? SEASON_FINISH : overallRank(user, tiers).key
+  return pilotTitle(user)?.finish || overallRank(user, tiers).key
 }
 
 /**
@@ -75,7 +72,7 @@ export function finishOf(user, tiers) {
  * @returns {string}
  */
 export function finishOfRating(rating, roles, tiers) {
-  return seasonTitleRole({ pilot_roles: roles }) ? SEASON_FINISH : rankFor(rating, tiers).key
+  return pilotTitle({ pilot_roles: roles })?.finish || rankFor(rating, tiers).key
 }
 
 /**

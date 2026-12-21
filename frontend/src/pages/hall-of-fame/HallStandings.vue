@@ -284,11 +284,17 @@ function ratingNumber(item) {
   min-width: 0;
 }
 
+/* A role that has no room beside the name goes to its own line. */
 .standings__line {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 7px;
+  gap: 4px 7px;
   min-width: 0;
+}
+
+.standings__line :deep(.pilot-roles) {
+  margin-inline-start: 0;
 }
 
 .standings__line strong {
@@ -381,8 +387,8 @@ function ratingNumber(item) {
 }
 
 /* Gold on a light row falls to about 2:1; a deep old gold keeps the hint
-   and reads at about 5:1. The champion's dark plate keeps the bright one. */
-:root[data-theme='light'] .standings__row.is-p1:not([data-rank='season']) .c-pts {
+   and reads at about 5:1. A title's dark plate keeps the bright one. */
+:root[data-theme='light'] .standings__row.is-p1:not([data-rank='season'], [data-rank='endurance']) .c-pts {
   color: #8a6614;
 }
 

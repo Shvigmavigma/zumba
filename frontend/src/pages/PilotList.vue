@@ -425,11 +425,17 @@ function pilotCountry(pilot) {
   text-decoration: none;
 }
 
+/* A role that has no room beside the name goes to its own line. */
 .roster__name {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
   min-width: 0;
+}
+
+.roster__name :deep(.pilot-roles) {
+  margin-inline-start: 0;
 }
 
 .roster__name strong {

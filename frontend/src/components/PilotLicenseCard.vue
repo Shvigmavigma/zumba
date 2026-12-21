@@ -5,19 +5,21 @@
 // security foil grows brighter and the rim livelier with every tier.
 // The season champion's licences (seasonChampion.js) are printed on the title
 // plate instead; the RER tier at the bottom stays, it is a different thing.
+// The endurance winners' (enduranceWinner.js) are printed on theirs.
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Crown } from 'lucide-vue-next'
+import { Crown, Timer } from 'lucide-vue-next'
 import { brandingSettings } from '../brandingSettings'
 import LicenceFoil from './licence/LicenceFoil.vue'
 import UserAvatar from './UserAvatar.vue'
 import RankAura from '../ui/rank/RankAura.vue'
 import RankEmblem from '../ui/rank/RankEmblem.vue'
 import RankScene from '../ui/rank/RankScene.vue'
+import EnduranceBackdrop from '../ui/rank/EnduranceBackdrop.vue'
 import SeasonChampionBackdrop from '../ui/rank/SeasonChampionBackdrop.vue'
 import { DEFAULT_LICENSE_TIERS, formatPilotNumber, formatRating, pilotName } from '../pilotDisplay'
 import { rankFor } from '../ranks'
-import { seasonTitleRole } from '../seasonChampion'
+import { ENDURANCE_FINISH, pilotTitle } from '../pilotTitle'
 import { state } from '../store'
 import { formatShortDate } from '../timezone'
 
@@ -34,13 +36,15 @@ const GAME_NAMES = { ACC: 'Assetto Corsa Competizione', AC: 'Assetto Corsa', iRa
 const name = computed(() => pilotName(props.pilot, props.pilot.login))
 const rank = computed(() => rankFor(props.rating, state.licenseTiers || DEFAULT_LICENSE_TIERS))
 const seed = computed(() => [...props.game].reduce((sum, char) => sum + char.charCodeAt(0), 0))
-const seasonTitle = computed(() => seasonTitleRole(props.pilot))
+const title = computed(() => pilotTitle(props.pilot))
+const endurance = computed(() => title.value?.finish === ENDURANCE_FINISH)
 </script>
 
 <template>
-  <article v-tilt="8" class="lic" :class="{ 'lic--season': seasonTitle }" :data-rank="rank.key">
+  <article v-tilt="8" class="lic" :class="{ 'lic--title': title }" :data-rank="rank.key" :data-title="title?.finish">
     <span class="ui-glare" aria-hidden="true"></span>
-    <SeasonChampionBackdrop v-if="seasonTitle" class="lic__scene" size="card" cx="48px" cy="50%" />
+    <EnduranceBackdrop v-if="endurance" class="lic__scene" size="card" cx="48px" cy="50%" />
+    <SeasonChampionBackdrop v-else-if="title" class="lic__scene" size="card" cx="48px" cy="50%" />
     <template v-else>
       <span class="lic__material" aria-hidden="true"></span>
       <RankScene class="lic__scene" :rank="rank.key" size="card" :seed="seed" cx="48px" cy="50%" on-dark />
@@ -50,7 +54,7 @@ const seasonTitle = computed(() => seasonTitleRole(props.pilot))
 
     <header class="lic__head">
       <img class="lic__logo" :src="brandingSettings.dark_logo_url" alt="BMRL" />
-      <span v-if="seasonTitle" class="lic__season"><Crown :size="12" />{{ t('profilePage.seasonTitle.pill') }}</span>
+      <span v-if="title" class="lic__title"><component :is="endurance ? Timer : Crown" :size="12" />{{ t(endurance ? 'profilePage.enduranceTitle.pill' : 'profilePage.seasonTitle.pill') }}</span>
       <span class="lic__kind">{{ t('profilePage.licences.card', { game }) }}</span>
     </header>
 
@@ -149,38 +153,38 @@ const seasonTitle = computed(() => seasonTitleRole(props.pilot))
   z-index: -2;
 }
 
-/* ---------- Season champion ---------- */
-.lic--season {
+/* ---------- Title: season champion, endurance winner ([data-title] in ranks.css) ---------- */
+.lic--title {
   border-color: transparent;
-  background: #06070a;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5), 0 0 50px -18px rgba(245, 200, 76, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  background: var(--title-base);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5), 0 0 50px -18px rgba(var(--title-glow), 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
-.lic--season::after {
-  background: linear-gradient(90deg, #8a6614, #f5c84c 30%, #fff3c4 50%, #f5c84c 70%, #8a6614);
+.lic--title::after {
+  background: linear-gradient(90deg, var(--title-3), var(--title-2) 30%, var(--title-1) 50%, var(--title-2) 70%, var(--title-3));
 }
 
-.lic--season .lic__avatar {
-  border-color: #f5c84c;
-  box-shadow: 0 0 0 4px rgba(245, 200, 76, 0.14), 0 0 26px rgba(245, 200, 76, 0.45);
+.lic--title .lic__avatar {
+  border-color: var(--title-2);
+  box-shadow: 0 0 0 4px rgba(var(--title-glow), 0.14), 0 0 26px rgba(var(--title-glow), 0.45);
 }
 
-/* Outranks the tier's metal plate: the title's gold, whatever the RER tier. */
-.lic.lic--season[data-rank] .lic__plate.lic__plate {
-  background: linear-gradient(135deg, #fff3c4, #f5c84c 50%, #b88a1e);
-  color: #1a1304;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 6px 18px -6px rgba(245, 200, 76, 0.7);
+/* Outranks the tier's metal plate: the title's metal, whatever the RER tier. */
+.lic.lic--title[data-rank] .lic__plate.lic__plate {
+  background: var(--title-plate);
+  color: var(--title-ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 6px 18px -6px rgba(var(--title-glow), 0.7);
 }
 
-.lic__season {
+.lic__title {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   margin-right: auto;
   padding: 3px 8px;
   border-radius: var(--r-pill);
-  background: linear-gradient(120deg, #fff3c4, #f5c84c 45%, #c9971c);
-  color: #1a1304;
+  background: var(--title-pill);
+  color: var(--title-ink);
   font-family: var(--font-mono);
   font-size: 8.5px;
   font-weight: 700;

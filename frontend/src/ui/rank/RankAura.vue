@@ -5,10 +5,12 @@
 // champion a spinning prismatic rim with sparks. On the big pilot cards gold
 // also gets a glint (`glint`): a highlight slides a short way along the rim
 // and bursts into sparks that fly on in its direction. The season champion is
-// not a rank and gets a finish of their own instead (SeasonChampionAura).
+// not a rank and gets a finish of their own instead (SeasonChampionAura), and
+// so do the endurance winners.
 // Pure CSS, decorative only.
 import { computed } from 'vue'
-import { RANK_KEYS, SEASON_FINISH } from '../../ranks'
+import { isTitleFinish } from '../../pilotTitle'
+import { RANK_KEYS } from '../../ranks'
 import SeasonChampionAura from './SeasonChampionAura.vue'
 import { hopVars, seededRandom } from './sparks'
 
@@ -64,7 +66,7 @@ const glintRun = computed(() => {
 </script>
 
 <template>
-  <SeasonChampionAura v-if="rank === SEASON_FINISH" :size="size" />
+  <SeasonChampionAura v-if="isTitleFinish(rank)" :size="size" :title="rank" />
   <span v-else-if="level > 0" class="aura" :class="[`aura--${size}`, { 'aura--on-dark': onDark }]" :data-rank="rank" :style="{ '--aura-delay': delay }" aria-hidden="true">
     <span class="aura__rim"></span>
     <span v-if="level >= 3" class="aura__sheen"></span>
