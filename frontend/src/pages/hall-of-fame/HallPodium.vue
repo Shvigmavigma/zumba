@@ -12,8 +12,9 @@ import MedalPill from './MedalPill.vue'
 import { formatPilotNumber, pilotName, teamHref, teamShortName } from '../../pilotDisplay'
 import RankAura from '../../ui/rank/RankAura.vue'
 import RankScene from '../../ui/rank/RankScene.vue'
+import EnduranceBackdrop from '../../ui/rank/EnduranceBackdrop.vue'
 import SeasonChampionBackdrop from '../../ui/rank/SeasonChampionBackdrop.vue'
-import { SEASON_FINISH } from '../../ranks'
+import { ENDURANCE_FINISH, SEASON_FINISH, isTitleFinish } from '../../pilotTitle'
 import { HALL_MODE_MEDALS, HALL_MODE_RATING } from './hallRanking'
 import { useRanks } from '../../useRanks'
 
@@ -81,13 +82,15 @@ function gapOf(item) {
       <RouterLink
         v-tilt="6"
         class="podium__card"
-        :class="{ 'is-ranked': rankKey(entry.item) !== 'rookie', 'is-season ui-dark': rankKey(entry.item) === SEASON_FINISH }"
+        :class="{ 'is-ranked': rankKey(entry.item) !== 'rookie', 'is-title ui-dark': isTitleFinish(rankKey(entry.item)) }"
         :data-rank="rankKey(entry.item)"
+        :data-title="isTitleFinish(rankKey(entry.item)) ? rankKey(entry.item) : undefined"
         :to="linkOf(entry.item)"
         :aria-label="t('hallPage.podium.open', { name: nameOf(entry.item) })"
       >
         <span class="ui-glare" aria-hidden="true"></span>
         <SeasonChampionBackdrop v-if="rankKey(entry.item) === SEASON_FINISH" class="podium__scene" size="card" cx="50%" cy="34%" />
+        <EnduranceBackdrop v-else-if="rankKey(entry.item) === ENDURANCE_FINISH" class="podium__scene" size="card" cx="50%" cy="34%" />
         <template v-else-if="rankKey(entry.item) !== 'rookie'">
           <RankScene class="podium__scene" :rank="rankKey(entry.item)" size="card" :seed="entry.item.id" cx="50%" cy="34%" />
           <RankAura :rank="rankKey(entry.item)" size="lg" :seed="entry.item.id" glint />
@@ -219,11 +222,11 @@ function gapOf(item) {
   z-index: -1;
 }
 
-/* The season champion's plate: its backdrop paints the surface and the rim. */
-.podium__card.is-season {
+/* A title's plate (season champion, endurance winner): its backdrop paints the surface and the rim. */
+.podium__card.is-title {
   border-color: transparent;
-  background: #06070a;
-  box-shadow: var(--shadow-2), 0 24px 70px -22px rgba(245, 200, 76, 0.6);
+  background: var(--title-base);
+  box-shadow: var(--shadow-2), 0 24px 70px -22px rgba(var(--title-glow), 0.6);
 }
 
 /* The rank's own sheen replaces the leader's gold sweep. */

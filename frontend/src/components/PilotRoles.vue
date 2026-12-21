@@ -70,9 +70,16 @@ function modeOf(role) {
   vertical-align: middle;
 }
 
-/* Long role names shorten; the full name is in the tooltip. */
+/* A role name shows in full: on one line where there is room, on two in a
+   tight cell. Only a longer one is cut; the tooltip has it whole. */
 .pilot-role-text {
-  max-width: 13em;
+  display: -webkit-box;
+  max-width: min(100%, 24em);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  border-radius: 1em;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .pilot-role-image {

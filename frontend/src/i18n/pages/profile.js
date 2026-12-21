@@ -13,6 +13,10 @@ export default {
         pill: 'Чемпион сезона',
         note: 'Титул выигран в чемпионате, а не набран рейтингом RER. Такой на всю лигу один.'
       },
+      enduranceTitle: {
+        pill: 'Победитель endurance',
+        note: 'Четыре часа Спа со сменой пилотов. Победу взял весь экипаж.'
+      },
       licences: {
         title: 'Лицензии',
         hint: 'Лицензия зависит от рейтинга RER в каждом симуляторе и растёт вместе с ним.',
@@ -85,6 +89,10 @@ export default {
       seasonTitle: {
         pill: 'Season champion',
         note: 'A title won in the championship, not earned through the RER rating. There is only one in the league.'
+      },
+      enduranceTitle: {
+        pill: 'Endurance winner',
+        note: 'Four hours of Spa with driver changes. The whole crew took this win.'
       },
       licences: {
         title: 'Licences',

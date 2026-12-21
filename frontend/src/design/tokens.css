@@ -58,7 +58,7 @@
 :root,
 :root[data-theme='dark'],
 .ui-dark,
-.rank-surface[data-rank='season'] {
+.rank-surface:is([data-rank='season'], [data-rank='endurance']) {
   color-scheme: dark;
   --c-bg: #04060b;
   --c-bg-2: #070b14;
@@ -192,7 +192,7 @@
 }
 
 :root[data-season='winter']:is([data-palette='red'], [data-palette='xmas']):not([data-theme='light']),
-:root[data-season='winter']:is([data-palette='red'], [data-palette='xmas']) :is(.ui-dark, .rank-surface[data-rank='season']) {
+:root[data-season='winter']:is([data-palette='red'], [data-palette='xmas']) :is(.ui-dark, .rank-surface:is([data-rank='season'], [data-rank='endurance'])) {
   --c-bg: #060406;
   --c-bg-2: #0b0709;
   --c-surface: rgba(26, 17, 21, 0.66);
@@ -260,7 +260,7 @@
  * reads at 6.4:1 on dark and 6.1:1 on light.
  */
 :root[data-season='winter'][data-palette='xmas']:not([data-theme='light']),
-:root[data-season='winter'][data-palette='xmas'] :is(.ui-dark, .rank-surface[data-rank='season']) {
+:root[data-season='winter'][data-palette='xmas'] :is(.ui-dark, .rank-surface:is([data-rank='season'], [data-rank='endurance'])) {
   --bm-cyan: #2fa77a;
   --garland-wire: #4cc495;
   --c-line: rgba(255, 255, 255, 0.12);

@@ -10,11 +10,18 @@ import { roleList } from './pilotRoles.js'
 const EVENT = /bmrl\s+championship(?:\s+(?:\p{N}+|[ivx]+)(?![\p{L}\p{N}]))?/iu
 const WINNER_WORDS = new Set(['победитель', 'чемпион', 'winner', 'champion'])
 
+/**
+ * Whole words only: "championship" alone must not count as "champion".
+ * @param {string} name
+ * @returns {boolean}
+ */
+export function hasWinnerWord(name) {
+  return name.toLowerCase().split(/[^\p{L}\p{N}]+/u).some((word) => WINNER_WORDS.has(word))
+}
+
 function isSeasonTitle(role) {
   const name = String(role?.name || '')
-  if (!EVENT.test(name)) return false
-  // Whole words only: "championship" alone must not count as "champion".
-  return name.toLowerCase().split(/[^\p{L}\p{N}]+/u).some((word) => WINNER_WORDS.has(word))
+  return EVENT.test(name) && hasWinnerWord(name)
 }
 
 /**

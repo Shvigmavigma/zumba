@@ -3,12 +3,16 @@
 // bold, half-transparent "BMRL CHAMPION #1" drifting slowly, every other row
 // the opposite way. Shared by the champion's backdrop (banner, licences,
 // podium) and the finish laid over the champion's rows and cards in lists.
+// The endurance winners (enduranceWinner.js) have the same layers in their own
+// words and colours.
 // Fills its positioned parent from the centre; the parent clips it.
 import { computed } from 'vue'
 
 const props = defineProps({
   /** 'hero' for the profile banner, 'card' for licences and cards, 'row' for list rows. */
-  size: { type: String, default: 'hero' }
+  size: { type: String, default: 'hero' },
+  /** Whose title: 'season' or 'endurance'. */
+  title: { type: String, default: 'season' }
 })
 
 // rows: enough to cover the host once the block is tilted (a long list row
@@ -39,10 +43,10 @@ const rows = computed(() =>
 </script>
 
 <template>
-  <span class="layers" :class="`layers--${size}`" aria-hidden="true">
+  <span class="layers" :class="[`layers--${size}`, `layers--${title}`]" aria-hidden="true">
     <span v-for="(row, index) in rows" :key="index" class="layers__row" :class="{ 'is-down': row.down, 'is-outline': row.outline }">
       <span class="layers__track" :style="row.style">
-        <b v-for="phrase in layout.phrases * 2" :key="phrase">BMRL CHAMPION <i>#1</i></b>
+        <b v-for="phrase in layout.phrases * 2" :key="phrase"><template v-if="title === 'endurance'">ENDURANCE WINNER <i>4H</i></template><template v-else>BMRL CHAMPION <i>#1</i></template></b>
       </span>
     </span>
   </span>
@@ -53,6 +57,9 @@ const rows = computed(() =>
    zero-width anchor there, with its track running out both ways. */
 .layers {
   --row-size: 46px;
+  --accent: rgba(245, 200, 76, 0.2);
+  --outline: rgba(245, 200, 76, 0.17);
+  --accent-outline: rgba(255, 243, 196, 0.32);
   position: absolute;
   top: 50%;
   left: 50%;
@@ -64,12 +71,25 @@ const rows = computed(() =>
   transform: translateY(-50%) rotate(-14deg);
 }
 
+.layers--endurance {
+  --accent: rgba(255, 74, 61, 0.3);
+  --outline: rgba(111, 177, 255, 0.2);
+  --accent-outline: rgba(255, 120, 104, 0.4);
+}
+
 .layers--card {
   --row-size: 21px;
 }
 
 .layers--row {
   --row-size: 15px;
+}
+
+/* Under a row's small text the red and blue read louder than the gold. */
+.layers--row.layers--endurance {
+  --accent: rgba(255, 74, 61, 0.2);
+  --outline: rgba(111, 177, 255, 0.13);
+  --accent-outline: rgba(255, 120, 104, 0.26);
 }
 
 .layers__row {
@@ -104,7 +124,7 @@ const rows = computed(() =>
 }
 
 .layers__track i {
-  color: rgba(245, 200, 76, 0.2);
+  color: var(--accent);
   font-style: normal;
 }
 
@@ -113,13 +133,13 @@ const rows = computed(() =>
    The stroke is twice the visible width, its inner half is under the fill. */
 .is-outline .layers__track b {
   color: #000;
-  -webkit-text-stroke: 2px rgba(245, 200, 76, 0.17);
+  -webkit-text-stroke: 2px var(--outline);
   paint-order: stroke fill;
 }
 
 .is-outline .layers__track i {
   color: #000;
-  -webkit-text-stroke-color: rgba(255, 243, 196, 0.32);
+  -webkit-text-stroke-color: var(--accent-outline);
 }
 
 /* The track is two halves wide; between a quarter and three quarters of the

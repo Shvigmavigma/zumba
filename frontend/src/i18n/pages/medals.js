@@ -7,14 +7,15 @@ export default {
         f4_s2_champion: 'Чемпион F4 · Сезон 2',
         nascar_champion: 'Чемпион NASCAR',
         acc_s1_champion: 'Чемпион ACC · Сезон 1',
-        acc_s2_champion: 'Чемпион ACC · Сезон 2'
+        acc_s2_champion: 'Чемпион ACC · Сезон 2',
+        spa_4h_2026_winner: 'Победитель SPA 4H · 2026'
       },
       shelf: {
         title: 'Медали',
         awarded: 'Выдана {date}',
         emptyTitle: 'Медалей пока нет',
-        emptyHint: 'Их выдают за титулы в чемпионатах лиги.',
-        emptyOwn: 'Их выдают за титулы в чемпионатах лиги: выиграйте сезон, и медаль появится здесь.'
+        emptyHint: 'Их выдают за титулы в чемпионатах и победы в особых гонках лиги.',
+        emptyOwn: 'Их выдают за титулы в чемпионатах и победы в особых гонках лиги: выиграйте, и медаль появится здесь.'
       },
       admin: {
         title: 'Медали',
@@ -41,14 +42,15 @@ export default {
         f4_s2_champion: 'F4 Champion · Season 2',
         nascar_champion: 'NASCAR Champion',
         acc_s1_champion: 'ACC Champion · Season 1',
-        acc_s2_champion: 'ACC Champion · Season 2'
+        acc_s2_champion: 'ACC Champion · Season 2',
+        spa_4h_2026_winner: 'SPA 4H Winner · 2026'
       },
       shelf: {
         title: 'Medals',
         awarded: 'Awarded {date}',
         emptyTitle: 'No medals yet',
-        emptyHint: 'They are awarded for titles in the league’s championships.',
-        emptyOwn: 'They are awarded for titles in the league’s championships: win a season and a medal will show here.'
+        emptyHint: 'They are awarded for championship titles and for winning the league’s special races.',
+        emptyOwn: 'They are awarded for championship titles and for winning the league’s special races: win one and a medal will show here.'
       },
       admin: {
         title: 'Medals',

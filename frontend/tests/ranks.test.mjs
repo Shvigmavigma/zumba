@@ -4,7 +4,8 @@ import test from 'node:test'
 
 // ranks.js imports './pilotDisplay' without an extension, as Vite allows.
 register('./helpers/resolveJs.mjs', import.meta.url)
-const { SEASON_FINISH, finishOf, finishOfRating, isRerExcluded, overallRank, rankFor, rankLadder } = await import('../src/ranks.js')
+const { finishOf, finishOfRating, isRerExcluded, overallRank, rankFor, rankLadder } = await import('../src/ranks.js')
+const { SEASON_FINISH } = await import('../src/pilotTitle.js')
 
 test('ratings map onto the seven ranks of the default tiers', () => {
   assert.equal(rankFor(1000).key, 'rookie')
@@ -72,4 +73,5 @@ test('a result row is finished by its roles first, then by its rating', () => {
   assert.equal(finishOfRating(4600, [{ id: 10, name: 'Победитель BMRL CHAMPIONSHIP 1' }]), SEASON_FINISH)
   assert.equal(finishOfRating(4600, [{ id: 2, name: 'Победитель Nascar' }]), 'gold')
   assert.equal(finishOfRating(4600, undefined), 'gold')
+  assert.equal(finishOfRating(4600, [{ id: 3, name: 'Победитель SPA 4H 2026' }]), 'endurance')
 })

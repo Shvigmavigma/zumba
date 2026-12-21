@@ -78,6 +78,7 @@ class MedalCode(StrEnum):
     nascar_champion = "nascar_champion"
     acc_s1_champion = "acc_s1_champion"
     acc_s2_champion = "acc_s2_champion"
+    spa_4h_2026_winner = "spa_4h_2026_winner"
 
 
 class UserStatus(StrEnum):
