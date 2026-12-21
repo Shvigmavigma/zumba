@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formatPilotNumber } from '../../../pilotDisplay'
 import messages from '../copy'
@@ -53,9 +53,12 @@ const points = ratings.map((v, i) => [i * WIDTH / (ratings.length - 1), top > lo
 const path = points.map(([x, y], i) => (i ? 'L' : 'M') + x + ' ' + y).join(' ')
 const place = ([x, y]) => `translate(${x / WIDTH * 100}%, ${y / HEIGHT * 100}%)`
 
+// The slide is built ahead and stays, so its scripted parts follow what is on screen.
+const shown = inject('shown', ref(true))
 let run
-onMounted(async () => {
-  if (runner.value && motion.value) {
+function race() {
+  run?.cancel()
+  if (shown.value && runner.value && motion.value) {
     const steps = [0]
     points.forEach((p, i) => { if (i) steps.push(steps[i - 1] + Math.hypot(p[0] - points[i - 1][0], p[1] - points[i - 1][1])) })
     run = runner.value.animate([
@@ -63,7 +66,11 @@ onMounted(async () => {
       { transform: place(points.at(-1)), offset: 1 }
     ], { duration: 5600, delay: 2200, iterations: Infinity })
   }
-  if (props.kind !== 'title') return
+}
+let drawn = false
+async function draw() {
+  if (props.kind !== 'title' || drawn || !shown.value) return
+  drawn = true
   try {
     const card = await props.getCard()
     // Every colour layer of the screen needs its own copy of the poster.
@@ -76,7 +83,11 @@ onMounted(async () => {
     // The title stays readable and the download button retries the render.
     if (poster.value) poster.value.hidden = true
   }
-})
+}
+onMounted(() => watch(shown, () => {
+  race()
+  draw()
+}, { immediate: true, flush: 'post' }))
 onUnmounted(() => run?.cancel())
 </script>
 

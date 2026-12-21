@@ -10,8 +10,7 @@ import { createCard } from './card'
 import { cover, covered, drop, open } from './curtain'
 import { BLUE, WHITE, between, scenes } from './looks'
 import League from './League.vue'
-import Page from './Page.vue'
-import Screen from './Screen.vue'
+import Story from './Story.vue'
 import { useSweep } from './sweep'
 
 const props = defineProps({ look: { type: String, required: true } })
@@ -20,7 +19,8 @@ const wrapped = useWrapped()
 const root = ref(null)
 const getCard = cardCache(() => createCard(props.look, wrapped.data, t, locale.value))
 const story = computed(() => scenes(props.look, wrapped.slides))
-const { panes, moving } = useSweep(root, () => wrapped.index, motion)
+const { panes, kept, moving, rushed } = useSweep(root, () => wrapped.index, motion, () => wrapped.data ? wrapped.slides.length : 0)
+const below = i => panes.value[panes.value.indexOf(i) - 1]
 usePauseWhenHidden()
 
 // The poster of the last slide is drawn while the slide before it rests, not during the move.
@@ -86,15 +86,11 @@ watch(() => wrapped.index, () => {
     </section>
     <League v-else-if="!wrapped.id" :data="wrapped.data" :look="look" :arrived="arrived" />
     <div v-else class="stage" @touchstart.passive="wrapped.touchstart" @touchend.passive="wrapped.touchend">
-      <div v-for="(i, n) in panes" :key="i" class="pane" :class="{ moving: moving.includes(i), early: i === early }" :data-slide="i" :inert="i !== wrapped.index">
+      <div v-for="i in kept" v-show="panes.includes(i)" :key="i" class="pane" :class="{ moving: moving.includes(i), rushed: rushed.includes(i), early: i === early }" :data-slide="i" :inert="i !== wrapped.index">
         <div class="sweep">
-          <i class="lead" aria-hidden="true" :style="look === 'slash' && n ? { background: between(story[panes[n - 1]].ground.bg, story[i].ground.bg) } : undefined"></i>
+          <i class="lead" aria-hidden="true" :style="look === 'slash' && below(i) >= 0 ? { background: between(story[below(i)].ground.bg, story[i].ground.bg) } : undefined"></i>
           <div class="window"><div class="plate">
-            <Screen :scene="story[i]">
-              <template #default="{ logo }">
-                <Page :kind="wrapped.slides[i]" :look="look" :logo="logo" :get-card="getCard" />
-              </template>
-            </Screen>
+            <Story :scene="story[i]" :kind="wrapped.slides[i]" :look="look" :get-card="getCard" :shown="panes.includes(i)" />
           </div></div>
         </div>
       </div>
@@ -118,6 +114,9 @@ watch(() => wrapped.index, () => {
 .sweep { --lean: 23.4cqh; position: absolute; inset: 0 calc(var(--lean) * -1); }
 .window { position: absolute; inset: 0; }
 .plate { position: absolute; inset: 0; }
+/* With several slides on the move Firefox draws an animated stripe a frame behind its slide.
+   So when slides are flicked through, they come with the stripe in place, and it sways at rest. */
+.rushed :deep(.cut), .rushed :deep(.cut > .layer) { animation-duration: 0s, 4.5s; animation-delay: 0s, 1.6s; }
 .moving .window { overflow: hidden; }
 .moving :is(.sweep, .plate) { will-change: transform; }
 .plate > :deep(.layer) { inset-inline: var(--lean); }

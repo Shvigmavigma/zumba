@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { motion } from './motion'
 
@@ -8,9 +8,12 @@ const { locale } = useI18n()
 const format = computed(() => new Intl.NumberFormat(locale.value))
 const shown = ref(props.value)
 const landed = ref(false)
+// A kept slide counts again each time it comes on screen.
+const visible = inject('shown', ref(true))
 
 onMounted(() => {
-  watch(motion, (enabled, _, cleanup) => {
+  watch([motion, visible], ([enabled, on], _, cleanup) => {
+    if (!on) return
     landed.value = false
     if (!enabled) {
       shown.value = props.value
