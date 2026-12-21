@@ -205,17 +205,22 @@ export function useRaceResults({ race, participants, penalties, raceAssets, resu
     return row?.crew_id !== null && row?.crew_id !== undefined && Array.isArray(row?.drivers)
   }
 
-  /** The drivers of a crew row with the rating each of them got for the crew's place. */
-  function crewDriversLabel(row) {
-    return row.drivers
-      .map((driver) => {
-        const name = personName(driver, driver.driver_name || `${t('roles.pilot')} ${driver.user_id || ''}`.trim())
-        const delta = Number(driver.rating_delta)
-        return Number.isFinite(delta) && driver.rating_delta !== undefined && driver.rating_delta !== null
-          ? `${name} ${delta > 0 ? '+' : ''}${Math.round(delta)}`
-          : name
-      })
-      .join(' · ')
+  /** The drivers of a crew row with their face and the rating each got for the crew's place. */
+  function crewDrivers(row) {
+    return row.drivers.map((driver, index) => {
+      const participant = participantById(driver.user_id)
+      const delta = driver.rating_delta === undefined || driver.rating_delta === null ? NaN : Number(driver.rating_delta)
+      const rounded = Math.round(delta)
+      return {
+        key: driver.user_id || driver.player_id || index,
+        pilotId: resultPilotId(driver),
+        name: personName(driver, driver.driver_name || `${t('roles.pilot')} ${driver.user_id || ''}`.trim()),
+        avatar: participant?.avatar_url || driver.avatar_url || '',
+        color: participant?.avatar_color || driver.avatar_color || '#2563eb',
+        delta: Number.isFinite(delta) ? `${rounded > 0 ? '+' : ''}${rounded}` : '',
+        deltaTone: delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat'
+      }
+    })
   }
 
   function resultPilotName(row) {
@@ -226,7 +231,7 @@ export function useRaceResults({ race, participants, penalties, raceAssets, resu
   }
 
   function resultPilotSubtitle(row) {
-    if (isCrewRow(row)) return `#${formatPilotNumber(row.race_number)} · ${crewDriversLabel(row)}`
+    if (isCrewRow(row)) return `#${formatPilotNumber(row.race_number)}`
     const participant = participantById(row.user_id)
     if (participant) return participantSubtitle(participant)
     const number = row.race_number ?? row.pilot_number
@@ -320,7 +325,8 @@ export function useRaceResults({ race, participants, penalties, raceAssets, resu
       gap: resultGap(row),
       isDnf: resultIsDidNotFinish(row, resultFinishMs(row)),
       isMe: Boolean(state.user) && (Number(row.user_id) === Number(state.user.id) || (isCrewRow(row) && row.drivers.some((driver) => Number(driver.user_id) === Number(state.user.id)))),
-      isCrew: isCrewRow(row)
+      isCrew: isCrewRow(row),
+      drivers: isCrewRow(row) ? crewDrivers(row) : []
     }
   }
 

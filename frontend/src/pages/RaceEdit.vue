@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { api } from '../api'
+import { CREW_MAX_PILOTS } from '../crews'
 import { gameOptions } from '../i18nLabels'
 import ZonedTimeNote from '../ui/ZonedTimeNote.vue'
 import { activeTimeZone, dateTimeToIso, timeZoneLabel, toDateTimeInput } from '../timezone'
@@ -355,7 +356,7 @@ onMounted(async () => {
         </label>
         <label v-if="raceFormat === 'crew'" class="field">
           <span>{{ t('crews.format.maxPilots') }}</span>
-          <input v-model.number="form.crew_max_pilots" type="number" min="1" max="20" step="1" required />
+          <input v-model.number="form.crew_max_pilots" type="number" min="1" :max="CREW_MAX_PILOTS" step="1" required />
         </label>
       </div>
       <p v-if="raceFormat === 'crew'" class="muted">{{ t('crews.format.crewHint') }}</p>

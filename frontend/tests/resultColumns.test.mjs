@@ -30,3 +30,9 @@ test('a column of the whole table only is told from one that is always there', (
   assert.equal(isExtraColumn('qualification', 'car'), true)
   assert.equal(isExtraColumn('qualification', 'gap'), false)
 })
+
+test('a crew race has no rating column: each driver shows their own change by name', () => {
+  assert.equal(resultColumns('race', { crews: true }).includes('delta'), false)
+  assert.equal(resultColumns('race', { crews: true, detailed: true }).includes('delta'), false)
+  assert.equal(resultColumns('race').includes('delta'), true)
+})

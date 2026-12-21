@@ -3,6 +3,8 @@
 // plinth. Steps rise in ceremony order (third, second, then the winner).
 import { useI18n } from 'vue-i18n'
 import { Timer } from 'lucide-vue-next'
+import CrewAvatars from '../../components/crews/CrewAvatars.vue'
+import CrewDriverList from '../../components/crews/CrewDriverList.vue'
 import LicenseBadge from '../../components/LicenseBadge.vue'
 import PilotRoles from '../../components/PilotRoles.vue'
 import UserAvatar from '../../components/UserAvatar.vue'
@@ -41,7 +43,8 @@ const CEREMONY_DELAY = [320, 160, 0]
           </span>
         </header>
 
-        <UserAvatar class="step__avatar rank-avatar" :data-rank="rankOfRow(row)" :src="row.avatar" :color="row.color" :label="row.name" />
+        <CrewAvatars v-if="row.drivers.length" class="step__crew" :drivers="row.drivers" />
+        <UserAvatar v-else class="step__avatar rank-avatar" :data-rank="rankOfRow(row)" :src="row.avatar" :color="row.color" :label="row.name" />
 
         <div class="step__id">
           <RouterLink v-if="row.pilotId" class="step__name rank-name" :data-rank="rankOfRow(row)" :to="`/pilots/${row.pilotId}`">{{ row.name }}</RouterLink>
@@ -51,6 +54,7 @@ const CEREMONY_DELAY = [320, 160, 0]
             <PilotRoles :roles="row.roles" />
           </span>
           <span class="step__sub">{{ row.subtitle }}</span>
+          <CrewDriverList v-if="row.drivers.length" class="step__drivers" :drivers="row.drivers" />
         </div>
 
         <strong class="step__time ui-num" :class="{ 'is-dnf': row.isDnf }">{{ row.mainTime }}</strong>
@@ -183,6 +187,21 @@ const CEREMONY_DELAY = [320, 160, 0]
 .is-p1 .step__avatar {
   width: 78px;
   height: 78px;
+}
+
+.step__crew {
+  --crew-face: 56px;
+  --crew-ring: var(--medal);
+}
+
+.is-p1 .step__crew {
+  --crew-face: 64px;
+}
+
+.step__drivers {
+  --crew-align: center;
+  color: var(--c-text-2);
+  font-size: 12.5px;
 }
 
 .step__id {
@@ -376,6 +395,22 @@ a.step__name:hover {
 
   .step__badges {
     justify-content: flex-start;
+  }
+
+  /* A crew keeps its faces on a phone: they are who the card is about. */
+  .step__crew,
+  .is-p1 .step__crew {
+    --crew-face: 40px;
+    grid-column: 2 / -1;
+    justify-self: start;
+  }
+
+  .step__drivers {
+    --crew-align: flex-start;
+  }
+
+  .step:has(.step__crew) .step__plinth {
+    grid-row: 1 / span 4;
   }
 
   .step__delta {

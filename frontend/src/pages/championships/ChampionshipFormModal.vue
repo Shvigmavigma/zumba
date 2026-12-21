@@ -8,6 +8,7 @@ import { AlertTriangle, Plus, Trash2, X } from 'lucide-vue-next'
 import FormField from '../../ui/FormField.vue'
 import SwitchToggle from '../../ui/SwitchToggle.vue'
 import ZonedTimeNote from '../../ui/ZonedTimeNote.vue'
+import { CREW_MAX_PILOTS } from '../../crews'
 import { timeZoneLabel } from '../../timezone'
 import StageFields from './StageFields.vue'
 import { useFieldModels } from './fieldModels'
@@ -58,7 +59,7 @@ watch(() => form.value.is_team_event, (value) => {
 
 function setCrewMax(value) {
   const number = Number(value)
-  form.value = { ...form.value, crew_max_pilots: Number.isInteger(number) && number >= 1 ? Math.min(number, 20) : null }
+  form.value = { ...form.value, crew_max_pilots: Number.isInteger(number) && number >= 1 ? Math.min(number, CREW_MAX_PILOTS) : null }
 }
 
 function setDateChoice(key, value) {
@@ -187,7 +188,7 @@ watch(() => props.open, async (open) => {
               <SwitchToggle v-model="fields.is_team_event" :label="t('champPage.form.teamChampionship')" :hint="t('champPage.form.teamHint')" />
               <SwitchToggle v-model="crewEnabled" :label="t('crews.format.crewChampionship')" :hint="t('crews.format.crewChampionshipHint')" />
               <FormField v-if="form.is_crew_event" :label="t('crews.format.maxPilots')" required>
-                <template #default="{ id }"><input :id="id" class="ui-input" type="number" min="1" max="20" step="1" required :value="form.crew_max_pilots" @input="setCrewMax($event.target.value)" /></template>
+                <template #default="{ id }"><input :id="id" class="ui-input" type="number" min="1" :max="CREW_MAX_PILOTS" step="1" required :value="form.crew_max_pilots" @input="setCrewMax($event.target.value)" /></template>
               </FormField>
               <SwitchToggle v-model="fields.is_published" :label="t('championships.published')" :hint="t('champPage.form.publishHint')" />
             </div>
