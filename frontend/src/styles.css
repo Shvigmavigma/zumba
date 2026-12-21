@@ -10568,9 +10568,19 @@ body,
   align-items: start;
 }
 
+.admin-pilot-role-game {
+  padding: 1px 7px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: var(--small-text-size);
+  font-weight: 700;
+}
+
 .admin-pilot-role-create {
   display: grid;
-  grid-template-columns: minmax(180px, 1fr) minmax(170px, .85fr) minmax(220px, 1fr) auto auto;
+  /* The image field comes and goes with the display mode. */
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   align-items: end;
   gap: 12px;
   margin-block: 14px 18px;

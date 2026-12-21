@@ -22,7 +22,8 @@ export const MEDAL_BOXES = {
   nascar_champion: box(320 / 603, 0.982, 0.42),
   acc_s1_champion: box(320 / 666, 0.986, 0.43),
   acc_s2_champion: box(320 / 666, 0.986, 0.43),
-  spa_4h_2026_winner: box(320 / 588, 1, 0.41)
+  spa_4h_2026_winner: box(320 / 588, 1, 0.41),
+  le_mans_2_4h_winner: box(320 / 580, 1, 0.41)
 }
 
 const picture = (code, load) => defineAsyncComponent(() =>
@@ -34,7 +35,8 @@ export const MEDALS = {
   nascar_champion: picture('nascar_champion', () => import('./pictures/nascar.webp')),
   acc_s1_champion: picture('acc_s1_champion', () => import('./pictures/acc-s1.webp')),
   acc_s2_champion: picture('acc_s2_champion', () => import('./pictures/acc-s2.webp')),
-  spa_4h_2026_winner: picture('spa_4h_2026_winner', () => import('./pictures/spa-4h.webp'))
+  spa_4h_2026_winner: picture('spa_4h_2026_winner', () => import('./pictures/spa-4h.webp')),
+  le_mans_2_4h_winner: picture('le_mans_2_4h_winner', () => import('./pictures/le-mans-2-4h.webp'))
 }
 
 export const MEDAL_CODES = Object.keys(MEDALS)

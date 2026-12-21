@@ -8,7 +8,8 @@ export default {
         nascar_champion: 'Чемпион NASCAR',
         acc_s1_champion: 'Чемпион ACC · Сезон 1',
         acc_s2_champion: 'Чемпион ACC · Сезон 2',
-        spa_4h_2026_winner: 'Победитель SPA 4H · 2026'
+        spa_4h_2026_winner: 'Победитель SPA 4H · 2026',
+        le_mans_2_4h_winner: 'Победитель «2,4 часа Ле-Мана»'
       },
       shelf: {
         title: 'Медали',
@@ -43,7 +44,8 @@ export default {
         nascar_champion: 'NASCAR Champion',
         acc_s1_champion: 'ACC Champion · Season 1',
         acc_s2_champion: 'ACC Champion · Season 2',
-        spa_4h_2026_winner: 'SPA 4H Winner · 2026'
+        spa_4h_2026_winner: 'SPA 4H Winner · 2026',
+        le_mans_2_4h_winner: '2.4 Hours of Le Mans Winner'
       },
       shelf: {
         title: 'Medals',

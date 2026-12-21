@@ -5,7 +5,8 @@
 // security foil grows brighter and the rim livelier with every tier.
 // The season champion's licences (seasonChampion.js) are printed on the title
 // plate instead; the RER tier at the bottom stays, it is a different thing.
-// The endurance winners' (enduranceWinner.js) are printed on theirs.
+// The endurance winners' (enduranceWinner.js) are printed on theirs. Only the
+// licence of the simulator a title was won in carries it.
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Crown, Timer } from 'lucide-vue-next'
@@ -36,7 +37,7 @@ const GAME_NAMES = { ACC: 'Assetto Corsa Competizione', AC: 'Assetto Corsa', iRa
 const name = computed(() => pilotName(props.pilot, props.pilot.login))
 const rank = computed(() => rankFor(props.rating, state.licenseTiers || DEFAULT_LICENSE_TIERS))
 const seed = computed(() => [...props.game].reduce((sum, char) => sum + char.charCodeAt(0), 0))
-const title = computed(() => pilotTitle(props.pilot))
+const title = computed(() => pilotTitle(props.pilot, props.game))
 const endurance = computed(() => title.value?.finish === ENDURANCE_FINISH)
 </script>
 

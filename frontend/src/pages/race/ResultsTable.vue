@@ -19,6 +19,8 @@ import { isExtraColumn, resultColumns } from './resultColumns'
 
 const props = defineProps({
   rows: { type: Array, default: () => [] },
+  /** The race's simulator: only the titles won in it are shown. */
+  game: { type: String, default: 'ACC' },
   mode: { type: String, default: 'race' },
   showQualiColumn: { type: Boolean, default: false },
   /** Every column the table has, not only the ones that fit at a glance. */
@@ -28,7 +30,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['open-penalty'])
 const { t } = useI18n()
-const { rankOfRating } = useRanks()
+const { rankOfRating } = useRanks(() => props.game)
 const rankOfRow = (row) => rankOfRating(row.ratingValue, row.roles)
 
 const columns = computed(() => resultColumns(props.mode, { detailed: props.detailed, hasQuali: props.showQualiColumn, crews: props.rows.length > 0 && props.rows.every((row) => row.isCrew) }))

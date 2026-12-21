@@ -24,6 +24,7 @@ from app.models import (
     TeamApplicationStatus,
     UserStatus,
 )
+from app.pilot_roles import CARD_LOOK_PATTERN
 
 def _as_utc(value: datetime) -> datetime:
     """Every timestamp in and out of the API is an aware UTC instant.
@@ -84,6 +85,10 @@ class PilotRoleRead(BaseModel):
     border_color: str = Field(default="#2563eb", pattern=r"^#[0-9A-Fa-f]{6}$")
     created_at: UtcDateTime
     updated_at: UtcDateTime
+    # The simulator the title was won in, when an administrator set it.
+    game: str | None = None
+    # The pilot's choice of card: True on the chosen role, False on all when they chose their rank.
+    on_card: bool | None = None
 
     model_config = {"from_attributes": True}
 
@@ -92,6 +97,7 @@ class PilotRoleCreate(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     display_mode: PilotRoleDisplayMode = PilotRoleDisplayMode.text
     border_color: str = Field(default="#2563eb", pattern=r"^#[0-9A-Fa-f]{6}$")
+    game: GameCode | None = None
 
     @field_validator("name")
     @classmethod
@@ -106,6 +112,7 @@ class PilotRoleUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=80)
     display_mode: PilotRoleDisplayMode | None = None
     border_color: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}$")
+    game: GameCode | None = None
 
     @field_validator("name")
     @classmethod
@@ -239,6 +246,7 @@ class UserPrivate(UserPublic):
     pending_profile_changes: dict | None = None
     last_rejection: UserRejectionRead | None = None
     show_pilot_roles: bool = True
+    card_look: str | None = None
     data_processing_consent_version: str | None = None
     data_processing_consent_at: UtcDateTime | None = None
     terms_version: str | None = None
@@ -333,6 +341,7 @@ class UserUpdate(BaseModel):
     discord: str | None = Field(default=None, max_length=100)
     avatar_color: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}$")
     show_pilot_roles: bool | None = None
+    card_look: str | None = Field(default=None, pattern=CARD_LOOK_PATTERN)
     games: list[GameCode] | None = Field(default=None, min_length=1, max_length=4)
     favorite_car: str | None = Field(default=None, max_length=80)
 

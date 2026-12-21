@@ -6,6 +6,9 @@
 
 import { roleList } from './pilotRoles.js'
 
+/** The simulator of a BMRL Championship, unless its role names another (`game`, set by an administrator). */
+export const SEASON_GAME = 'ACC'
+
 // The name plus its edition, if any: a number or a roman numeral as a whole word.
 const EVENT = /bmrl\s+championship(?:\s+(?:\p{N}+|[ivx]+)(?![\p{L}\p{N}]))?/iu
 const WINNER_WORDS = new Set(['победитель', 'чемпион', 'winner', 'champion'])
@@ -19,7 +22,8 @@ export function hasWinnerWord(name) {
   return name.toLowerCase().split(/[^\p{L}\p{N}]+/u).some((word) => WINNER_WORDS.has(word))
 }
 
-function isSeasonTitle(role) {
+/** @param {{ name?: string } | null | undefined} role */
+export function isSeasonTitle(role) {
   const name = String(role?.name || '')
   return EVENT.test(name) && hasWinnerWord(name)
 }

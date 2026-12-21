@@ -8,13 +8,16 @@ import { roleList } from './pilotRoles.js'
 import { hasWinnerWord } from './seasonChampion.js'
 
 export const ENDURANCE_EVENT = 'SPA 4H 2026'
+/** The simulator the race was driven in, unless the role names another (`game`, set by an administrator). */
+export const ENDURANCE_GAME = 'AC'
 
 // Typed by hand in the admin panel, so a Cyrillic "Спа", "4Н" or "4 часа" counts too.
 const TRACK = /(?<![\p{L}\p{N}])(?:spa|спа)(?![\p{L}\p{N}])/iu
 const HOURS = /(?<![\p{L}\p{N}])4\s*(?:h|hours|н|ч|часа)(?![\p{L}\p{N}])/iu
 const YEAR = /(?<!\p{N})20\d\d(?!\p{N})/u
 
-function isEnduranceTitle(role) {
+/** @param {{ name?: string } | null | undefined} role */
+export function isEnduranceTitle(role) {
   const name = String(role?.name || '')
   if (!TRACK.test(name) || !HOURS.test(name) || !hasWinnerWord(name)) return false
   // Another year's race is another title; without a year it is this one.

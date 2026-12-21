@@ -34,7 +34,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['remove', 'assign-numbers'])
 const { t } = useI18n()
-const { rankOf } = useRanks()
+const { rankOf } = useRanks(() => props.game)
 
 const expanded = ref(false)
 const search = ref('')
@@ -137,7 +137,7 @@ watch(visible, () => {
                 <strong>{{ item.team_name }} <span v-if="item.team_abbreviation" class="ui-faint">({{ item.team_abbreviation }})</span></strong>
                 <ol class="team__drivers">
                   <li v-for="(driver, order) in item.drivers || []" :key="driver.user_id || order">
-                    <b class="ui-num">{{ order + 1 }}</b>{{ name(driver) }}<PilotRoles :roles="driver.pilot_roles" />
+                    <b class="ui-num">{{ order + 1 }}</b>{{ name(driver) }}<PilotRoles :roles="driver.pilot_roles" :limit="1" />
                   </li>
                 </ol>
                 <span class="team__car"><Car :size="14" />{{ item.car_model }}</span>
@@ -178,9 +178,10 @@ watch(visible, () => {
               </div>
               <div class="pc__badges">
                 <LicenseBadge :user="item" :game="game" />
-                <PilotRoles :roles="item.pilot_roles" />
                 <RouterLink v-if="team(item) && item.team_id" class="ui-chip pc__team" :to="teamHref(item.team_id)">{{ team(item) }}</RouterLink>
                 <span v-else-if="team(item)" class="ui-chip pc__team">{{ team(item) }}</span>
+                <!-- One role, the rest behind "+N": a card is too narrow for two long names. -->
+                <PilotRoles :roles="item.pilot_roles" :limit="1" />
               </div>
               <dl class="pc__stats">
                 <div><dt>RER</dt><dd class="ui-num">{{ formatRating(ratingForGame(item, game)) }}</dd></div>
@@ -470,6 +471,15 @@ a.pc__name:hover {
 
 .pc__badges :deep(.pilot-roles) {
   margin-inline-start: 0;
+}
+
+/* Folded, the role and its "+N" share one line, so cards in a row match. */
+.pc__badges :deep(.pilot-roles:not(.is-expanded)) {
+  flex-wrap: nowrap;
+}
+
+.pc__badges :deep(.pilot-roles__toggle) {
+  flex: 0 0 auto;
 }
 
 .pc__team {

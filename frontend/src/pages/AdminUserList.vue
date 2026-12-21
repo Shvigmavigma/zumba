@@ -20,6 +20,7 @@ import RaceAssetsEditor from '../components/RaceAssetsEditor.vue'
 import UserAvatar from '../components/UserAvatar.vue'
 import { countryOptionsWithCurrent } from '../countries'
 import { gameOptions, roleLabel, statusLabel } from '../i18nLabels'
+import { titleGame } from '../pilotTitle'
 import { isGifFile } from '../media'
 import { setLicenseTiers } from '../licenseSettings'
 import { DEFAULT_LICENSE_TIERS, formatPilotNumber, formatRating, licenseBadgeStyle, normalizeLicenseTiers, ratingForGame, teamShortName } from '../pilotDisplay'
@@ -256,7 +257,7 @@ const steamBlacklistImporting = ref(false)
 const steamBlacklistSaved = ref(false)
 const steamBlacklistRowSaving = ref({})
 const pilotRoles = ref([])
-const pilotRoleForm = ref({ name: '', display_mode: 'text', border_color: '#2563eb' })
+const pilotRoleForm = ref({ name: '', display_mode: 'text', border_color: '#2563eb', game: '' })
 const pilotRoleImageFile = ref(null)
 const pilotRoleImagePreview = ref('')
 const pilotRoleCropper = ref(null)
@@ -266,7 +267,7 @@ const pilotRoleDialogUser = ref(null)
 const pilotRoleSelection = ref([])
 const pilotRoleAssignSaving = ref(false)
 const pilotRoleEditDialog = ref(null)
-const pilotRoleEditForm = ref({ name: '', display_mode: 'text', border_color: '#2563eb' })
+const pilotRoleEditForm = ref({ name: '', display_mode: 'text', border_color: '#2563eb', game: '' })
 const pilotRoleEditFile = ref(null)
 const pilotRoleEditPreview = ref('')
 const pilotRoleEditCropper = ref(null)
@@ -1575,6 +1576,12 @@ function pilotRoleModeLabel(mode) {
   }[mode] || t('adminUsers.roleTextMode')
 }
 
+/** What an unset game means for a role of this name: a title has a simulator of its own, any other role needs none. */
+function roleGameDefault(name) {
+  const game = titleGame({ name })
+  return game ? t('adminUsers.roleGameDefault', { game }) : t('adminUsers.roleGameNone')
+}
+
 async function createPilotRole() {
   const name = String(pilotRoleForm.value.name || '').trim()
   if (!name) return
@@ -1591,7 +1598,8 @@ async function createPilotRole() {
       body: {
         name,
         display_mode: displayMode,
-        border_color: pilotRoleForm.value.border_color || '#2563eb'
+        border_color: pilotRoleForm.value.border_color || '#2563eb',
+        game: pilotRoleForm.value.game || null
       }
     })
     if (pilotRoleImageFile.value && displayMode !== 'text') {
@@ -1600,7 +1608,7 @@ async function createPilotRole() {
       role = await api(`/users/admin/pilot-roles/${role.id}/image`, { method: 'POST', body })
     }
     pilotRoles.value = [...pilotRoles.value.filter((item) => item.id !== role.id), role].sort((left, right) => left.name.localeCompare(right.name))
-    pilotRoleForm.value = { name: '', display_mode: 'text', border_color: '#2563eb' }
+    pilotRoleForm.value = { name: '', display_mode: 'text', border_color: '#2563eb', game: '' }
     pilotRoleImageFile.value = null
     revokePilotRolePreview()
   } catch (err) {
@@ -1615,7 +1623,8 @@ function openPilotRoleEditor(role) {
   pilotRoleEditForm.value = {
     name: role.name || '',
     display_mode: role.display_mode || (role.image_url ? 'text_image' : 'text'),
-    border_color: role.border_color || '#2563eb'
+    border_color: role.border_color || '#2563eb',
+    game: role.game || ''
   }
   pilotRoleEditFile.value = null
   revokePilotRoleEditPreview()
@@ -1666,7 +1675,8 @@ async function savePilotRoleEdit() {
       body: {
         name,
         display_mode: displayMode,
-        border_color: pilotRoleEditForm.value.border_color || '#2563eb'
+        border_color: pilotRoleEditForm.value.border_color || '#2563eb',
+        game: pilotRoleEditForm.value.game || null
       }
     })
     if (pilotRoleEditFile.value && displayMode !== 'text') {
@@ -1956,6 +1966,13 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
             <form class="admin-pilot-role-create" @submit.prevent="createPilotRole">
               <label class="field"><span>{{ t('adminUsers.roleName') }}</span><input v-model="pilotRoleForm.name" maxlength="80" :placeholder="t('adminUsers.roleNamePlaceholder')" required /></label>
               <label class="field admin-pilot-role-type"><span>{{ t('adminUsers.roleDisplayMode') }}</span><select v-model="pilotRoleForm.display_mode"><option value="text">{{ t('adminUsers.roleTextMode') }}</option><option value="text_image">{{ t('adminUsers.roleTextImageMode') }}</option><option value="image">{{ t('adminUsers.roleImageMode') }}</option></select></label>
+              <label class="field">
+                <span>{{ t('adminUsers.roleGame') }}</span>
+                <select v-model="pilotRoleForm.game" :title="t('adminUsers.roleGameHint')">
+                  <option value="">{{ roleGameDefault(pilotRoleForm.name) }}</option>
+                  <option v-for="option in gameOptions(t)" :key="option.value" :value="option.value">{{ option.label }}</option>
+                </select>
+              </label>
               <label v-if="pilotRoleForm.display_mode !== 'text'" class="field admin-pilot-role-image-field">
                 <span>{{ t('adminUsers.roleImage') }}</span>
                 <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" aria-describedby="pilot-role-image-hint" @change="setPilotRoleFile" />
@@ -1969,6 +1986,7 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
               <div v-for="role in pilotRoles" :key="role.id" class="admin-pilot-role-row">
                 <PilotRoles :roles="[role]" />
                 <span class="muted">{{ pilotRoleModeLabel(role.display_mode || (role.image_url ? 'text_image' : 'text')) }}</span>
+                <span v-if="titleGame(role)" class="admin-pilot-role-game" :title="t('adminUsers.roleGame')">{{ titleGame(role) }}</span>
                 <span v-if="role.display_mode !== 'image'" class="admin-pilot-role-color-swatch" :style="{ backgroundColor: role.border_color || 'var(--primary)' }" :title="role.border_color || t('adminUsers.roleBorderColor')" aria-hidden="true"></span>
                 <button class="icon-button" type="button" :disabled="pilotRoleEditSaving" :title="t('adminUsers.editRole')" :aria-label="t('adminUsers.editRole')" @click="openPilotRoleEditor(role)"><Edit3 :size="16" /></button>
                 <button class="icon-button danger-icon" type="button" :disabled="pilotRoleDeleting[role.id]" :title="t('adminUsers.deleteRole')" :aria-label="t('adminUsers.deleteRole')" @click="deletePilotRole(role)"><Trash2 :size="16" /></button>
@@ -2542,6 +2560,13 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
               <option value="image">{{ t('adminUsers.roleImageMode') }}</option>
             </select>
           </label>
+          <label class="field">
+            <span>{{ t('adminUsers.roleGame') }}</span>
+            <select v-model="pilotRoleEditForm.game" :title="t('adminUsers.roleGameHint')">
+              <option value="">{{ roleGameDefault(pilotRoleEditForm.name) }}</option>
+              <option v-for="option in gameOptions(t)" :key="option.value" :value="option.value">{{ option.label }}</option>
+            </select>
+          </label>
           <label v-if="pilotRoleEditForm.display_mode !== 'image'" class="field admin-pilot-role-color">
             <span>{{ t('adminUsers.roleBorderColor') }}</span>
             <input v-model="pilotRoleEditForm.border_color" type="color" :aria-label="t('adminUsers.roleBorderColor')" />
@@ -2553,6 +2578,7 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
             <span v-if="pilotRoleEditFile" class="admin-pilot-role-image-ready"><img v-if="pilotRoleEditPreview" :src="pilotRoleEditPreview" alt="" />{{ t('common.ready') }}</span>
           </label>
         </div>
+        <p class="muted">{{ t('adminUsers.roleGameHint') }}</p>
         <div class="admin-pilot-role-preview">
           <span class="muted">{{ t('adminUsers.rolePreview') }}</span>
           <PilotRoles :roles="[{ ...pilotRoleEditDialog, ...pilotRoleEditForm, image_url: pilotRoleEditPreview || pilotRoleEditDialog.image_url }]" />

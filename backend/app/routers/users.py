@@ -23,6 +23,7 @@ from app.database_backup import create_database_backup, restore_database_backup
 from app.db import SessionLocal, db_initialization_lock, engine, get_session, init_db
 from app.deps import as_utc, clear_expired_timeout, ensure_not_system_admin, ensure_user_role_change_allowed, get_current_user, is_system_admin, require_admin, require_moder_plus, require_pilot_plus, require_system_admin
 from app.models import RACE_GAMES, Appeal, Banner, Championship, ModerationHistory, Penalty, PilotMedal, PilotRoleBadge, Race, RaceFanVote, RaceRegistration, RaceStatus, Role, Setup, SteamBlacklistEntry, Team, TeamApplication, TeamCreationRequest, TeamLiveryArchive, TeamLiveryImage, TeamRaceRegistration, User, UserConsent, UserLivery, UserLiveryImage, UserStatus, default_game_ratings, utc_now
+from app.pilot_roles import card_look_allowed, mark_roles_on_card
 from app.privacy import record_consent
 from app.routers.app_settings import load_runtime_settings
 from app.race_videos import remove_race_video_file
@@ -230,8 +231,7 @@ def user_response(
     data = schema.model_validate(user).model_dump()
     data["team_name"] = team_name
     data["team_abbreviation"] = team_abbreviation
-    if not private and user.show_pilot_roles is False:
-        data["pilot_roles"] = []
+    data["pilot_roles"] = [] if not private and user.show_pilot_roles is False else mark_roles_on_card(user, data["pilot_roles"])
     data["is_system_admin"] = is_system_admin(user)
     if include_steam_id:
         data["steam_id"] = user.steam_id
@@ -572,6 +572,7 @@ async def create_pilot_role(
         name=payload.name.strip(),
         display_mode=payload.display_mode,
         border_color=payload.border_color,
+        game=payload.game,
     )
     session.add(role)
     try:
@@ -622,7 +623,8 @@ async def update_pilot_role(
         raise HTTPException(status_code=404, detail="Роль не найдена")
     data = payload.model_dump(exclude_unset=True)
     for field, value in data.items():
-        if value is not None:
+        # An empty game is a choice of its own: back to the default.
+        if value is not None or field == "game":
             setattr(role, field, value)
     try:
         await session.commit()
@@ -1445,7 +1447,12 @@ async def update_me(
         data["favorite_car"] = data["favorite_car"].strip() or None
     if any(field in data and data[field] is None for field in PROFILE_REQUIRED_FIELDS):
         raise HTTPException(status_code=400, detail="Required profile fields cannot be null")
+    if not card_look_allowed(user, data.get("card_look")):
+        raise HTTPException(status_code=400, detail="Этой роли у вас нет")
     await ensure_unique_user_fields(session, data, user.id)
+    # A choice between the pilot's own looks: nothing for a moderator to check.
+    if "card_look" in data:
+        user.card_look = data.pop("card_look")
     favorite_car_marker = object()
     show_roles_marker = object()
     favorite_car = data.pop("favorite_car", favorite_car_marker)

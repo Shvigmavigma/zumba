@@ -35,7 +35,7 @@ const props = defineProps({
 })
 
 const { t } = useI18n()
-const { rankOf } = useRanks()
+const { rankOf } = useRanks(() => props.game)
 const isTeams = computed(() => props.kind === 'teams')
 const byRating = computed(() => props.mode === HALL_MODE_RATING)
 const rerLabel = computed(() => (isTeams.value ? t('hallOfFame.averageRer') : 'RER'))

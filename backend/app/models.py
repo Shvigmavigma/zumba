@@ -79,6 +79,7 @@ class MedalCode(StrEnum):
     acc_s1_champion = "acc_s1_champion"
     acc_s2_champion = "acc_s2_champion"
     spa_4h_2026_winner = "spa_4h_2026_winner"
+    le_mans_2_4h_winner = "le_mans_2_4h_winner"
 
 
 class UserStatus(StrEnum):
@@ -186,6 +187,8 @@ class User(Base):
     avatar_color: Mapped[str] = mapped_column(String(7), default="#2563eb")
     avatar_url: Mapped[str | None] = mapped_column(String(255))
     show_pilot_roles: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true", nullable=False)
+    # The look the pilot chose for their card (see app/pilot_roles.py).
+    card_look: Mapped[str | None] = mapped_column(String(20))
     exclude_from_rer: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
     avatar_upload_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     avatar_upload_window_start: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -235,6 +238,8 @@ class PilotRoleBadge(Base):
     image_url: Mapped[str | None] = mapped_column(String(255))
     display_mode: Mapped[PilotRoleDisplayMode] = enum_column(PilotRoleDisplayMode, length=20, default=PilotRoleDisplayMode.text, server_default=PilotRoleDisplayMode.text.value)
     border_color: Mapped[str] = mapped_column(String(7), default="#2563eb", server_default="#2563eb")
+    # The simulator a title was won in; empty = the site's default for that title (frontend pilotTitle.js).
+    game: Mapped[str | None] = mapped_column(String(20))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
 

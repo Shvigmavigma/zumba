@@ -27,7 +27,7 @@ const props = defineProps({
   to: { type: String, default: '' }
 })
 const { t } = useI18n()
-const { rankOf } = useRanks()
+const { rankOf } = useRanks(() => props.game)
 const rank = computed(() => rankOf(props.member))
 
 const title = computed(() => pilotName(props.member, props.member.nickname || props.member.login))

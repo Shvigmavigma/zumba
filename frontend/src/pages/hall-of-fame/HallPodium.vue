@@ -33,7 +33,7 @@ const props = defineProps({
 
 const { t } = useI18n()
 const isTeams = computed(() => props.kind === 'teams')
-const { rankOf } = useRanks()
+const { rankOf } = useRanks(() => props.game)
 /** Only pilots have a rank; team plates keep the plain place finish. */
 const rankKey = (item) => (isTeams.value ? 'rookie' : rankOf(item))
 const REVEAL_DELAY = { 1: 260, 2: 120, 3: 0 }
