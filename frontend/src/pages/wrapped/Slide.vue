@@ -6,6 +6,7 @@ import { link } from './release'
 import Counter from './Counter.vue'
 import Shine from './Shine.vue'
 import { emWidth } from './fit'
+import { honours } from './honours'
 import { motion } from './motion'
 
 const props = defineProps({
@@ -27,6 +28,7 @@ const fit = (text, whole) => ({
 const readable = name => name.replaceAll('_', ' ')
 
 const title = computed(() => t('titles.' + props.data.title.key))
+const won = computed(() => honours(props.data.honours || [], locale.value))
 const words = computed(() => {
   let offset = 0
   return title.value.split(' ').map(text => {
@@ -176,6 +178,13 @@ onUnmounted(() => run?.cancel())
       </dl>
     </template>
 
+    <template v-if="kind === 'honours'">
+      <section v-for="(item, i) in won" :key="item.code" class="in" :style="{ '--beat': i * 2 + 1 }">
+        <strong class="name" :style="fit(item.name)">{{ item.name }}</strong>
+        <p v-if="item.detail">{{ item.detail }}</p>
+      </section>
+    </template>
+
     <template v-if="kind === 'title'">
       <strong class="name" :aria-label="title" :style="fit(title)">
         <template v-for="(word, i) in words" :key="i">
@@ -252,6 +261,8 @@ svg { width: 100%; display: block; overflow: visible; }
 .title { max-width: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 1fr auto auto 1fr; column-gap: 4vw; --cap: 6.6cqw; }
 .title h1 { align-self: end; }
 .title > :not(.poster) { grid-column: 1; }
+.honours .name { --cap: min(12cqw, calc(16svh / var(--words))); }
+.honours section + section { margin-top: 4svh; }
 .title .name { line-height: 1.08; }
 small { align-self: start; color: var(--dim); font-size: 12px; line-height: 1.4; }
 .word, .letter { display: inline-block; }

@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import messages from './copy'
 import { downloadCard } from './card'
 import { loadFonts } from './fit'
+import { preloadMedal } from '../../medals/catalog'
 
 const KEY = Symbol('wrapped')
 const VALID = /^[1-9]\d*$/
@@ -37,7 +38,7 @@ export function provideWrapped() {
     if (!d || !id) return []
     const highlight = d.best && (!d.short || d.best.position <= 3)
     return ['cover', 'distance', (!d.short || !highlight) && (d.track || d.car) && 'favorites',
-      highlight && 'best', d.rival && 'rival', d.trend && 'trend', 'title'].filter(Boolean)
+      highlight && 'best', d.rival && 'rival', d.trend && 'trend', d.honours?.length && 'honours', 'title'].filter(Boolean)
   })
   const last = computed(() => index.value === slides.value.length - 1)
 
@@ -70,6 +71,8 @@ export function provideWrapped() {
       await loadFonts()
       if (controller.signal.aborted) return
       data.value = result
+      // The slide shows its text even if a picture fails to load.
+      for (const code of result.honours || []) preloadMedal(code).catch(() => {})
       document.title = (id ? result.pilot.name + ' · ' : '') + 'BMRL Wrapped ' + result.year
     } catch {
       status.value = 'error'

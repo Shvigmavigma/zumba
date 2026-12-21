@@ -6,6 +6,8 @@ import messages from '../copy'
 import { link } from '../release'
 import Counter from '../Counter.vue'
 import { emWidth } from '../fit'
+import { honours } from '../honours'
+import MedalArt from '../../../medals/MedalArt.vue'
 import { motion } from '../motion'
 import { useWrapped } from '../useWrapped'
 
@@ -28,6 +30,7 @@ const date = value => new Date(value).toLocaleDateString(locale.value, { day: 'n
 
 const number = formatPilotNumber(data.pilot.number)
 const title = computed(() => t('titles.' + data.title.key))
+const won = computed(() => honours(data.honours || [], locale.value))
 const duel = computed(() => {
   if (!data.rival) return null
   const { pilot, ahead, meetings } = data.rival
@@ -78,7 +81,7 @@ onUnmounted(() => run?.cancel())
 </script>
 
 <template>
-  <article class="slide" :class="kind">
+  <article class="slide" :class="kind" :style="kind === 'honours' ? { '--n': won.length } : null">
     <template v-if="kind === 'cover'">
       <h1 v-if="look === 'slash'" class="figure" :style="fit(number, true)" :aria-label="data.pilot.name + ', № ' + number">{{ number }}</h1>
       <h1 v-else class="words" :style="fit(data.pilot.name)"><span v-for="(word, i) in data.pilot.name.split(/\s+/)" :key="i">{{ word }} </span></h1>
@@ -150,6 +153,17 @@ onUnmounted(() => run?.cancel())
       </div>
     </template>
 
+    <template v-if="kind === 'honours'">
+      <div>
+        <h1>{{ t(won.length > 1 ? 'honours' : 'honour') }}</h1>
+        <section v-for="item in won" :key="item.code">
+          <strong class="words" :style="fit(item.name)"><template v-for="word in item.name.split(' ')" :key="word"><span>{{ word }}</span>{{ ' ' }}</template></strong>
+          <p v-if="item.detail">{{ item.detail }}</p>
+        </section>
+      </div>
+      <div class="medals"><MedalArt v-for="item in won" :key="item.code" :code="item.code" /></div>
+    </template>
+
     <template v-if="kind === 'title'">
       <div>
         <h1>{{ t('title') }}</h1>
@@ -208,6 +222,15 @@ svg { display: block; width: 100%; overflow: visible; }
 .dot.run i { width: 22px; height: 22px; left: -11px; top: -11px; background: var(--bg); border: 5px solid currentColor; box-sizing: border-box; }
 .title { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5cqw; align-items: center; }
 .title .words { --cap: 7cqw; --span: 52cqw; --deep: 40cqh; }
+.honours { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4cqw; align-items: center; }
+.honours .words { --cap: 7.5cqw; --span: 49cqw; --deep: calc(54cqh / var(--n)); }
+/* «Ле-Мана» stays whole. */
+.honours .words span { white-space: nowrap; }
+.honours p { font: 600 clamp(18px, 1.55cqw, 30px)/1.2 var(--font-display); }
+.honours section + section { margin-top: 4cqh; }
+/* The pictures are 320px wide, so they stop growing before they blur. Like the poster, one copy lies over the stripes. */
+.medals { position: relative; z-index: 2; display: flex; }
+.medals :deep(.medal) { width: auto; height: min(64cqh, 720px, calc(50cqw / var(--n))); }
 small { display: block; margin-top: 10px; font-size: .8em; }
 /* The poster keeps its own colours, so one copy lies over the stripes. */
 .poster { position: relative; z-index: 2; width: min(30cqw, 52cqh); aspect-ratio: 4 / 5; box-shadow: 0 0 0 2px var(--fg); }
@@ -216,7 +239,7 @@ small { display: block; margin-top: 10px; font-size: .8em; }
 
 /* One entrance: everything arrives along the stripe, the main figure first. */
 .motion .slide :is(.figure, .words) { animation: along .7s calc(var(--late) + .12s) cubic-bezier(.16,.8,.24,1) backwards; }
-.motion .slide :is(h1:not(.figure, .words), h2, p, small, dl, .lane, .poster) { animation: along .6s calc(var(--late) + .26s) cubic-bezier(.16,.8,.24,1) backwards; }
+.motion .slide :is(h1:not(.figure, .words), h2, p, small, dl, .lane, .poster, .medals) { animation: along .6s calc(var(--late) + .26s) cubic-bezier(.16,.8,.24,1) backwards; }
 @keyframes along { from { opacity: 0; transform: translate(-3.7cqh, 8cqh); } }
 .motion .rail i { animation: fill 1s calc(var(--late) + .4s) cubic-bezier(.3,.6,.15,1) backwards; }
 @keyframes fill { from { transform: scaleX(0); } }
@@ -244,8 +267,13 @@ small { display: block; margin-top: 10px; font-size: .8em; }
   .trend { grid-template-columns: minmax(0, 1fr); gap: 4cqh; }
   .slide.trend .figure { --tall: 20cqh; --span: 88cqw; }
   .chart { max-width: 56cqh; justify-self: start; }
+  .honours { grid-template-columns: minmax(0, 1fr); gap: 3cqh; }
+  .honours .words { --cap: 12cqw; --span: 88cqw; --deep: calc(30cqh / var(--n)); }
+  .honours section + section { margin-top: 2cqh; }
+  .medals { justify-content: center; }
+  .medals :deep(.medal) { height: min(35cqh, calc(108cqw / var(--n))); }
   .title { grid-template-columns: minmax(0, 1fr); gap: 3cqh; }
   .title .words { --cap: 10.8cqw; --deep: 22cqh; }
-  .poster { width: min(60cqw, 31cqh); }
+  .poster { width: min(60cqw, 29cqh); }
 }
 </style>

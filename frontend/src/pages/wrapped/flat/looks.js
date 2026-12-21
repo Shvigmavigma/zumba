@@ -18,6 +18,7 @@ const slash = {
   best: { ground: blue, cuts: [stripe(white, 55, 17)] },
   rival: { ground: night, cuts: [stripe(blue, 66, 21)] },
   trend: { ground: paper, cuts: [stripe(blue, 30, 13)] },
+  honours: { ground: blue, cuts: [stripe(white, 71, 20)] },
   title: { ground: night, cuts: [stripe(blue, 56, 18)] },
   league: { ground: blue, cuts: [stripe(white, 64, 18)] }
 }
@@ -30,6 +31,7 @@ const light = {
   best: pair([58, 24], [86, 8]),
   rival: pair([76, 8], [87, 15]),
   trend: pair([47, 6], [56, 6]),
+  honours: pair([68, 14], [84, 12]),
   title: pair([60, 12], [75, 12]),
   league: pair([67, 12], [82, 12])
 }
@@ -43,7 +45,7 @@ export function scenes(look, slides) {
   let previous
   return slides.map(kind => {
     let scene = slash[kind]
-    if (scene.ground === previous) scene = { ...scene, ground: paper }
+    if (scene.ground === previous) scene = { ...scene, ground: previous === paper ? night : paper }
     previous = scene.ground
     return scene
   })

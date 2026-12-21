@@ -26,9 +26,12 @@ export const MEDAL_BOXES = {
   le_mans_2_4h_winner: box(320 / 580, 1, 0.41)
 }
 
-const picture = (code, load) => defineAsyncComponent(() =>
-  Promise.all([import('./MedalPicture.vue'), load()]).then(([{ default: MedalPicture }, { default: src }]) =>
+const loaders = {}
+const picture = (code, load) => {
+  loaders[code] = () => Promise.all([import('./MedalPicture.vue'), load()])
+  return defineAsyncComponent(() => loaders[code]().then(([{ default: MedalPicture }, { default: src }]) =>
     () => h(MedalPicture, { src, ratio: MEDAL_BOXES[code].ratio, body: MEDAL_BOXES[code].body })))
+}
 
 export const MEDALS = {
   f4_s2_champion: picture('f4_s2_champion', () => import('./pictures/f4-s2.webp')),
@@ -40,6 +43,15 @@ export const MEDALS = {
 }
 
 export const MEDAL_CODES = Object.keys(MEDALS)
+
+/** Loads a medal ahead, so that it is there when its place comes on screen. */
+export async function preloadMedal(code) {
+  if (!loaders[code]) return
+  const [, { default: src }] = await loaders[code]()
+  const image = new Image()
+  image.src = src
+  await image.decode()
+}
 
 /** The medal's name in the current language. */
 export const medalName = (t, code) => t(`medals.names.${code}`)

@@ -24,7 +24,7 @@ useParallax(ribbons)
 usePauseWhenHidden()
 
 // The wipe covers the viewport at 28%. Start the slide cascade at that beat.
-const wipeMs = { cover: 800, distance: 940, favorites: 820, best: 820, rival: 860, trend: 960, title: 1080 }
+const wipeMs = { cover: 800, distance: 940, favorites: 820, best: 820, rival: 860, trend: 960, honours: 900, title: 1080 }
 const duration = computed(() => wipeMs[slides.value[index.value]])
 // The backdrop is rearranged while the wipe hides it, so nothing jumps or repaints in view.
 const scene = ref(index.value)
@@ -164,6 +164,7 @@ onUnmounted(() => clearTimeout(sceneTimer))
 [data-slide=best] { --shift: -9vw; }
 [data-slide=rival] { --shift: 16vw; }
 [data-slide=trend] { --shift: -16vw; }
+[data-slide=honours] { --shift: 10vw; }
 [data-slide=title] { --shift: 3vw; }
 .ribbons b { position: absolute; top: 0; left: 12%; width: 2px; height: 34%; opacity: 0; background: linear-gradient(white, var(--ice) 20%, transparent); }
 .ribbons b:nth-of-type(2) { left: 47%; height: 22%; }

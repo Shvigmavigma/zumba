@@ -52,7 +52,7 @@ const number = computed(() => formatPilotNumber(wrapped.data.pilot.number))
 
 <style scoped>
 /* Not `.page`: the site's own class of that name caps the width at 1760px. */
-.leaf { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; padding: 5cqh 5cqw; font: 500 clamp(15px, 1.05cqw, 21px)/1.3 var(--font-body); }
+.leaf { height: 100%; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); padding: 5cqh 5cqw; font: 500 clamp(15px, 1.05cqw, 21px)/1.3 var(--font-body); }
 header { display: flex; align-items: center; gap: 3cqw; height: 44px; }
 a { color: inherit; text-decoration: none; }
 .logo { width: clamp(96px, 7.7cqw, 148px); }
@@ -92,7 +92,9 @@ button:focus-visible, a:focus-visible { outline: 2px solid currentColor; outline
   header { gap: 8px; }
   .edition { display: none; }
   .logo { width: 88px; }
-  nav { margin-inline: auto; }
+  /* Eight slides are wider than a 360px phone allows, so the marks move closer. */
+  nav { margin-inline: auto; min-width: 0; }
+  header > a { flex: none; }
   nav button { width: 20px; }
   nav button::after { width: 7px; height: 15px; }
   .out { font-size: 14px; }

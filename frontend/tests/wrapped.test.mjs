@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe } from '../scripts/pages.mjs'
 import { wrapped } from '../scripts/wrapped.mjs'
+import { scenes } from '../src/pages/wrapped/flat/looks.js'
 
 const users = [1, 2, 3].map(id => ({
   id, status: 'active', nickname: 'Pilot ' + id, pilot_number: id, login: 'private@example.test'
@@ -143,6 +144,36 @@ test('titles need their own evidence, in order, and the schedule gives none', ()
   assert.equal(title([{ qualification_position: 21 }, {}, {}]).key, 'comeback')
 })
 
+test('a crew race gives its place to every driver who drove, and never makes crewmates rivals', () => {
+  const four = [1, 2, 3, 4].map(id => ({ ...users[0], id, pilot_number: id }))
+  const crew = (id, position, drivers) => ({
+    crew_id: id, position, finish_ms: 100000 + position * 10, lap_count: 9, best_lap_ms: 1, car_model: 'GT ' + id,
+    drivers: drivers.map(([user_id, laps]) => ({ user_id, laps, login: 'private@example.test', best_lap_ms: null, rating_old: 1000, rating_new: 1100 }))
+  })
+  const { stories, league } = build([1, 2, 3].map(id => race(id, [crew(1, 1, [[1, 4], [2, 5]]), crew(2, 2, [[3, 9], [4, 0]])])), { users: four })
+  const by = id => stories.find(s => s.pilot.id === id)
+  assert.deepEqual([by(1).wins, by(2).wins, by(3).wins, by(3).podiums], [3, 3, 0, 3])
+  assert.deepEqual([by(1).laps, by(2).laps, by(3).laps], [12, 15, 27])
+  assert.equal(by(4), undefined)
+  assert.equal(by(1).car.name, 'GT 1')
+  assert.deepEqual(by(1).trend.ratings, [1000, 1100, 1100, 1100])
+  assert.equal(by(1).rival.pilot.id, 3)
+  // Crew times are often entered by hand, so they are no photo finish and no duel.
+  assert.deepEqual(league.close, [])
+  assert.equal(by(3).title.key, 'podium')
+  assert.equal(league.largest.count, 3)
+  assert.doesNotMatch(JSON.stringify({ stories, league }), /private/)
+})
+
+test('honours are the medals awarded within the season in Moscow, known ones only', () => {
+  const medals = [
+    { medal: 'nascar_champion', awarded_at: '2026-12-03T10:00:00Z' }, { medal: 'acc_s1_champion', awarded_at: '2025-12-31T21:00:00Z' },
+    { medal: 'acc_s2_champion', awarded_at: '2026-12-31T21:00:00Z' }, { medal: 'unknown_medal', awarded_at: '2026-12-03T10:00:00Z' }
+  ]
+  const { stories } = build([race(1, [row(1), row(2)])], { users: [{ ...users[0], medals }, users[1]] })
+  assert.deepEqual(stories.map(s => s.honours), [['acc_s1_champion', 'nascar_champion'], []])
+})
+
 test('every title has its texts in both languages', async () => {
   const { default: copy } = await import('../src/pages/wrapped/copy.js')
   const source = readFileSync(new URL('../scripts/wrapped.mjs', import.meta.url), 'utf8')
@@ -176,4 +207,14 @@ test('links carry the season and the home page shows it until the end of January
   assert.equal(onHome(Date.parse('2027-01-31T20:59:00Z')), true)
   assert.equal(onHome(Date.parse('2027-01-31T21:00:01Z')), false)
   assert.equal(onHome(Date.now(), null), false)
+})
+
+test('neighbouring slides never share a ground, whichever of them a story has', () => {
+  const optional = ['favorites', 'best', 'rival', 'trend', 'honours']
+  for (let mask = 0; mask < 32; mask++) {
+    const slides = ['cover', 'distance', ...optional.filter((_, i) => mask >> i & 1), 'title']
+    const grounds = scenes('slash', slides).map(s => s.ground.bg)
+    grounds.forEach((bg, i) => assert.notEqual(bg, grounds[i - 1], slides.join()))
+    assert.ok(scenes('white', slides).every(Boolean))
+  }
 })

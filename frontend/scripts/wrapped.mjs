@@ -1,3 +1,5 @@
+import medalCopy from '../src/i18n/pages/medals.js'
+
 // The public pilot analytics endpoint stops at 50 results. Read the race protocols instead.
 // Track labels are the calendar names (the raw sim names and track IDs can disagree).
 // Approximate layout lengths in metres, see docs/wrapped.md.
@@ -10,6 +12,15 @@ const metres = new Map(Object.entries({
   'Red Bull Ring': 4318, Nurburgring: 5137, 'Watkins Glen International': 5470,
   'Daytona International Speedway': 4023
 }))
+
+const moscow = date => new Date(Date.parse(date) + 3 * 3600000)
+
+/** A crew holds one place, so each driver takes it with their own laps and rating. */
+function perDriver(row) {
+  if (!row?.drivers) return [row]
+  return row.drivers.map(({ user_id, laps, best_lap_ms, rating_old, rating_new, exclude_from_rer }) =>
+    ({ ...row, user_id, lap_count: laps, best_lap_ms, rating_old, rating_new, exclude_from_rer }))
+}
 
 function favorite(values) {
   const counts = new Map()
@@ -25,7 +36,8 @@ function award({ pilot, starts, finishes, wins, podiums, ratings }) {
   const poles = starts.filter(s => s.grid === 1).length
   const comeback = Math.max(0, ...starts.map(s => s.grid && s.position ? s.grid - s.position : 0))
   const fastest = finishes.filter(s => s.lap > 0 && s.fieldResults.every(o => !(o.lap > 0) || s.lap <= o.lap)).length
-  const duels = finishes.filter(s => s.fieldResults.some(o => o.pilot.id !== pilot.id && o.laps === s.laps &&
+  // Crew times are often entered by hand.
+  const duels = finishes.filter(s => s.crew === null && s.fieldResults.some(o => o.pilot.id !== pilot.id && o.laps === s.laps &&
     Math.abs(o.position - s.position) === 1 && Math.abs(o.time - s.time) < 1000)).length
   const rise = ratings.length >= 2 ? ratings.at(-1) - ratings[0] : 0
   const places = finishes.map(s => s.position)
@@ -45,7 +57,7 @@ function award({ pilot, starts, finishes, wins, podiums, ratings }) {
   return { key: 'racer', value: starts.length }
 }
 
-function summarize(pilot, starts, year) {
+function summarize(pilot, starts, year, honours) {
   const finishes = starts.filter(s => s.position)
   const wins = finishes.filter(s => s.position === 1).length
   const podiums = finishes.filter(s => s.position <= 3).length
@@ -65,7 +77,7 @@ function summarize(pilot, starts, year) {
   const opponents = new Map()
   for (const start of finishes) {
     for (const other of start.fieldResults) {
-      if (other.pilot.id === pilot.id) continue
+      if (other.pilot.id === pilot.id || (start.crew !== null && other.crew === start.crew)) continue
       const record = opponents.get(other.pilot.id) || { pilot: other.pilot, meetings: 0, ahead: 0, spread: 0 }
       record.meetings++
       record.ahead += Number(start.position < other.position)
@@ -86,7 +98,7 @@ function summarize(pilot, starts, year) {
   const fair = r => Math.min(r.ahead, r.meetings - r.ahead) * 3 >= r.meetings
   const rival = closest && !fair(closest) && others.find(r => fair(r) && gap(r) - gap(closest) <= 3) || closest
   return {
-    year, pilot, short, races: starts.length, wins, podiums, laps, km, title,
+    year, pilot, short, races: starts.length, wins, podiums, laps, km, title, honours,
     track: favorite(starts.map(s => s.track)),
     car: favorite(starts.map(s => s.car)),
     best: best ? { race: best.race, position: best.position, grid: best.grid } : null,
@@ -102,6 +114,10 @@ export function wrapped({ year, users, races, carIds = {}, exclude = [] }) {
       .filter(part => part && !part.includes('@')).join(' ')
     return [u.id, { id: u.id, name: name || 'BMRL #' + u.pilot_number, number: u.pilot_number }]
   }))
+  // Medals are given for championship titles and special races, some of them without a protocol on the site.
+  const honours = new Map(users.map(u => [u.id, (u.medals || [])
+    .filter(m => m.medal in medalCopy.ru.medals.names && moscow(m.awarded_at).getUTCFullYear() === year)
+    .sort((a, b) => Date.parse(a.awarded_at) - Date.parse(b.awarded_at)).map(m => m.medal)]))
   const excludedRer = new Set(users.filter(u => u.exclude_from_rer).map(u => u.id))
   const models = new Map(Object.entries(carIds).map(([name, id]) => [String(id), name]))
   const history = new Map()
@@ -112,9 +128,9 @@ export function wrapped({ year, users, races, carIds = {}, exclude = [] }) {
   for (const event of [...races].sort((a, b) => Date.parse(a.datetime_start) - Date.parse(b.datetime_start) || a.id - b.id)) {
     if (event.status !== 'finished' || seen.has(event.id)) continue
     seen.add(event.id)
-    const local = new Date(Date.parse(event.datetime_start) + 3 * 3600000) // MSK
+    const local = moscow(event.datetime_start)
     if (local.getUTCFullYear() !== year) continue
-    const rows = Array.isArray(event.results) ? event.results : event.results?.rows || []
+    const rows = (Array.isArray(event.results) ? event.results : event.results?.rows || []).flatMap(perDriver)
     const race = { name: event.name, track: event.track.trim(), date: local.toISOString().slice(0, 10) }
     const starters = new Map()
     for (const row of rows) {
@@ -125,7 +141,7 @@ export function wrapped({ year, users, races, carIds = {}, exclude = [] }) {
       const classified = time > 0 && position > 0 && !['dnf', 'dsq'].includes(row.status?.toLowerCase())
       const model = String(row.car_model ?? '').trim()
       starters.set(pilot.id, {
-        pilot, race, track: race.track, game: event.game,
+        pilot, race, crew: row.crew_id ?? null, track: race.track, game: event.game,
         laps: row.lap_count, lap: row.best_lap_ms, time, position: classified ? position : null,
         grid: row.qualification_position > 0 ? row.qualification_position : null,
         car: /^\d+$/.test(model) ? models.get(model) : model,
@@ -144,12 +160,12 @@ export function wrapped({ year, users, races, carIds = {}, exclude = [] }) {
     for (let i = 1; i < finishers.length; i++) {
       const a = finishers[i - 1], b = finishers[i]
       const gap = b.time - a.time
-      if (a.laps === b.laps && b.position === a.position + 1 && gap >= 0) {
+      if (a.crew === null && a.laps === b.laps && b.position === a.position + 1 && gap >= 0) {
         close.push({ race, first: a.pilot, second: b.pilot, gap })
       }
     }
   }
-  const stories = [...history].map(([pilot, starts]) => summarize(pilot, starts, year))
+  const stories = [...history].map(([pilot, starts]) => summarize(pilot, starts, year, honours.get(pilot.id)))
   const leaderboard = stories.map(({ pilot, wins, podiums, races }) => ({ ...pilot, wins, podiums, races }))
     .sort((a, b) => b.wins - a.wins || b.podiums - a.podiums || b.races - a.races || a.id - b.id)
   return { stories, league: {

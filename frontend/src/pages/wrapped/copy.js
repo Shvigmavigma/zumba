@@ -14,7 +14,7 @@ export default {
     favorites: 'Трасса и машина', track: 'Трасса', car: 'Машина', best: 'Лучший финиш',
     grid: 'В квалификации', rival: 'Главный соперник', meetings: 'Совместных финишей', score: 'Личный счёт',
     trend: 'Рейтинг RER', open: 'Смотреть сезон', raced: 'Гонки за сезон', kmAbout: 'Километры, примерно', favoriteTrack: 'Любимая трасса', favoriteCar: 'Любимая машина', peakRating: 'Пик рейтинга RER',
-    peak: 'Пик сезона', start: 'В начале', end: 'В конце', title: 'Титул сезона',
+    peak: 'Пик сезона', start: 'В начале', end: 'В конце', title: 'Титул сезона', honour: 'Главная победа', honours: 'Главные победы',
     titles: { spark: 'Искра скорости', pole: 'Король поулов', winner: 'Охотник за победами', comeback: 'Мастер камбэков', podium: 'Завсегдатай подиума', endurance: 'Марафонец', fastlap: 'Хозяин быстрого круга', duel: 'Дуэлянт', rise: 'На взлёте', steady: 'Как часы', cars: 'Мастер на все руки', racer: 'Пилот лиги' },
     reasons: {
       spark: 'За один или два старта в лиге. Каждый круг в зачёте!',
@@ -54,7 +54,7 @@ export default {
     favorites: 'Track and car', track: 'Track', car: 'Car', best: 'Best finish',
     grid: 'Qualifying', rival: 'Top rival', meetings: 'Shared finishes', score: 'Head to head',
     trend: 'RER rating', open: 'See the season', raced: 'Races this season', kmAbout: 'Kilometres, approx.', favoriteTrack: 'Favourite track', favoriteCar: 'Favourite car', peakRating: 'Peak RER rating',
-    peak: 'Season peak', start: 'Start', end: 'End', title: 'Season title',
+    peak: 'Season peak', start: 'Start', end: 'End', title: 'Season title', honour: 'Biggest win', honours: 'Biggest wins',
     titles: { spark: 'Spark of speed', pole: 'Pole king', winner: 'Victory hunter', comeback: 'Comeback master', podium: 'Podium regular', endurance: 'Endurance ace', fastlap: 'Fastest lap ace', duel: 'Duelist', rise: 'On the rise', steady: 'Like clockwork', cars: 'All-rounder', racer: 'League racer' },
     reasons: {
       spark: 'For one or two league starts. Every lap counts!',
