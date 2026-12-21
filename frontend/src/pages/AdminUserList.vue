@@ -6,6 +6,8 @@ import { Archive, ArrowLeft, Award, Ban, ChevronDown, Download, Edit3, Eye, Moni
 import { api, apiDownload } from '../api'
 import { brandingSettings, setBrandingSettings } from '../brandingSettings'
 import AvatarViewer from '../components/AvatarViewer.vue'
+import { ADMIN_SECTIONS } from '../adminSections'
+import AdminNav from '../components/AdminNav.vue'
 import AuditLogPanel from '../components/AuditLogPanel.vue'
 import CarModsEditor from '../components/CarModsEditor.vue'
 import CountryCombobox from '../components/CountryCombobox.vue'
@@ -283,6 +285,7 @@ const weatherImageSaved = ref({})
 const teamLiveryArchivesDownloading = ref(false)
 const teamLiveryArchivesDownloaded = ref(false)
 const collapsedAdminZones = ref({})
+const section = computed(() => (ADMIN_SECTIONS.includes(route.params.section) ? route.params.section : ADMIN_SECTIONS[0]))
 const dangerDialog = ref(null)
 const dangerForm = ref({ confirmation: '', confirmation_repeat: '', password: '' })
 const databaseDumpFile = ref(null)
@@ -1505,7 +1508,7 @@ function setPilotRoleFile(event) {
   event.target.value = ''
   if (!file) return
   if (!file.type.startsWith('image/')) {
-    error.value = 'Выберите файл изображения.'
+    error.value = t('adminUsers.chooseImageFile')
     return
   }
   closePilotRoleCropper()
@@ -1537,7 +1540,7 @@ function setPilotRoleEditFile(event) {
   event.target.value = ''
   if (!file) return
   if (!file.type.startsWith('image/')) {
-    error.value = 'Выберите файл изображения.'
+    error.value = t('adminUsers.chooseImageFile')
     return
   }
   closePilotRoleEditCropper()
@@ -1577,7 +1580,7 @@ async function createPilotRole() {
   if (!name) return
   const displayMode = pilotRoleForm.value.display_mode || 'text'
   if (displayMode !== 'text' && !pilotRoleImageFile.value) {
-    error.value = displayMode === 'image' ? 'Для роли-изображения выберите файл.' : 'Для роли «Текст + изображение» выберите файл.'
+    error.value = t(displayMode === 'image' ? 'adminUsers.roleNeedImage' : 'adminUsers.roleNeedTextImage')
     return
   }
   pilotRoleSaving.value = true
@@ -1685,7 +1688,7 @@ async function savePilotRoleEdit() {
 }
 
 async function deletePilotRole(role) {
-  if (!window.confirm(`Удалить роль «${role.name}» у всех пилотов?`)) return
+  if (!window.confirm(t('adminUsers.deleteRoleConfirm', { name: role.name }))) return
   pilotRoleDeleting.value = { ...pilotRoleDeleting.value, [role.id]: true }
   try {
     await api(`/users/admin/pilot-roles/${role.id}`, { method: 'DELETE' })
@@ -1764,32 +1767,722 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
       <h1>{{ t('nav.admin') }}</h1>
     </div>
     <p v-if="error" class="error">{{ error }}</p>
-
-    <!-- Loading/empty states are N/A: bundled logos are always available as immediate defaults. -->
-    <section class="admin-settings-card admin-logo-config-card card" :class="{ 'is-collapsed': isAdminZoneCollapsed('logos') }">
-      <div class="admin-zone-head">
-        <h2>{{ t('adminUsers.logoTitle') }}</h2>
-        <p class="muted">{{ t('adminUsers.logoHint') }}</p>
-        <button class="icon-button admin-zone-toggle" type="button" :aria-expanded="!isAdminZoneCollapsed('logos')" :aria-label="isAdminZoneCollapsed('logos') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" :title="isAdminZoneCollapsed('logos') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" @click="toggleAdminZone('logos')">
-          <ChevronDown :size="18" />
-        </button>
-      </div>
-      <article v-for="theme in ['light', 'dark']" :key="theme" class="admin-logo-option">
-        <div class="admin-logo-preview" :class="`is-${theme}`">
-          <img :src="brandingSettings[`${theme}_logo_url`]" alt="" />
+    <div class="admin-layout">
+      <AdminNav :section="section" />
+      <div class="admin-layout__content">
+        <div v-show="section === 'users'" class="admin-section">
+          <div class="admin-users-card card" :class="{ 'is-collapsed': isAdminZoneCollapsed('users') }">
+            <div class="admin-zone-head">
+              <h2>{{ t('adminUsers.usersTitle') }}</h2>
+              <button class="icon-button admin-zone-toggle" type="button" :aria-expanded="!isAdminZoneCollapsed('users')" :aria-label="isAdminZoneCollapsed('users') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" :title="isAdminZoneCollapsed('users') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" @click="toggleAdminZone('users')">
+                <ChevronDown :size="18" />
+              </button>
+            </div>
+            <div class="pilot-inline-controls admin-users-controls">
+              <input v-model="userSearch" type="search" :placeholder="t('common.search')" />
+              <select v-model="userSearchBy" :aria-label="t('adminUsers.searchBy')">
+                <option v-for="option in userSearchOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+              </select>
+              <select v-model="userSort" :aria-label="t('common.sort')">
+                <option value="rating_desc">{{ t('sort.ratingDesc') }}</option>
+                <option value="rating_asc">{{ t('sort.ratingAsc') }}</option>
+                <option value="sr_desc">{{ t('sort.srDesc') }}</option>
+                <option value="sr_asc">{{ t('sort.srAsc') }}</option>
+                <option value="alpha_asc">{{ t('sort.alphaAsc') }}</option>
+                <option value="alpha_desc">{{ t('sort.alphaDesc') }}</option>
+              </select>
+              <select v-model="userRatingGame" :aria-label="t('fields.game')">
+                <option v-for="option in gameOptions(t)" :key="option.value" :value="option.value">{{ option.label }}</option>
+              </select>
+            </div>
+            <table class="admin-users-table">
+              <thead>
+                <tr>
+                  <th>{{ t('fields.user') }}</th>
+                  <th>{{ t('common.role') }}</th>
+                  <th>{{ t('common.status') }}</th>
+                  <th>{{ t('common.actions') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="user in visibleUsers" :key="user.id" :class="{ 'has-device-match': hasSharedAccountSignal(user) }">
+                  <td>
+                    <div class="admin-user-cell">
+                      <UserAvatar mini :src="user.avatar_url" :color="user.avatar_color" :label="user.login" />
+                      <div class="admin-user-info">
+                        <span class="user-name-line">
+                          <strong>{{ user.login }}</strong>
+                          <PilotRoles :roles="user.pilot_roles" />
+                          <LicenseBadge :user="user" :game="userRatingGame" />
+                        </span>
+                        <span>#{{ formatPilotNumber(user.pilot_number) }} · RER {{ formatRating(ratingForGame(user, userRatingGame)) }} · {{ teamShortName(user.team_name, user.team_abbreviation) }}</span>
+                        <span
+                          v-if="user.device_label || user.same_device_account_count > 1 || user.same_ip_account_count > 1"
+                          class="admin-user-device"
+                          :title="sharedAccountTooltip(user)"
+                        ><Monitor :size="13" /> {{ t('adminUsers.device') }}: {{ user.device_label || t('common.none') }}<small v-if="user.same_device_account_count > 1">{{ t('adminUsers.sameDeviceAccounts', { count: user.same_device_account_count }) }}</small><small v-if="user.same_ip_account_count > 1">· {{ t('adminUsers.sameIpAccounts', { count: user.same_ip_account_count }) }}</small></span>
+                        <span v-if="user.device_id" class="admin-user-device-id">{{ t('adminUsers.deviceIdShort') }}: {{ user.device_id }}</span>
+                        <span v-if="user.ip_id" class="admin-user-device-id" :title="user.same_ip_account_count > 1 ? t('adminUsers.sameIpTooltip', { logins: user.same_ip_logins?.join(', ') || t('common.none') }) : ''">{{ t('adminUsers.ipIdShort') }}: {{ user.ip_id }}</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <div class="role-segment" :aria-label="t('common.role')">
+                      <button
+                        v-for="role in roleOptionsFor(user)"
+                        :key="role"
+                        class="role-segment-option"
+                        :class="{ 'is-selected': user.role === role }"
+                        type="button"
+                        :disabled="user.is_system_admin || busyUsers[user.id]"
+                        @click="chooseRole(user, role)"
+                      >
+                        {{ roleLabel(t, role) }}
+                      </button>
+                    </div>
+                  </td>
+                  <td>
+                    <div class="admin-status-cell">
+                      <span class="status-badge" :class="`status-${user.status}`">
+                        {{ statusLabel(t, user.status) }}
+                      </span>
+                      <span v-if="user.status === 'timeout' && user.timeout_end" class="admin-status-note">
+                        {{ t('adminUsers.timeoutUntilShort', { date: formatDateTime(user.timeout_end) }) }}
+                      </span>
+                    </div>
+                  </td>
+                  <td>
+                    <div class="admin-actions">
+                      <button
+                        class="icon-button"
+                        type="button"
+                        :title="t('adminUsers.viewUser')"
+                        :aria-label="t('adminUsers.viewUser')"
+                        @click="openUserDetails(user)"
+                      >
+                        <Eye :size="16" />
+                      </button>
+                      <button
+                        v-if="user.device_id || user.ip_id"
+                        class="icon-button"
+                        type="button"
+                        :title="t('adminUsers.showRelatedAccounts')"
+                        :aria-label="t('adminUsers.showRelatedAccounts')"
+                        @click="openRelatedAccounts(user)"
+                      >
+                        <Monitor :size="16" />
+                      </button>
+                      <button class="button small" type="button" :disabled="user.is_system_admin" @click="openPilotRoleDialog(user)">{{ t('adminUsers.roleButton') }}</button>
+                      <button
+                        class="icon-button"
+                        type="button"
+                        :title="t('common.edit')"
+                        :aria-label="t('common.edit')"
+                        :disabled="user.is_system_admin || busyUsers[user.id]"
+                        @click="openEditDialog(user)"
+                      >
+                        <Edit3 :size="16" />
+                      </button>
+                      <button
+                        class="icon-button danger-icon"
+                        type="button"
+                        :title="t('common.ban')"
+                        :aria-label="t('common.ban')"
+                        :disabled="user.is_system_admin || user.role === 'admin' || busyUsers[user.id]"
+                        @click="ban(user)"
+                      >
+                        <Ban :size="16" />
+                      </button>
+                      <button
+                        class="icon-button"
+                        type="button"
+                        :title="t('adminUsers.issueTimeout')"
+                        :aria-label="t('adminUsers.issueTimeout')"
+                        :disabled="user.is_system_admin || user.role === 'admin' || busyUsers[user.id]"
+                        @click="openTimeoutDialog(user)"
+                      >
+                        <Timer :size="16" />
+                      </button>
+                      <button
+                        class="icon-button"
+                        type="button"
+                        :title="t('adminUsers.endTimeout')"
+                        :aria-label="t('adminUsers.endTimeout')"
+                        :disabled="user.is_system_admin || user.status !== 'timeout' || busyUsers[user.id]"
+                        @click="endTimeout(user)"
+                      >
+                        <TimerOff :size="16" />
+                      </button>
+                      <button
+                        class="icon-button"
+                        type="button"
+                        :title="t('common.unban')"
+                        :aria-label="t('common.unban')"
+                        :disabled="user.is_system_admin || busyUsers[user.id]"
+                        @click="unban(user)"
+                      >
+                        <Undo2 :size="16" />
+                      </button>
+                      <button
+                        class="icon-button danger-icon"
+                        type="button"
+                        :title="t('common.delete')"
+                        :aria-label="t('common.delete')"
+                        :disabled="user.is_system_admin || user.id === state.user?.id || busyUsers[user.id]"
+                        @click="deleteAccount(user)"
+                      >
+                        <Trash2 :size="16" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+                <tr v-if="!visibleUsers.length">
+                  <td colspan="4">
+                    <div class="empty-row">{{ t('adminUsers.empty') }}</div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <PaginationControls v-model:page="page" :page-size="pageSize" :loaded-count="visibleUsers.length" :has-next="hasNextPage" />
+          <section class="admin-settings-card admin-pilot-roles-card card" :class="{ 'is-collapsed': isAdminZoneCollapsed('pilot-roles') }">
+            <div class="admin-zone-head">
+              <div>
+                <h2>{{ t('adminUsers.rolesTitle') }}</h2>
+                <p class="muted">{{ t('adminUsers.rolesLead') }}</p>
+              </div>
+              <button class="icon-button admin-zone-toggle" type="button" :aria-expanded="!isAdminZoneCollapsed('pilot-roles')" :aria-label="isAdminZoneCollapsed('pilot-roles') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" :title="isAdminZoneCollapsed('pilot-roles') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" @click="toggleAdminZone('pilot-roles')"><ChevronDown :size="18" /></button>
+            </div>
+            <form class="admin-pilot-role-create" @submit.prevent="createPilotRole">
+              <label class="field"><span>{{ t('adminUsers.roleName') }}</span><input v-model="pilotRoleForm.name" maxlength="80" :placeholder="t('adminUsers.roleNamePlaceholder')" required /></label>
+              <label class="field admin-pilot-role-type"><span>{{ t('adminUsers.roleDisplayMode') }}</span><select v-model="pilotRoleForm.display_mode"><option value="text">{{ t('adminUsers.roleTextMode') }}</option><option value="text_image">{{ t('adminUsers.roleTextImageMode') }}</option><option value="image">{{ t('adminUsers.roleImageMode') }}</option></select></label>
+              <label v-if="pilotRoleForm.display_mode !== 'text'" class="field admin-pilot-role-image-field">
+                <span>{{ t('adminUsers.roleImage') }}</span>
+                <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" aria-describedby="pilot-role-image-hint" @change="setPilotRoleFile" />
+                <small id="pilot-role-image-hint" class="muted">{{ t('adminUsers.roleImageHint') }}</small>
+                <span v-if="pilotRoleImageFile" class="admin-pilot-role-image-ready"><img v-if="pilotRoleImagePreview" :src="pilotRoleImagePreview" alt="" />{{ t('common.ready') }}</span>
+              </label>
+              <label v-if="pilotRoleForm.display_mode !== 'image'" class="field admin-pilot-role-color"><span>{{ t('adminUsers.roleBorderColor') }}</span><input v-model="pilotRoleForm.border_color" type="color" :aria-label="t('adminUsers.roleBorderColor')" /></label>
+              <button class="button primary" type="submit" :disabled="pilotRoleSaving"><Plus :size="16" />{{ t('adminUsers.addRole') }}</button>
+            </form>
+            <div v-if="pilotRoles.length" class="admin-pilot-role-list">
+              <div v-for="role in pilotRoles" :key="role.id" class="admin-pilot-role-row">
+                <PilotRoles :roles="[role]" />
+                <span class="muted">{{ pilotRoleModeLabel(role.display_mode || (role.image_url ? 'text_image' : 'text')) }}</span>
+                <span v-if="role.display_mode !== 'image'" class="admin-pilot-role-color-swatch" :style="{ backgroundColor: role.border_color || 'var(--primary)' }" :title="role.border_color || t('adminUsers.roleBorderColor')" aria-hidden="true"></span>
+                <button class="icon-button" type="button" :disabled="pilotRoleEditSaving" :title="t('adminUsers.editRole')" :aria-label="t('adminUsers.editRole')" @click="openPilotRoleEditor(role)"><Edit3 :size="16" /></button>
+                <button class="icon-button danger-icon" type="button" :disabled="pilotRoleDeleting[role.id]" :title="t('adminUsers.deleteRole')" :aria-label="t('adminUsers.deleteRole')" @click="deletePilotRole(role)"><Trash2 :size="16" /></button>
+              </div>
+            </div>
+            <p v-else class="muted">{{ t('adminUsers.rolesNotCreated') }}</p>
+          </section>
+          <section class="admin-settings-card admin-medals-card card" :class="{ 'is-collapsed': isAdminZoneCollapsed('medals') }">
+            <div class="admin-zone-head">
+              <h2>{{ t('medals.admin.title') }}</h2>
+              <p class="muted">{{ t('medals.admin.hint') }}</p>
+              <button class="icon-button admin-zone-toggle" type="button" :aria-expanded="!isAdminZoneCollapsed('medals')" :aria-label="isAdminZoneCollapsed('medals') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" :title="isAdminZoneCollapsed('medals') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" @click="toggleAdminZone('medals')">
+                <ChevronDown :size="18" />
+              </button>
+            </div>
+            <form class="admin-medals" @submit.prevent="awardMedal">
+              <fieldset class="admin-medals__choice" :style="{ '--medal-art': medalTileArt }">
+                <legend>{{ t('medals.admin.medal') }}</legend>
+                <label v-for="code in MEDAL_CODES" :key="code" class="admin-medal-option medal-host" :class="{ 'is-picked': medalCode === code }">
+                  <input v-model="medalCode" class="admin-medal-option__input" type="radio" name="medal-code" :value="code" />
+                  <MedalArt :code="code" :size="MEDAL_TILE_SIZE" />
+                  <span>{{ medalName(t, code) }}</span>
+                </label>
+              </fieldset>
+              <div class="admin-medals__pilot">
+                <label class="field">
+                  <span>{{ t('medals.admin.pilot') }}</span>
+                  <input v-model="medalQuery" type="search" autocomplete="off" :placeholder="t('medals.admin.pilotPlaceholder')" @input="searchMedalPilots" />
+                </label>
+                <ul v-if="medalMatches.length" class="admin-medals__matches">
+                  <li v-for="user in medalMatches" :key="user.id">
+                    <button type="button" class="admin-medals__match" @click="pickMedalPilot(user)">
+                      <UserAvatar :src="user.avatar_url" :color="user.avatar_color" :label="user.nickname || user.login" mini />
+                      <b>{{ user.nickname }}</b>
+                      <span>{{ user.first_name }} {{ user.last_name }} · #{{ formatPilotNumber(user.pilot_number) }}</span>
+                    </button>
+                  </li>
+                </ul>
+                <p v-else-if="medalSearching" class="muted">{{ t('medals.admin.searching') }}</p>
+                <p v-else-if="medalSearched && !medalPilot" class="muted">{{ t('medals.admin.noMatches') }}</p>
+                <p v-if="medalPilot" class="admin-medals__picked">
+                  <UserAvatar :src="medalPilot.avatar_url" :color="medalPilot.avatar_color" :label="medalPilot.nickname || medalPilot.login" mini />
+                  <b>{{ medalPilot.nickname }}</b>
+                  <span>{{ medalPilot.first_name }} {{ medalPilot.last_name }} · #{{ formatPilotNumber(medalPilot.pilot_number) }}</span>
+                </p>
+              </div>
+              <div class="admin-medals__actions">
+                <button class="button primary" type="submit" :disabled="!medalPilot || medalHeld || medalSaving">
+                  <Award :size="16" />
+                  {{ medalHeld ? t('medals.admin.already') : t('medals.admin.award') }}
+                </button>
+                <span v-if="medalNotice" class="pill success">{{ medalNotice }}</span>
+              </div>
+              <p v-if="medalError" class="alert">{{ medalError }}</p>
+            </form>
+            <div class="admin-medals__awarded">
+              <h3>{{ t('medals.admin.listTitle') }}</h3>
+              <ul v-if="awardedMedals.length" class="admin-medals__list">
+                <li v-for="row in awardedMedals" :key="row.id" class="admin-medals__row">
+                  <MedalArt :code="row.medal" :size="26" />
+                  <span class="admin-medals__row-medal">{{ medalName(t, row.medal) }}</span>
+                  <span class="admin-medals__row-pilot">
+                    <UserAvatar :src="row.avatar_url" :color="row.avatar_color" :label="row.nickname" mini />
+                    <b>{{ row.nickname }}</b>
+                    <span>#{{ formatPilotNumber(row.pilot_number) }}</span>
+                  </span>
+                  <span class="admin-medals__row-date">{{ formatDateTime(row.awarded_at) }}</span>
+                  <button class="button" type="button" @click="revokeMedal(row)">
+                    <Trash2 :size="15" />
+                    {{ t('medals.admin.revoke') }}
+                  </button>
+                </li>
+              </ul>
+              <p v-else class="muted">{{ t('medals.admin.listEmpty') }}</p>
+            </div>
+          </section>
+          <form class="admin-settings-card admin-license-config-card card" :class="{ 'is-collapsed': isAdminZoneCollapsed('licenses') }" @submit.prevent="saveLicenseSettings">
+            <div class="admin-zone-head">
+              <h2>{{ t('adminUsers.licenseTitle') }}</h2>
+              <p class="muted">{{ t('adminUsers.licenseHint') }}</p>
+              <button class="icon-button admin-zone-toggle" type="button" :aria-expanded="!isAdminZoneCollapsed('licenses')" :aria-label="isAdminZoneCollapsed('licenses') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" :title="isAdminZoneCollapsed('licenses') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" @click="toggleAdminZone('licenses')">
+                <ChevronDown :size="18" />
+              </button>
+            </div>
+            <div class="admin-license-list">
+              <article v-for="tier in licenseTiers" :key="tier.min_rating" class="admin-license-row">
+                <span class="admin-license-range">{{ licenseRange(tier) }}</span>
+                <label class="field">
+                  <span>{{ t('fields.name') }}</span>
+                  <input v-model="tier.name" maxlength="30" required />
+                </label>
+                <label class="field admin-license-color-field">
+                  <span>{{ t('adminUsers.licenseColor') }}</span>
+                  <input v-model="tier.color" type="color" />
+                </label>
+                <span class="license-badge" :style="licenseBadgeStyle(tier)">{{ tier.name }}</span>
+              </article>
+            </div>
+            <button class="button primary" type="submit" :disabled="licenseSaving">
+              <Save :size="16" />
+              {{ t('common.save') }}
+            </button>
+            <span v-if="licenseSaved" class="pill">{{ t('common.saved') }}</span>
+          </form>
+          <section class="admin-settings-card admin-steam-blacklist-card card" :class="{ 'is-collapsed': isAdminZoneCollapsed('steam-blacklist') }">
+            <div class="admin-zone-head">
+              <h2>{{ t('adminUsers.steamBlacklistTitle') }}</h2>
+              <p class="muted">{{ t('adminUsers.steamBlacklistHint') }}</p>
+              <button class="icon-button admin-zone-toggle" type="button" :aria-expanded="!isAdminZoneCollapsed('steam-blacklist')" :aria-label="isAdminZoneCollapsed('steam-blacklist') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" :title="isAdminZoneCollapsed('steam-blacklist') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" @click="toggleAdminZone('steam-blacklist')">
+                <ChevronDown :size="18" />
+              </button>
+            </div>
+            <div class="admin-steam-blacklist-tools">
+              <form class="admin-steam-blacklist-add" @submit.prevent="addSteamBlacklistEntry">
+                <label class="field">
+                  <span>{{ t('adminUsers.steamBlacklistSteamId') }}</span>
+                  <input v-model="steamBlacklistForm.steam_id" type="text" inputmode="numeric" pattern="[0-9]+" required />
+                </label>
+                <label class="field">
+                  <span>{{ t('adminUsers.steamBlacklistReason') }}</span>
+                  <input v-model="steamBlacklistForm.reason" type="text" maxlength="1000" required />
+                </label>
+                <button class="button primary" type="submit" :disabled="steamBlacklistSaving">
+                  <Plus :size="16" />
+                  {{ t('adminUsers.steamBlacklistAdd') }}
+                </button>
+              </form>
+              <div class="admin-steam-blacklist-import">
+                <a class="button" href="/templates/steam-blacklist-example.xlsx" download="steam-blacklist-example.xlsx">
+                  <Download :size="16" />
+                  {{ t('adminUsers.steamBlacklistTemplate') }}
+                </a>
+                <label class="button" :class="{ disabled: steamBlacklistImporting }">
+                  <Upload :size="16" />
+                  {{ steamBlacklistImporting ? t('common.loading') : t('adminUsers.steamBlacklistImport') }}
+                  <input type="file" hidden accept=".xlsx,.csv,.tsv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" :disabled="steamBlacklistImporting" @change="importSteamBlacklist" />
+                </label>
+              </div>
+            </div>
+            <div v-if="steamBlacklist.length" class="admin-steam-blacklist-table-wrap">
+              <table class="admin-steam-blacklist-table">
+                <thead>
+                  <tr>
+                    <th>{{ t('adminUsers.steamBlacklistSteamId') }}</th>
+                    <th>{{ t('adminUsers.steamBlacklistReason') }}</th>
+                    <th><span class="sr-only">{{ t('common.actions') }}</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="entry in steamBlacklist" :key="entry.id">
+                    <td><input v-model="entry.steam_id" class="admin-steam-blacklist-id" type="text" inputmode="numeric" pattern="[0-9]+" /></td>
+                    <td><input v-model="entry.reason" type="text" maxlength="1000" /></td>
+                    <td class="admin-steam-blacklist-actions">
+                      <button class="icon-button" type="button" :disabled="steamBlacklistRowSaving[entry.id]" :title="t('adminUsers.steamBlacklistSave')" :aria-label="t('adminUsers.steamBlacklistSave')" @click="saveSteamBlacklistEntry(entry)"><Save :size="16" /></button>
+                      <button class="icon-button danger-icon" type="button" :title="t('common.delete')" :aria-label="t('common.delete')" @click="removeSteamBlacklistEntry(entry)"><Trash2 :size="16" /></button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p v-else class="muted">{{ t('adminUsers.steamBlacklistEmpty') }}</p>
+            <span v-if="steamBlacklistSaved" class="pill">{{ t('common.saved') }}</span>
+          </section>
         </div>
-        <label class="field">
-          <span>{{ t(`adminUsers.${theme}Logo`) }}</span>
-          <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" @change="setLogoFile(theme, $event)" />
-        </label>
-        <button class="button primary" type="button" :disabled="logoSaving[theme] || !logoFiles[theme]" @click="uploadLogo(theme)">
-          <Upload :size="16" />
-          {{ t('common.upload') }}
-        </button>
-        <span v-if="logoSaved[theme]" class="pill">{{ t('common.saved') }}</span>
-      </article>
-    </section>
-
+        <div v-show="section === 'races'" class="admin-section">
+          <RaceAssetsEditor @error="error = $event" />
+          <CarModsEditor />
+          <form class="admin-settings-card card" :class="{ 'is-collapsed': isAdminZoneCollapsed('fan-vote') }" @submit.prevent="saveFanVoteConfig">
+            <div class="admin-zone-head">
+              <h2>{{ t('adminUsers.fanVoteTitle') }}</h2>
+              <p class="muted">{{ t('adminUsers.fanVoteHint') }}</p>
+              <button class="icon-button admin-zone-toggle" type="button" :aria-expanded="!isAdminZoneCollapsed('fan-vote')" :aria-label="isAdminZoneCollapsed('fan-vote') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" :title="isAdminZoneCollapsed('fan-vote') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" @click="toggleAdminZone('fan-vote')">
+                <ChevronDown :size="18" />
+              </button>
+            </div>
+            <label class="field admin-team-limit-field">
+              <span>{{ t('adminUsers.fanVoteDurationField') }}</span>
+              <input v-model.number="fanVoteDurationHours" type="number" min="1" max="168" required />
+            </label>
+            <button class="button primary" type="submit" :disabled="fanVoteSaving">
+              <Save :size="16" />
+              {{ t('common.save') }}
+            </button>
+            <span v-if="fanVoteSaved" class="pill">{{ t('common.saved') }}</span>
+          </form>
+        </div>
+        <div v-show="section === 'teams'" class="admin-section">
+          <form class="admin-settings-card card" :class="{ 'is-collapsed': isAdminZoneCollapsed('team-limit') }" @submit.prevent="saveTeamLimit">
+            <div class="admin-zone-head">
+              <h2>{{ t('adminUsers.teamLimitTitle') }}</h2>
+              <p class="muted">{{ t('adminUsers.teamLimitHint') }}</p>
+              <button class="icon-button admin-zone-toggle" type="button" :aria-expanded="!isAdminZoneCollapsed('team-limit')" :aria-label="isAdminZoneCollapsed('team-limit') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" :title="isAdminZoneCollapsed('team-limit') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" @click="toggleAdminZone('team-limit')">
+                <ChevronDown :size="18" />
+              </button>
+            </div>
+            <label class="field admin-team-limit-field">
+              <span>{{ t('adminUsers.teamLimitField') }}</span>
+              <input v-model.number="teamLimit" type="number" min="1" max="100" required />
+            </label>
+            <div class="admin-team-settings-actions">
+              <button class="button primary" type="submit" :disabled="teamLimitSaving">
+                <Save :size="16" />
+                {{ t('common.save') }}
+              </button>
+              <span v-if="settingsSaved" class="pill">{{ t('common.saved') }}</span>
+            </div>
+            <div class="admin-team-livery-export">
+              <div class="admin-team-livery-export-copy">
+                <strong>{{ t('adminUsers.teamLiveryArchivesTitle') }}</strong>
+                <p class="muted">{{ t('adminUsers.teamLiveryArchivesHint') }}</p>
+              </div>
+              <div class="admin-team-livery-export-actions">
+                <button class="button" type="button" :disabled="teamLiveryArchivesDownloading" @click="downloadTeamLiveryArchives">
+                  <Archive :size="16" />
+                  {{ teamLiveryArchivesDownloading ? t('adminUsers.teamLiveryArchivesDownloading') : t('adminUsers.downloadTeamLiveryArchives') }}
+                </button>
+                <span v-if="teamLiveryArchivesDownloaded" class="pill">{{ t('adminUsers.teamLiveryArchivesDownloaded') }}</span>
+              </div>
+            </div>
+          </form>
+          <section class="admin-settings-card admin-legacy-card card" :class="{ 'is-collapsed': isAdminZoneCollapsed('legacy-teams') }">
+            <div class="admin-zone-head">
+              <h2>{{ t('teamsPage.legacy.admin.title') }}</h2>
+              <p class="muted">{{ t('teamsPage.legacy.admin.hint') }}</p>
+              <button class="icon-button admin-zone-toggle" type="button" :aria-expanded="!isAdminZoneCollapsed('legacy-teams')" :aria-label="isAdminZoneCollapsed('legacy-teams') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" :title="isAdminZoneCollapsed('legacy-teams') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" @click="toggleAdminZone('legacy-teams')">
+                <ChevronDown :size="18" />
+              </button>
+            </div>
+            <ul v-if="legacyTeams.length" class="admin-legacy">
+              <li v-for="team in legacyTeams" :key="team.id">
+                <button
+                  class="admin-legacy__team"
+                  :class="{ 'is-legacy': team.is_legacy }"
+                  :style="teamStyle(team.avatar_color)"
+                  type="button"
+                  :aria-pressed="team.is_legacy"
+                  :disabled="legacyBusy[team.id]"
+                  @click="toggleLegacy(team)"
+                >
+                  <TeamAvatar class="admin-legacy__avatar" :src="team.avatar_url" :color="team.avatar_color" :label="team.name" mini />
+                  <span class="admin-legacy__code">{{ team.abbreviation }}</span>
+                  <span class="admin-legacy__name" :title="team.name">{{ team.name }}</span>
+                  <span v-if="team.is_legacy" class="admin-legacy__state">{{ t('teamsPage.legacy.admin.on') }}</span>
+                </button>
+              </li>
+            </ul>
+            <p v-else class="muted">{{ t('teamsPage.legacy.admin.empty') }}</p>
+            <p v-if="legacyError" class="alert">{{ legacyError }}</p>
+          </section>
+        </div>
+        <div v-show="section === 'design'" class="admin-section">
+          <!-- Loading/empty states are N/A: bundled logos are always available as immediate defaults. -->
+          <section class="admin-settings-card admin-logo-config-card card" :class="{ 'is-collapsed': isAdminZoneCollapsed('logos') }">
+            <div class="admin-zone-head">
+              <h2>{{ t('adminUsers.logoTitle') }}</h2>
+              <p class="muted">{{ t('adminUsers.logoHint') }}</p>
+              <button class="icon-button admin-zone-toggle" type="button" :aria-expanded="!isAdminZoneCollapsed('logos')" :aria-label="isAdminZoneCollapsed('logos') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" :title="isAdminZoneCollapsed('logos') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" @click="toggleAdminZone('logos')">
+                <ChevronDown :size="18" />
+              </button>
+            </div>
+            <article v-for="theme in ['light', 'dark']" :key="theme" class="admin-logo-option">
+              <div class="admin-logo-preview" :class="`is-${theme}`">
+                <img :src="brandingSettings[`${theme}_logo_url`]" alt="" />
+              </div>
+              <label class="field">
+                <span>{{ t(`adminUsers.${theme}Logo`) }}</span>
+                <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" @change="setLogoFile(theme, $event)" />
+              </label>
+              <button class="button primary" type="button" :disabled="logoSaving[theme] || !logoFiles[theme]" @click="uploadLogo(theme)">
+                <Upload :size="16" />
+                {{ t('common.upload') }}
+              </button>
+              <span v-if="logoSaved[theme]" class="pill">{{ t('common.saved') }}</span>
+            </article>
+          </section>
+          <form class="admin-settings-card admin-browser-branding-card card" :class="{ 'is-collapsed': isAdminZoneCollapsed('browser-branding') }" @submit.prevent="saveBrowserTitle">
+            <div class="admin-browser-branding-copy admin-zone-head">
+              <h2>{{ t('adminUsers.browserBrandingTitle') }}</h2>
+              <p class="muted">{{ t('adminUsers.browserBrandingHint') }}</p>
+              <button class="icon-button admin-zone-toggle" type="button" :aria-expanded="!isAdminZoneCollapsed('browser-branding')" :aria-label="isAdminZoneCollapsed('browser-branding') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" :title="isAdminZoneCollapsed('browser-branding') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" @click="toggleAdminZone('browser-branding')">
+                <ChevronDown :size="18" />
+              </button>
+            </div>
+            <label class="field admin-browser-title-field">
+              <span>{{ t('adminUsers.browserTitleField') }}</span>
+              <input v-model="browserTitle" type="text" maxlength="120" required />
+            </label>
+            <div class="admin-browser-icon-preview">
+              <img :src="brandingSettings.browser_icon_url" alt="" />
+            </div>
+            <label class="field admin-browser-icon-field">
+              <span>{{ t('adminUsers.browserIconField') }}</span>
+              <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" @change="setBrowserIconFile" />
+            </label>
+            <button class="button primary" type="submit" :disabled="browserTitleSaving">
+              <Save :size="16" />
+              {{ browserTitleSaving ? t('common.saving') : t('common.save') }}
+            </button>
+            <button class="button" type="button" :disabled="browserIconSaving || !browserIconFile" @click="uploadBrowserIcon">
+              <Upload :size="16" />
+              {{ t('common.upload') }}
+            </button>
+            <span v-if="browserTitleSaved || browserIconSaved" class="pill">{{ t('common.saved') }}</span>
+            <label class="field admin-browser-description-field">
+              <span>{{ t('adminUsers.browserDescriptionField') }}</span>
+              <textarea v-model="browserDescription" maxlength="320" rows="3" />
+            </label>
+          </form>
+          <section class="admin-settings-card admin-avatar-config-card card" :class="{ 'is-collapsed': isAdminZoneCollapsed('avatar') }">
+            <div class="admin-zone-head">
+              <h2>{{ t('adminUsers.defaultAvatarTitle') }}</h2>
+              <p class="muted">{{ t('adminUsers.defaultAvatarHint') }}</p>
+              <button class="icon-button admin-zone-toggle" type="button" :aria-expanded="!isAdminZoneCollapsed('avatar')" :aria-label="isAdminZoneCollapsed('avatar') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" :title="isAdminZoneCollapsed('avatar') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" @click="toggleAdminZone('avatar')">
+                <ChevronDown :size="18" />
+              </button>
+            </div>
+            <div class="admin-default-avatar-preview">
+              <UserAvatar :src="brandingSettings.default_avatar_url" :label="t('adminUsers.defaultAvatarTitle')" />
+            </div>
+            <label class="field">
+              <span>{{ t('adminUsers.defaultAvatarField') }}</span>
+              <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" @change="setDefaultAvatarFile" />
+            </label>
+            <button class="button primary" type="button" :disabled="defaultAvatarSaving || !defaultAvatarFile" @click="uploadDefaultAvatar">
+              <Upload :size="16" />
+              {{ t('common.upload') }}
+            </button>
+            <span v-if="defaultAvatarSaved" class="pill">{{ t('common.saved') }}</span>
+          </section>
+          <section class="admin-settings-card admin-weather-config-card card" :class="{ 'is-collapsed': isAdminZoneCollapsed('weather') }">
+            <div class="admin-zone-head">
+              <h2>{{ t('adminUsers.weatherImagesTitle') }}</h2>
+              <p class="muted">{{ t('adminUsers.weatherImagesHint') }}</p>
+              <button class="icon-button admin-zone-toggle" type="button" :aria-expanded="!isAdminZoneCollapsed('weather')" :aria-label="isAdminZoneCollapsed('weather') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" :title="isAdminZoneCollapsed('weather') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" @click="toggleAdminZone('weather')">
+                <ChevronDown :size="18" />
+              </button>
+            </div>
+            <div class="admin-weather-image-grid">
+              <article v-for="condition in weatherConditions" :key="condition.key" class="admin-weather-image-option">
+                <h3>{{ condition.label }}</h3>
+                <div class="admin-weather-theme-grid">
+                  <div v-for="theme in ['light', 'dark']" :key="theme" class="admin-weather-theme-option">
+                    <div class="admin-weather-image-preview">
+                      <img v-if="weatherImages[`${condition.key}_${theme}_url`]" :src="weatherImages[`${condition.key}_${theme}_url`]" alt="" />
+                      <span v-else class="muted">{{ t('adminUsers.weatherImageEmpty') }}</span>
+                    </div>
+                    <label class="field">
+                      <span>{{ theme === 'light' ? t('common.lightTheme') : t('common.darkTheme') }}</span>
+                      <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" @change="setWeatherImageFile(condition.key, theme, $event)" />
+                    </label>
+                    <button class="button primary" type="button" :disabled="weatherImageSaving[`${condition.key}_${theme}`] || !weatherImageFiles[`${condition.key}_${theme}`]" @click="uploadWeatherImage(condition.key, theme)">
+                      <Upload :size="16" />
+                      {{ t('common.upload') }}
+                    </button>
+                    <span v-if="weatherImageSaved[`${condition.key}_${theme}`]" class="pill">{{ t('common.saved') }}</span>
+                  </div>
+                </div>
+              </article>
+            </div>
+          </section>
+          <section class="admin-settings-card admin-season-card card" :class="{ 'is-collapsed': isAdminZoneCollapsed('season') }">
+            <div class="admin-zone-head">
+              <h2>{{ t('winter.adminTitle') }}</h2>
+              <p class="muted">{{ t('winter.adminHint') }}</p>
+              <button class="icon-button admin-zone-toggle" type="button" :aria-expanded="!isAdminZoneCollapsed('season')" :aria-label="isAdminZoneCollapsed('season') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" :title="isAdminZoneCollapsed('season') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" @click="toggleAdminZone('season')">
+                <ChevronDown :size="18" />
+              </button>
+            </div>
+            <label class="toggle-field">
+              <input type="checkbox" :checked="season.winter" :disabled="winterSaving || !season.loaded" @change="toggleWinterMode" />
+              <span>{{ t('winter.adminToggle') }}</span>
+            </label>
+            <span class="pill" :class="{ success: season.winter }">{{ season.winter ? t('winter.on') : t('winter.off') }}</span>
+            <p v-if="winterError" class="alert">{{ winterError }}</p>
+            <div class="admin-season-palette">
+              <span class="admin-season-palette__label">{{ t('winter.paletteLabel') }}</span>
+              <SegmentedControl :model-value="season.palette" :options="winterPaletteOptions" size="sm" :aria-label="t('winter.paletteLabel')" @update:model-value="changeWinterPalette" />
+              <span class="muted admin-season-palette__hint">{{ t('winter.paletteHint') }}</span>
+            </div>
+          </section>
+        </div>
+        <div v-show="section === 'system'" class="admin-section">
+          <form class="admin-settings-card admin-system-config-card card" :class="{ 'is-collapsed': isAdminZoneCollapsed('system') }" @submit.prevent="saveSystemSettings">
+            <div class="admin-zone-head">
+              <h2>{{ t('adminUsers.systemTitle') }}</h2>
+              <p class="muted">{{ t('adminUsers.systemHint') }}</p>
+              <button class="icon-button admin-zone-toggle" type="button" :aria-expanded="!isAdminZoneCollapsed('system')" :aria-label="isAdminZoneCollapsed('system') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" :title="isAdminZoneCollapsed('system') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" @click="toggleAdminZone('system')">
+                <ChevronDown :size="18" />
+              </button>
+            </div>
+            <label class="field">
+              <span>{{ t('adminUsers.rateLimitField') }}</span>
+              <input v-model.number="systemSettings.requests_per_user_per_minute" type="number" min="1" max="10000" required />
+            </label>
+            <label class="field">
+              <span>{{ t('adminUsers.rateLimitIpField') }}</span>
+              <input v-model.number="systemSettings.requests_per_ip_per_minute" type="number" min="1" max="10000" required />
+            </label>
+            <label class="field">
+              <span>{{ t('adminUsers.ratingCoefficientField') }}</span>
+              <input v-model.number="systemSettings.rating_change_coefficient" type="number" min="0.01" max="10" step="0.01" required />
+            </label>
+            <label class="field">
+              <span>{{ t('adminUsers.srPerRaceField') }}</span>
+              <input v-model.number="systemSettings.sr_per_race" type="number" min="0" max="100" step="0.01" required />
+            </label>
+            <label class="toggle-field admin-show-setups-field">
+              <input v-model="systemSettings.show_setups_section" type="checkbox" />
+              <span>{{ t('adminUsers.showSetupsField') }}</span>
+            </label>
+            <button class="button primary" type="submit" :disabled="systemSettingsSaving">
+              <Save :size="16" />
+              {{ t('common.save') }}
+            </button>
+            <span v-if="systemSettingsSaved" class="pill">{{ t('common.saved') }}</span>
+          </form>
+          <form class="admin-settings-card admin-twitch-config-card card" :class="{ 'is-collapsed': isAdminZoneCollapsed('twitch') }" @submit.prevent="saveTwitchConfig">
+            <div class="admin-zone-head">
+              <h2>{{ t('adminUsers.twitchFallbackTitle') }}</h2>
+              <p class="muted">{{ t('adminUsers.twitchFallbackHint') }}</p>
+              <button class="icon-button admin-zone-toggle" type="button" :aria-expanded="!isAdminZoneCollapsed('twitch')" :aria-label="isAdminZoneCollapsed('twitch') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" :title="isAdminZoneCollapsed('twitch') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" @click="toggleAdminZone('twitch')">
+                <ChevronDown :size="18" />
+              </button>
+            </div>
+            <label class="field admin-twitch-video-field">
+              <span>{{ t('adminUsers.twitchFallbackUrl') }}</span>
+              <input v-model="twitchConfig.fallback_video_url" type="text" placeholder="https://www.twitch.tv/videos/1234567890" />
+            </label>
+            <label class="field admin-twitch-video-field">
+              <span>{{ t('adminUsers.twitchFallbackTitleField') }}</span>
+              <input v-model="twitchConfig.fallback_video_title" type="text" maxlength="120" :placeholder="t('twitch.latestVideo')" />
+            </label>
+            <button class="button primary" type="submit" :disabled="twitchConfigSaving">
+              <Save :size="16" />
+              {{ t('common.save') }}
+            </button>
+            <span v-if="twitchConfigSaved" class="pill">{{ t('common.saved') }}</span>
+          </form>
+          <form class="admin-settings-card admin-donation-config-card card" :class="{ 'is-collapsed': isAdminZoneCollapsed('donations') }" @submit.prevent="saveDonationSettings">
+            <div class="admin-zone-head">
+              <h2>{{ t('adminUsers.donationTitle') }}</h2>
+              <p class="muted">{{ t('adminUsers.donationHint') }}</p>
+              <button class="icon-button admin-zone-toggle" type="button" :aria-expanded="!isAdminZoneCollapsed('donations')" :aria-label="isAdminZoneCollapsed('donations') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" :title="isAdminZoneCollapsed('donations') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" @click="toggleAdminZone('donations')">
+                <ChevronDown :size="18" />
+              </button>
+            </div>
+            <label class="field admin-donation-url-field">
+              <span>{{ t('adminUsers.donationUrl') }}</span>
+              <input v-model="donationSettings.donation_url" type="url" placeholder="https://www.donationalerts.com/r/..." />
+            </label>
+            <div class="admin-donation-list">
+              <div class="section-header compact">
+                <h3>{{ t('main.topDonations') }}</h3>
+                <button class="button small" type="button" :disabled="donationSettings.top_donations.length >= 5" @click="addDonationEntry">
+                  <Plus :size="14" />
+                  {{ t('adminUsers.addDonation') }}
+                </button>
+              </div>
+              <article v-for="(donation, index) in donationSettings.top_donations" :key="index" class="admin-donation-row">
+                <label class="field">
+                  <span>{{ t('adminUsers.donationName') }}</span>
+                  <input v-model="donation.name" maxlength="80" />
+                </label>
+                <label class="field">
+                  <span>{{ t('adminUsers.donationAmount') }}</span>
+                  <input v-model="donation.amount" maxlength="40" placeholder="1000 RUB" />
+                </label>
+                <label class="field">
+                  <span>{{ t('adminUsers.donationMessage') }}</span>
+                  <input v-model="donation.message" maxlength="120" />
+                </label>
+                <button class="icon-button danger-icon" type="button" :title="t('common.delete')" @click="removeDonationEntry(index)">
+                  <Trash2 :size="16" />
+                </button>
+              </article>
+            </div>
+            <button class="button primary" type="submit" :disabled="donationSaving">
+              <Save :size="16" />
+              {{ t('common.save') }}
+            </button>
+            <span v-if="donationSaved" class="pill">{{ t('common.saved') }}</span>
+          </form>
+          <AuditLogPanel ref="auditLogPanel" @clear="openDangerDialog('audit')" />
+          <section v-if="canUseDangerZone" class="admin-danger-card card" :class="{ 'is-collapsed': isAdminZoneCollapsed('danger') }">
+            <div class="admin-zone-head">
+              <h2>{{ t('adminUsers.dangerTitle') }}</h2>
+              <p class="muted">{{ t('adminUsers.dangerHint') }}</p>
+              <span v-if="dangerResult" class="pill">{{ dangerResult }}</span>
+              <button class="icon-button admin-zone-toggle" type="button" :aria-expanded="!isAdminZoneCollapsed('danger')" :aria-label="isAdminZoneCollapsed('danger') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" :title="isAdminZoneCollapsed('danger') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" @click="toggleAdminZone('danger')">
+                <ChevronDown :size="18" />
+              </button>
+            </div>
+            <div class="admin-danger-actions">
+              <button class="button danger" type="button" @click="openDangerDialog('pilots')">
+                <Trash2 :size="16" />
+                {{ t('adminUsers.deleteAllPilots') }}
+              </button>
+              <button class="button danger" type="button" @click="openDangerDialog('races')">
+                <Trash2 :size="16" />
+                {{ t('adminUsers.deleteAllRaces') }}
+              </button>
+              <button class="button" type="button" @click="openDangerDialog('backup')">
+                <Download :size="16" />
+                {{ t('adminUsers.downloadDatabaseBackup') }}
+              </button>
+              <button class="button danger" type="button" @click="openDangerDialog('restore')">
+                <Upload :size="16" />
+                {{ t('adminUsers.restoreDatabase') }}
+              </button>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
     <ImageCropper
       v-if="logoCropper"
       :source-url="logoCropper.sourceUrl"
@@ -1802,41 +2495,6 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
       @close="closeLogoCropper"
       @crop="uploadCroppedLogo"
     />
-
-    <form class="admin-settings-card admin-browser-branding-card card" :class="{ 'is-collapsed': isAdminZoneCollapsed('browser-branding') }" @submit.prevent="saveBrowserTitle">
-      <div class="admin-browser-branding-copy admin-zone-head">
-        <h2>{{ t('adminUsers.browserBrandingTitle') }}</h2>
-        <p class="muted">{{ t('adminUsers.browserBrandingHint') }}</p>
-        <button class="icon-button admin-zone-toggle" type="button" :aria-expanded="!isAdminZoneCollapsed('browser-branding')" :aria-label="isAdminZoneCollapsed('browser-branding') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" :title="isAdminZoneCollapsed('browser-branding') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" @click="toggleAdminZone('browser-branding')">
-          <ChevronDown :size="18" />
-        </button>
-      </div>
-      <label class="field admin-browser-title-field">
-        <span>{{ t('adminUsers.browserTitleField') }}</span>
-        <input v-model="browserTitle" type="text" maxlength="120" required />
-      </label>
-      <div class="admin-browser-icon-preview">
-        <img :src="brandingSettings.browser_icon_url" alt="" />
-      </div>
-      <label class="field admin-browser-icon-field">
-        <span>{{ t('adminUsers.browserIconField') }}</span>
-        <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" @change="setBrowserIconFile" />
-      </label>
-      <button class="button primary" type="submit" :disabled="browserTitleSaving">
-        <Save :size="16" />
-        {{ browserTitleSaving ? t('common.saving') : t('common.save') }}
-      </button>
-      <button class="button" type="button" :disabled="browserIconSaving || !browserIconFile" @click="uploadBrowserIcon">
-        <Upload :size="16" />
-        {{ t('common.upload') }}
-      </button>
-      <span v-if="browserTitleSaved || browserIconSaved" class="pill">{{ t('common.saved') }}</span>
-      <label class="field admin-browser-description-field">
-        <span>{{ t('adminUsers.browserDescriptionField') }}</span>
-        <textarea v-model="browserDescription" maxlength="320" rows="3" />
-      </label>
-    </form>
-
     <ImageCropper
       v-if="browserIconCropper"
       :source-url="browserIconCropper.sourceUrl"
@@ -1850,29 +2508,6 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
       @close="closeBrowserIconCropper"
       @crop="uploadCroppedBrowserIcon"
     />
-
-    <section class="admin-settings-card admin-avatar-config-card card" :class="{ 'is-collapsed': isAdminZoneCollapsed('avatar') }">
-      <div class="admin-zone-head">
-        <h2>{{ t('adminUsers.defaultAvatarTitle') }}</h2>
-        <p class="muted">{{ t('adminUsers.defaultAvatarHint') }}</p>
-        <button class="icon-button admin-zone-toggle" type="button" :aria-expanded="!isAdminZoneCollapsed('avatar')" :aria-label="isAdminZoneCollapsed('avatar') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" :title="isAdminZoneCollapsed('avatar') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" @click="toggleAdminZone('avatar')">
-          <ChevronDown :size="18" />
-        </button>
-      </div>
-      <div class="admin-default-avatar-preview">
-        <UserAvatar :src="brandingSettings.default_avatar_url" :label="t('adminUsers.defaultAvatarTitle')" />
-      </div>
-      <label class="field">
-        <span>{{ t('adminUsers.defaultAvatarField') }}</span>
-        <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" @change="setDefaultAvatarFile" />
-      </label>
-      <button class="button primary" type="button" :disabled="defaultAvatarSaving || !defaultAvatarFile" @click="uploadDefaultAvatar">
-        <Upload :size="16" />
-        {{ t('common.upload') }}
-      </button>
-      <span v-if="defaultAvatarSaved" class="pill">{{ t('common.saved') }}</span>
-    </section>
-
     <ImageCropper
       v-if="defaultAvatarCropper"
       :source-url="defaultAvatarCropper.sourceUrl"
@@ -1885,287 +2520,6 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
       @close="closeDefaultAvatarCropper"
       @crop="uploadCroppedDefaultAvatar"
     />
-
-    <section class="admin-settings-card admin-weather-config-card card" :class="{ 'is-collapsed': isAdminZoneCollapsed('weather') }">
-      <div class="admin-zone-head">
-        <h2>{{ t('adminUsers.weatherImagesTitle') }}</h2>
-        <p class="muted">{{ t('adminUsers.weatherImagesHint') }}</p>
-        <button class="icon-button admin-zone-toggle" type="button" :aria-expanded="!isAdminZoneCollapsed('weather')" :aria-label="isAdminZoneCollapsed('weather') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" :title="isAdminZoneCollapsed('weather') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" @click="toggleAdminZone('weather')">
-          <ChevronDown :size="18" />
-        </button>
-      </div>
-      <div class="admin-weather-image-grid">
-        <article v-for="condition in weatherConditions" :key="condition.key" class="admin-weather-image-option">
-          <h3>{{ condition.label }}</h3>
-          <div class="admin-weather-theme-grid">
-            <div v-for="theme in ['light', 'dark']" :key="theme" class="admin-weather-theme-option">
-              <div class="admin-weather-image-preview">
-                <img v-if="weatherImages[`${condition.key}_${theme}_url`]" :src="weatherImages[`${condition.key}_${theme}_url`]" alt="" />
-                <span v-else class="muted">{{ t('adminUsers.weatherImageEmpty') }}</span>
-              </div>
-              <label class="field">
-                <span>{{ theme === 'light' ? t('common.lightTheme') : t('common.darkTheme') }}</span>
-                <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" @change="setWeatherImageFile(condition.key, theme, $event)" />
-              </label>
-              <button class="button primary" type="button" :disabled="weatherImageSaving[`${condition.key}_${theme}`] || !weatherImageFiles[`${condition.key}_${theme}`]" @click="uploadWeatherImage(condition.key, theme)">
-                <Upload :size="16" />
-                {{ t('common.upload') }}
-              </button>
-              <span v-if="weatherImageSaved[`${condition.key}_${theme}`]" class="pill">{{ t('common.saved') }}</span>
-            </div>
-          </div>
-        </article>
-      </div>
-    </section>
-
-    <form class="admin-settings-card admin-system-config-card card" :class="{ 'is-collapsed': isAdminZoneCollapsed('system') }" @submit.prevent="saveSystemSettings">
-      <div class="admin-zone-head">
-        <h2>{{ t('adminUsers.systemTitle') }}</h2>
-        <p class="muted">{{ t('adminUsers.systemHint') }}</p>
-        <button class="icon-button admin-zone-toggle" type="button" :aria-expanded="!isAdminZoneCollapsed('system')" :aria-label="isAdminZoneCollapsed('system') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" :title="isAdminZoneCollapsed('system') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" @click="toggleAdminZone('system')">
-          <ChevronDown :size="18" />
-        </button>
-      </div>
-      <label class="field">
-        <span>{{ t('adminUsers.rateLimitField') }}</span>
-        <input v-model.number="systemSettings.requests_per_user_per_minute" type="number" min="1" max="10000" required />
-      </label>
-      <label class="field">
-        <span>{{ t('adminUsers.rateLimitIpField') }}</span>
-        <input v-model.number="systemSettings.requests_per_ip_per_minute" type="number" min="1" max="10000" required />
-      </label>
-      <label class="field">
-        <span>{{ t('adminUsers.ratingCoefficientField') }}</span>
-        <input v-model.number="systemSettings.rating_change_coefficient" type="number" min="0.01" max="10" step="0.01" required />
-      </label>
-      <label class="field">
-        <span>{{ t('adminUsers.srPerRaceField') }}</span>
-        <input v-model.number="systemSettings.sr_per_race" type="number" min="0" max="100" step="0.01" required />
-      </label>
-      <label class="toggle-field admin-show-setups-field">
-        <input v-model="systemSettings.show_setups_section" type="checkbox" />
-        <span>{{ t('adminUsers.showSetupsField') }}</span>
-      </label>
-      <button class="button primary" type="submit" :disabled="systemSettingsSaving">
-        <Save :size="16" />
-        {{ t('common.save') }}
-      </button>
-      <span v-if="systemSettingsSaved" class="pill">{{ t('common.saved') }}</span>
-    </form>
-
-    <section class="admin-settings-card admin-season-card card" :class="{ 'is-collapsed': isAdminZoneCollapsed('season') }">
-      <div class="admin-zone-head">
-        <h2>{{ t('winter.adminTitle') }}</h2>
-        <p class="muted">{{ t('winter.adminHint') }}</p>
-        <button class="icon-button admin-zone-toggle" type="button" :aria-expanded="!isAdminZoneCollapsed('season')" :aria-label="isAdminZoneCollapsed('season') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" :title="isAdminZoneCollapsed('season') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" @click="toggleAdminZone('season')">
-          <ChevronDown :size="18" />
-        </button>
-      </div>
-      <label class="toggle-field">
-        <input type="checkbox" :checked="season.winter" :disabled="winterSaving || !season.loaded" @change="toggleWinterMode" />
-        <span>{{ t('winter.adminToggle') }}</span>
-      </label>
-      <span class="pill" :class="{ success: season.winter }">{{ season.winter ? t('winter.on') : t('winter.off') }}</span>
-      <p v-if="winterError" class="alert">{{ winterError }}</p>
-      <div class="admin-season-palette">
-        <span class="admin-season-palette__label">{{ t('winter.paletteLabel') }}</span>
-        <SegmentedControl :model-value="season.palette" :options="winterPaletteOptions" size="sm" :aria-label="t('winter.paletteLabel')" @update:model-value="changeWinterPalette" />
-        <span class="muted admin-season-palette__hint">{{ t('winter.paletteHint') }}</span>
-      </div>
-    </section>
-
-    <section class="admin-settings-card admin-medals-card card" :class="{ 'is-collapsed': isAdminZoneCollapsed('medals') }">
-      <div class="admin-zone-head">
-        <h2>{{ t('medals.admin.title') }}</h2>
-        <p class="muted">{{ t('medals.admin.hint') }}</p>
-        <button class="icon-button admin-zone-toggle" type="button" :aria-expanded="!isAdminZoneCollapsed('medals')" :aria-label="isAdminZoneCollapsed('medals') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" :title="isAdminZoneCollapsed('medals') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" @click="toggleAdminZone('medals')">
-          <ChevronDown :size="18" />
-        </button>
-      </div>
-      <form class="admin-medals" @submit.prevent="awardMedal">
-        <fieldset class="admin-medals__choice" :style="{ '--medal-art': medalTileArt }">
-          <legend>{{ t('medals.admin.medal') }}</legend>
-          <label v-for="code in MEDAL_CODES" :key="code" class="admin-medal-option medal-host" :class="{ 'is-picked': medalCode === code }">
-            <input v-model="medalCode" class="admin-medal-option__input" type="radio" name="medal-code" :value="code" />
-            <MedalArt :code="code" :size="MEDAL_TILE_SIZE" />
-            <span>{{ medalName(t, code) }}</span>
-          </label>
-        </fieldset>
-        <div class="admin-medals__pilot">
-          <label class="field">
-            <span>{{ t('medals.admin.pilot') }}</span>
-            <input v-model="medalQuery" type="search" autocomplete="off" :placeholder="t('medals.admin.pilotPlaceholder')" @input="searchMedalPilots" />
-          </label>
-          <ul v-if="medalMatches.length" class="admin-medals__matches">
-            <li v-for="user in medalMatches" :key="user.id">
-              <button type="button" class="admin-medals__match" @click="pickMedalPilot(user)">
-                <UserAvatar :src="user.avatar_url" :color="user.avatar_color" :label="user.nickname || user.login" mini />
-                <b>{{ user.nickname }}</b>
-                <span>{{ user.first_name }} {{ user.last_name }} · #{{ formatPilotNumber(user.pilot_number) }}</span>
-              </button>
-            </li>
-          </ul>
-          <p v-else-if="medalSearching" class="muted">{{ t('medals.admin.searching') }}</p>
-          <p v-else-if="medalSearched && !medalPilot" class="muted">{{ t('medals.admin.noMatches') }}</p>
-          <p v-if="medalPilot" class="admin-medals__picked">
-            <UserAvatar :src="medalPilot.avatar_url" :color="medalPilot.avatar_color" :label="medalPilot.nickname || medalPilot.login" mini />
-            <b>{{ medalPilot.nickname }}</b>
-            <span>{{ medalPilot.first_name }} {{ medalPilot.last_name }} · #{{ formatPilotNumber(medalPilot.pilot_number) }}</span>
-          </p>
-        </div>
-        <div class="admin-medals__actions">
-          <button class="button primary" type="submit" :disabled="!medalPilot || medalHeld || medalSaving">
-            <Award :size="16" />
-            {{ medalHeld ? t('medals.admin.already') : t('medals.admin.award') }}
-          </button>
-          <span v-if="medalNotice" class="pill success">{{ medalNotice }}</span>
-        </div>
-        <p v-if="medalError" class="alert">{{ medalError }}</p>
-      </form>
-      <div class="admin-medals__awarded">
-        <h3>{{ t('medals.admin.listTitle') }}</h3>
-        <ul v-if="awardedMedals.length" class="admin-medals__list">
-          <li v-for="row in awardedMedals" :key="row.id" class="admin-medals__row">
-            <MedalArt :code="row.medal" :size="26" />
-            <span class="admin-medals__row-medal">{{ medalName(t, row.medal) }}</span>
-            <span class="admin-medals__row-pilot">
-              <UserAvatar :src="row.avatar_url" :color="row.avatar_color" :label="row.nickname" mini />
-              <b>{{ row.nickname }}</b>
-              <span>#{{ formatPilotNumber(row.pilot_number) }}</span>
-            </span>
-            <span class="admin-medals__row-date">{{ formatDateTime(row.awarded_at) }}</span>
-            <button class="button" type="button" @click="revokeMedal(row)">
-              <Trash2 :size="15" />
-              {{ t('medals.admin.revoke') }}
-            </button>
-          </li>
-        </ul>
-        <p v-else class="muted">{{ t('medals.admin.listEmpty') }}</p>
-      </div>
-    </section>
-
-    <section class="admin-settings-card admin-legacy-card card" :class="{ 'is-collapsed': isAdminZoneCollapsed('legacy-teams') }">
-      <div class="admin-zone-head">
-        <h2>{{ t('teamsPage.legacy.admin.title') }}</h2>
-        <p class="muted">{{ t('teamsPage.legacy.admin.hint') }}</p>
-        <button class="icon-button admin-zone-toggle" type="button" :aria-expanded="!isAdminZoneCollapsed('legacy-teams')" :aria-label="isAdminZoneCollapsed('legacy-teams') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" :title="isAdminZoneCollapsed('legacy-teams') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" @click="toggleAdminZone('legacy-teams')">
-          <ChevronDown :size="18" />
-        </button>
-      </div>
-      <ul v-if="legacyTeams.length" class="admin-legacy">
-        <li v-for="team in legacyTeams" :key="team.id">
-          <button
-            class="admin-legacy__team"
-            :class="{ 'is-legacy': team.is_legacy }"
-            :style="teamStyle(team.avatar_color)"
-            type="button"
-            :aria-pressed="team.is_legacy"
-            :disabled="legacyBusy[team.id]"
-            @click="toggleLegacy(team)"
-          >
-            <TeamAvatar class="admin-legacy__avatar" :src="team.avatar_url" :color="team.avatar_color" :label="team.name" mini />
-            <span class="admin-legacy__code">{{ team.abbreviation }}</span>
-            <span class="admin-legacy__name" :title="team.name">{{ team.name }}</span>
-            <span v-if="team.is_legacy" class="admin-legacy__state">{{ t('teamsPage.legacy.admin.on') }}</span>
-          </button>
-        </li>
-      </ul>
-      <p v-else class="muted">{{ t('teamsPage.legacy.admin.empty') }}</p>
-      <p v-if="legacyError" class="alert">{{ legacyError }}</p>
-    </section>
-
-    <section class="admin-settings-card admin-steam-blacklist-card card" :class="{ 'is-collapsed': isAdminZoneCollapsed('steam-blacklist') }">
-      <div class="admin-zone-head">
-        <h2>{{ t('adminUsers.steamBlacklistTitle') }}</h2>
-        <p class="muted">{{ t('adminUsers.steamBlacklistHint') }}</p>
-        <button class="icon-button admin-zone-toggle" type="button" :aria-expanded="!isAdminZoneCollapsed('steam-blacklist')" :aria-label="isAdminZoneCollapsed('steam-blacklist') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" :title="isAdminZoneCollapsed('steam-blacklist') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" @click="toggleAdminZone('steam-blacklist')">
-          <ChevronDown :size="18" />
-        </button>
-      </div>
-      <div class="admin-steam-blacklist-tools">
-        <form class="admin-steam-blacklist-add" @submit.prevent="addSteamBlacklistEntry">
-          <label class="field">
-            <span>{{ t('adminUsers.steamBlacklistSteamId') }}</span>
-            <input v-model="steamBlacklistForm.steam_id" type="text" inputmode="numeric" pattern="[0-9]+" required />
-          </label>
-          <label class="field">
-            <span>{{ t('adminUsers.steamBlacklistReason') }}</span>
-            <input v-model="steamBlacklistForm.reason" type="text" maxlength="1000" required />
-          </label>
-          <button class="button primary" type="submit" :disabled="steamBlacklistSaving">
-            <Plus :size="16" />
-            {{ t('adminUsers.steamBlacklistAdd') }}
-          </button>
-        </form>
-        <div class="admin-steam-blacklist-import">
-          <a class="button" href="/templates/steam-blacklist-example.xlsx" download="steam-blacklist-example.xlsx">
-            <Download :size="16" />
-            {{ t('adminUsers.steamBlacklistTemplate') }}
-          </a>
-          <label class="button" :class="{ disabled: steamBlacklistImporting }">
-            <Upload :size="16" />
-            {{ steamBlacklistImporting ? t('common.loading') : t('adminUsers.steamBlacklistImport') }}
-            <input type="file" hidden accept=".xlsx,.csv,.tsv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" :disabled="steamBlacklistImporting" @change="importSteamBlacklist" />
-          </label>
-        </div>
-      </div>
-      <div v-if="steamBlacklist.length" class="admin-steam-blacklist-table-wrap">
-        <table class="admin-steam-blacklist-table">
-          <thead>
-            <tr>
-              <th>{{ t('adminUsers.steamBlacklistSteamId') }}</th>
-              <th>{{ t('adminUsers.steamBlacklistReason') }}</th>
-              <th><span class="sr-only">{{ t('common.actions') }}</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="entry in steamBlacklist" :key="entry.id">
-              <td><input v-model="entry.steam_id" class="admin-steam-blacklist-id" type="text" inputmode="numeric" pattern="[0-9]+" /></td>
-              <td><input v-model="entry.reason" type="text" maxlength="1000" /></td>
-              <td class="admin-steam-blacklist-actions">
-                <button class="icon-button" type="button" :disabled="steamBlacklistRowSaving[entry.id]" :title="t('adminUsers.steamBlacklistSave')" :aria-label="t('adminUsers.steamBlacklistSave')" @click="saveSteamBlacklistEntry(entry)"><Save :size="16" /></button>
-                <button class="icon-button danger-icon" type="button" :title="t('common.delete')" :aria-label="t('common.delete')" @click="removeSteamBlacklistEntry(entry)"><Trash2 :size="16" /></button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <p v-else class="muted">{{ t('adminUsers.steamBlacklistEmpty') }}</p>
-      <span v-if="steamBlacklistSaved" class="pill">{{ t('common.saved') }}</span>
-    </section>
-
-    <section class="admin-settings-card admin-pilot-roles-card card" :class="{ 'is-collapsed': isAdminZoneCollapsed('pilot-roles') }">
-      <div class="admin-zone-head">
-        <div>
-          <h2>Роли пилотов</h2>
-          <p class="muted">Создайте текстовую или графическую роль и назначайте её пилотам из списка ниже.</p>
-        </div>
-        <button class="icon-button admin-zone-toggle" type="button" :aria-expanded="!isAdminZoneCollapsed('pilot-roles')" @click="toggleAdminZone('pilot-roles')"><ChevronDown :size="18" /></button>
-      </div>
-      <form class="admin-pilot-role-create" @submit.prevent="createPilotRole">
-        <label class="field"><span>Название роли</span><input v-model="pilotRoleForm.name" maxlength="80" placeholder="Например, Комментатор" required /></label>
-        <label class="field admin-pilot-role-type"><span>Вариант отображения</span><select v-model="pilotRoleForm.display_mode"><option value="text">Текст</option><option value="text_image">Текст + изображение</option><option value="image">Только изображение</option></select></label>
-        <label v-if="pilotRoleForm.display_mode !== 'text'" class="field admin-pilot-role-image-field">
-          <span>Изображение роли</span>
-          <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" aria-describedby="pilot-role-image-hint" @change="setPilotRoleFile" />
-          <small id="pilot-role-image-hint" class="muted">Выберите файл — откроется обрезка.</small>
-          <span v-if="pilotRoleImageFile" class="admin-pilot-role-image-ready"><img v-if="pilotRoleImagePreview" :src="pilotRoleImagePreview" alt="" />Готово к загрузке</span>
-        </label>
-        <label v-if="pilotRoleForm.display_mode !== 'image'" class="field admin-pilot-role-color"><span>Цвет рамки</span><input v-model="pilotRoleForm.border_color" type="color" aria-label="Цвет рамки роли" /></label>
-        <button class="button primary" type="submit" :disabled="pilotRoleSaving"><Plus :size="16" />Добавить роль</button>
-      </form>
-      <div v-if="pilotRoles.length" class="admin-pilot-role-list">
-        <div v-for="role in pilotRoles" :key="role.id" class="admin-pilot-role-row">
-          <PilotRoles :roles="[role]" />
-          <span class="muted">{{ pilotRoleModeLabel(role.display_mode || (role.image_url ? 'text_image' : 'text')) }}</span>
-          <span v-if="role.display_mode !== 'image'" class="admin-pilot-role-color-swatch" :style="{ backgroundColor: role.border_color || 'var(--primary)' }" :title="role.border_color || 'Цвет рамки'" aria-hidden="true"></span>
-          <button class="icon-button" type="button" :disabled="pilotRoleEditSaving" :title="t('adminUsers.editRole')" :aria-label="t('adminUsers.editRole')" @click="openPilotRoleEditor(role)"><Edit3 :size="16" /></button>
-          <button class="icon-button danger-icon" type="button" :disabled="pilotRoleDeleting[role.id]" title="Удалить роль" aria-label="Удалить роль" @click="deletePilotRole(role)"><Trash2 :size="16" /></button>
-        </div>
-      </div>
-      <p v-else class="muted">{{ t('adminUsers.rolesNotCreated') }}</p>
-    </section>
-
     <div v-if="pilotRoleEditDialog" class="penalty-modal-backdrop" @click.self="closePilotRoleEditor">
       <form class="penalty-modal admin-pilot-role-modal card" @submit.prevent="savePilotRoleEdit">
         <div class="penalty-modal-head section-header">
@@ -2173,7 +2527,7 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
             <h2>{{ t('adminUsers.editRoleTitle') }}</h2>
             <p class="muted">{{ t('adminUsers.editRoleHint') }}</p>
           </div>
-          <button class="icon-button" type="button" title="Закрыть" aria-label="Закрыть" :disabled="pilotRoleEditSaving" @click="closePilotRoleEditor"><X :size="18" /></button>
+          <button class="icon-button" type="button" :title="t('common.close')" :aria-label="t('common.close')" :disabled="pilotRoleEditSaving" @click="closePilotRoleEditor"><X :size="18" /></button>
         </div>
         <div class="admin-pilot-role-edit-grid">
           <label class="field">
@@ -2189,8 +2543,8 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
             </select>
           </label>
           <label v-if="pilotRoleEditForm.display_mode !== 'image'" class="field admin-pilot-role-color">
-            <span>Цвет рамки</span>
-            <input v-model="pilotRoleEditForm.border_color" type="color" aria-label="Цвет рамки роли" />
+            <span>{{ t('adminUsers.roleBorderColor') }}</span>
+            <input v-model="pilotRoleEditForm.border_color" type="color" :aria-label="t('adminUsers.roleBorderColor')" />
           </label>
           <label v-if="pilotRoleEditForm.display_mode !== 'text'" class="field admin-pilot-role-image-field">
             <span>{{ t('adminUsers.roleImage') }}</span>
@@ -2204,12 +2558,11 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
           <PilotRoles :roles="[{ ...pilotRoleEditDialog, ...pilotRoleEditForm, image_url: pilotRoleEditPreview || pilotRoleEditDialog.image_url }]" />
         </div>
         <div class="admin-timeout-actions">
-          <button class="button" type="button" :disabled="pilotRoleEditSaving" @click="closePilotRoleEditor">Отмена</button>
-          <button class="button primary" type="submit" :disabled="pilotRoleEditSaving">Сохранить</button>
+          <button class="button" type="button" :disabled="pilotRoleEditSaving" @click="closePilotRoleEditor">{{ t('common.cancel') }}</button>
+          <button class="button primary" type="submit" :disabled="pilotRoleEditSaving">{{ t('common.save') }}</button>
         </div>
       </form>
     </div>
-
     <ImageCropper
       v-if="pilotRoleEditCropper"
       :source-url="pilotRoleEditCropper.sourceUrl"
@@ -2222,7 +2575,6 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
       @close="closePilotRoleEditCropper"
       @crop="uploadCroppedPilotRoleEdit"
     />
-
     <ImageCropper
       v-if="pilotRoleCropper"
       :source-url="pilotRoleCropper.sourceUrl"
@@ -2235,367 +2587,6 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
       @close="closePilotRoleCropper"
       @crop="uploadCroppedPilotRole"
     />
-
-    <form class="admin-settings-card card" :class="{ 'is-collapsed': isAdminZoneCollapsed('team-limit') }" @submit.prevent="saveTeamLimit">
-      <div class="admin-zone-head">
-        <h2>{{ t('adminUsers.teamLimitTitle') }}</h2>
-        <p class="muted">{{ t('adminUsers.teamLimitHint') }}</p>
-        <button class="icon-button admin-zone-toggle" type="button" :aria-expanded="!isAdminZoneCollapsed('team-limit')" :aria-label="isAdminZoneCollapsed('team-limit') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" :title="isAdminZoneCollapsed('team-limit') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" @click="toggleAdminZone('team-limit')">
-          <ChevronDown :size="18" />
-        </button>
-      </div>
-      <label class="field admin-team-limit-field">
-        <span>{{ t('adminUsers.teamLimitField') }}</span>
-        <input v-model.number="teamLimit" type="number" min="1" max="100" required />
-      </label>
-      <div class="admin-team-settings-actions">
-        <button class="button primary" type="submit" :disabled="teamLimitSaving">
-          <Save :size="16" />
-          {{ t('common.save') }}
-        </button>
-        <span v-if="settingsSaved" class="pill">{{ t('common.saved') }}</span>
-      </div>
-      <div class="admin-team-livery-export">
-        <div class="admin-team-livery-export-copy">
-          <strong>{{ t('adminUsers.teamLiveryArchivesTitle') }}</strong>
-          <p class="muted">{{ t('adminUsers.teamLiveryArchivesHint') }}</p>
-        </div>
-        <div class="admin-team-livery-export-actions">
-          <button class="button" type="button" :disabled="teamLiveryArchivesDownloading" @click="downloadTeamLiveryArchives">
-            <Archive :size="16" />
-            {{ teamLiveryArchivesDownloading ? t('adminUsers.teamLiveryArchivesDownloading') : t('adminUsers.downloadTeamLiveryArchives') }}
-          </button>
-          <span v-if="teamLiveryArchivesDownloaded" class="pill">{{ t('adminUsers.teamLiveryArchivesDownloaded') }}</span>
-        </div>
-      </div>
-    </form>
-
-    <form class="admin-settings-card card" :class="{ 'is-collapsed': isAdminZoneCollapsed('fan-vote') }" @submit.prevent="saveFanVoteConfig">
-      <div class="admin-zone-head">
-        <h2>{{ t('adminUsers.fanVoteTitle') }}</h2>
-        <p class="muted">{{ t('adminUsers.fanVoteHint') }}</p>
-        <button class="icon-button admin-zone-toggle" type="button" :aria-expanded="!isAdminZoneCollapsed('fan-vote')" :aria-label="isAdminZoneCollapsed('fan-vote') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" :title="isAdminZoneCollapsed('fan-vote') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" @click="toggleAdminZone('fan-vote')">
-          <ChevronDown :size="18" />
-        </button>
-      </div>
-      <label class="field admin-team-limit-field">
-        <span>{{ t('adminUsers.fanVoteDurationField') }}</span>
-        <input v-model.number="fanVoteDurationHours" type="number" min="1" max="168" required />
-      </label>
-      <button class="button primary" type="submit" :disabled="fanVoteSaving">
-        <Save :size="16" />
-        {{ t('common.save') }}
-      </button>
-      <span v-if="fanVoteSaved" class="pill">{{ t('common.saved') }}</span>
-    </form>
-
-    <form class="admin-settings-card admin-twitch-config-card card" :class="{ 'is-collapsed': isAdminZoneCollapsed('twitch') }" @submit.prevent="saveTwitchConfig">
-      <div class="admin-zone-head">
-        <h2>{{ t('adminUsers.twitchFallbackTitle') }}</h2>
-        <p class="muted">{{ t('adminUsers.twitchFallbackHint') }}</p>
-        <button class="icon-button admin-zone-toggle" type="button" :aria-expanded="!isAdminZoneCollapsed('twitch')" :aria-label="isAdminZoneCollapsed('twitch') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" :title="isAdminZoneCollapsed('twitch') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" @click="toggleAdminZone('twitch')">
-          <ChevronDown :size="18" />
-        </button>
-      </div>
-      <label class="field admin-twitch-video-field">
-        <span>{{ t('adminUsers.twitchFallbackUrl') }}</span>
-        <input v-model="twitchConfig.fallback_video_url" type="text" placeholder="https://www.twitch.tv/videos/1234567890" />
-      </label>
-      <label class="field admin-twitch-video-field">
-        <span>{{ t('adminUsers.twitchFallbackTitleField') }}</span>
-        <input v-model="twitchConfig.fallback_video_title" type="text" maxlength="120" :placeholder="t('twitch.latestVideo')" />
-      </label>
-      <button class="button primary" type="submit" :disabled="twitchConfigSaving">
-        <Save :size="16" />
-        {{ t('common.save') }}
-      </button>
-      <span v-if="twitchConfigSaved" class="pill">{{ t('common.saved') }}</span>
-    </form>
-
-    <form class="admin-settings-card admin-license-config-card card" :class="{ 'is-collapsed': isAdminZoneCollapsed('licenses') }" @submit.prevent="saveLicenseSettings">
-      <div class="admin-zone-head">
-        <h2>{{ t('adminUsers.licenseTitle') }}</h2>
-        <p class="muted">{{ t('adminUsers.licenseHint') }}</p>
-        <button class="icon-button admin-zone-toggle" type="button" :aria-expanded="!isAdminZoneCollapsed('licenses')" :aria-label="isAdminZoneCollapsed('licenses') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" :title="isAdminZoneCollapsed('licenses') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" @click="toggleAdminZone('licenses')">
-          <ChevronDown :size="18" />
-        </button>
-      </div>
-      <div class="admin-license-list">
-        <article v-for="tier in licenseTiers" :key="tier.min_rating" class="admin-license-row">
-          <span class="admin-license-range">{{ licenseRange(tier) }}</span>
-          <label class="field">
-            <span>{{ t('fields.name') }}</span>
-            <input v-model="tier.name" maxlength="30" required />
-          </label>
-          <label class="field admin-license-color-field">
-            <span>{{ t('adminUsers.licenseColor') }}</span>
-            <input v-model="tier.color" type="color" />
-          </label>
-          <span class="license-badge" :style="licenseBadgeStyle(tier)">{{ tier.name }}</span>
-        </article>
-      </div>
-      <button class="button primary" type="submit" :disabled="licenseSaving">
-        <Save :size="16" />
-        {{ t('common.save') }}
-      </button>
-      <span v-if="licenseSaved" class="pill">{{ t('common.saved') }}</span>
-    </form>
-
-    <form class="admin-settings-card admin-donation-config-card card" :class="{ 'is-collapsed': isAdminZoneCollapsed('donations') }" @submit.prevent="saveDonationSettings">
-      <div class="admin-zone-head">
-        <h2>{{ t('adminUsers.donationTitle') }}</h2>
-        <p class="muted">{{ t('adminUsers.donationHint') }}</p>
-        <button class="icon-button admin-zone-toggle" type="button" :aria-expanded="!isAdminZoneCollapsed('donations')" :aria-label="isAdminZoneCollapsed('donations') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" :title="isAdminZoneCollapsed('donations') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" @click="toggleAdminZone('donations')">
-          <ChevronDown :size="18" />
-        </button>
-      </div>
-      <label class="field admin-donation-url-field">
-        <span>{{ t('adminUsers.donationUrl') }}</span>
-        <input v-model="donationSettings.donation_url" type="url" placeholder="https://www.donationalerts.com/r/..." />
-      </label>
-      <div class="admin-donation-list">
-        <div class="section-header compact">
-          <h3>{{ t('main.topDonations') }}</h3>
-          <button class="button small" type="button" :disabled="donationSettings.top_donations.length >= 5" @click="addDonationEntry">
-            <Plus :size="14" />
-            {{ t('adminUsers.addDonation') }}
-          </button>
-        </div>
-        <article v-for="(donation, index) in donationSettings.top_donations" :key="index" class="admin-donation-row">
-          <label class="field">
-            <span>{{ t('adminUsers.donationName') }}</span>
-            <input v-model="donation.name" maxlength="80" />
-          </label>
-          <label class="field">
-            <span>{{ t('adminUsers.donationAmount') }}</span>
-            <input v-model="donation.amount" maxlength="40" placeholder="1000 RUB" />
-          </label>
-          <label class="field">
-            <span>{{ t('adminUsers.donationMessage') }}</span>
-            <input v-model="donation.message" maxlength="120" />
-          </label>
-          <button class="icon-button danger-icon" type="button" :title="t('common.delete')" @click="removeDonationEntry(index)">
-            <Trash2 :size="16" />
-          </button>
-        </article>
-      </div>
-      <button class="button primary" type="submit" :disabled="donationSaving">
-        <Save :size="16" />
-        {{ t('common.save') }}
-      </button>
-      <span v-if="donationSaved" class="pill">{{ t('common.saved') }}</span>
-    </form>
-
-    <RaceAssetsEditor @error="error = $event" />
-
-    <CarModsEditor />
-
-    <AuditLogPanel ref="auditLogPanel" @clear="openDangerDialog('audit')" />
-
-    <section v-if="canUseDangerZone" class="admin-danger-card card" :class="{ 'is-collapsed': isAdminZoneCollapsed('danger') }">
-      <div class="admin-zone-head">
-        <h2>{{ t('adminUsers.dangerTitle') }}</h2>
-        <p class="muted">{{ t('adminUsers.dangerHint') }}</p>
-        <span v-if="dangerResult" class="pill">{{ dangerResult }}</span>
-        <button class="icon-button admin-zone-toggle" type="button" :aria-expanded="!isAdminZoneCollapsed('danger')" :aria-label="isAdminZoneCollapsed('danger') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" :title="isAdminZoneCollapsed('danger') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" @click="toggleAdminZone('danger')">
-          <ChevronDown :size="18" />
-        </button>
-      </div>
-      <div class="admin-danger-actions">
-        <button class="button danger" type="button" @click="openDangerDialog('pilots')">
-          <Trash2 :size="16" />
-          {{ t('adminUsers.deleteAllPilots') }}
-        </button>
-        <button class="button danger" type="button" @click="openDangerDialog('races')">
-          <Trash2 :size="16" />
-          {{ t('adminUsers.deleteAllRaces') }}
-        </button>
-        <button class="button" type="button" @click="openDangerDialog('backup')">
-          <Download :size="16" />
-          {{ t('adminUsers.downloadDatabaseBackup') }}
-        </button>
-        <button class="button danger" type="button" @click="openDangerDialog('restore')">
-          <Upload :size="16" />
-          {{ t('adminUsers.restoreDatabase') }}
-        </button>
-      </div>
-    </section>
-
-    <div class="admin-users-card card" :class="{ 'is-collapsed': isAdminZoneCollapsed('users') }">
-      <div class="admin-zone-head">
-        <h2>{{ t('adminUsers.usersTitle') }}</h2>
-        <button class="icon-button admin-zone-toggle" type="button" :aria-expanded="!isAdminZoneCollapsed('users')" :aria-label="isAdminZoneCollapsed('users') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" :title="isAdminZoneCollapsed('users') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" @click="toggleAdminZone('users')">
-          <ChevronDown :size="18" />
-        </button>
-      </div>
-      <div class="pilot-inline-controls admin-users-controls">
-        <input v-model="userSearch" type="search" :placeholder="t('common.search')" />
-        <select v-model="userSearchBy" :aria-label="t('adminUsers.searchBy')">
-          <option v-for="option in userSearchOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
-        </select>
-        <select v-model="userSort" :aria-label="t('common.sort')">
-          <option value="rating_desc">{{ t('sort.ratingDesc') }}</option>
-          <option value="rating_asc">{{ t('sort.ratingAsc') }}</option>
-          <option value="sr_desc">{{ t('sort.srDesc') }}</option>
-          <option value="sr_asc">{{ t('sort.srAsc') }}</option>
-          <option value="alpha_asc">{{ t('sort.alphaAsc') }}</option>
-          <option value="alpha_desc">{{ t('sort.alphaDesc') }}</option>
-        </select>
-        <select v-model="userRatingGame" :aria-label="t('fields.game')">
-          <option v-for="option in gameOptions(t)" :key="option.value" :value="option.value">{{ option.label }}</option>
-        </select>
-      </div>
-      <table class="admin-users-table">
-        <thead>
-          <tr>
-            <th>{{ t('fields.user') }}</th>
-            <th>{{ t('common.role') }}</th>
-            <th>{{ t('common.status') }}</th>
-            <th>{{ t('common.actions') }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="user in visibleUsers" :key="user.id" :class="{ 'has-device-match': hasSharedAccountSignal(user) }">
-            <td>
-              <div class="admin-user-cell">
-                <UserAvatar mini :src="user.avatar_url" :color="user.avatar_color" :label="user.login" />
-                <div class="admin-user-info">
-                  <span class="user-name-line">
-                    <strong>{{ user.login }}</strong>
-                    <PilotRoles :roles="user.pilot_roles" />
-                    <LicenseBadge :user="user" :game="userRatingGame" />
-                  </span>
-                  <span>#{{ formatPilotNumber(user.pilot_number) }} · RER {{ formatRating(ratingForGame(user, userRatingGame)) }} · {{ teamShortName(user.team_name, user.team_abbreviation) }}</span>
-                  <span
-                    v-if="user.device_label || user.same_device_account_count > 1 || user.same_ip_account_count > 1"
-                    class="admin-user-device"
-                    :title="sharedAccountTooltip(user)"
-                  ><Monitor :size="13" /> {{ t('adminUsers.device') }}: {{ user.device_label || t('common.none') }}<small v-if="user.same_device_account_count > 1">{{ t('adminUsers.sameDeviceAccounts', { count: user.same_device_account_count }) }}</small><small v-if="user.same_ip_account_count > 1">· {{ t('adminUsers.sameIpAccounts', { count: user.same_ip_account_count }) }}</small></span>
-                  <span v-if="user.device_id" class="admin-user-device-id">{{ t('adminUsers.deviceIdShort') }}: {{ user.device_id }}</span>
-                  <span v-if="user.ip_id" class="admin-user-device-id" :title="user.same_ip_account_count > 1 ? t('adminUsers.sameIpTooltip', { logins: user.same_ip_logins?.join(', ') || t('common.none') }) : ''">{{ t('adminUsers.ipIdShort') }}: {{ user.ip_id }}</span>
-                </div>
-              </div>
-            </td>
-            <td>
-              <div class="role-segment" :aria-label="t('common.role')">
-                <button
-                  v-for="role in roleOptionsFor(user)"
-                  :key="role"
-                  class="role-segment-option"
-                  :class="{ 'is-selected': user.role === role }"
-                  type="button"
-                  :disabled="user.is_system_admin || busyUsers[user.id]"
-                  @click="chooseRole(user, role)"
-                >
-                  {{ roleLabel(t, role) }}
-                </button>
-              </div>
-            </td>
-            <td>
-              <div class="admin-status-cell">
-                <span class="status-badge" :class="`status-${user.status}`">
-                  {{ statusLabel(t, user.status) }}
-                </span>
-                <span v-if="user.status === 'timeout' && user.timeout_end" class="admin-status-note">
-                  {{ t('adminUsers.timeoutUntilShort', { date: formatDateTime(user.timeout_end) }) }}
-                </span>
-              </div>
-            </td>
-            <td>
-              <div class="admin-actions">
-                <button
-                  class="icon-button"
-                  type="button"
-                  :title="t('adminUsers.viewUser')"
-                  :aria-label="t('adminUsers.viewUser')"
-                  @click="openUserDetails(user)"
-                >
-                  <Eye :size="16" />
-                </button>
-                <button
-                  v-if="user.device_id || user.ip_id"
-                  class="icon-button"
-                  type="button"
-                  :title="t('adminUsers.showRelatedAccounts')"
-                  :aria-label="t('adminUsers.showRelatedAccounts')"
-                  @click="openRelatedAccounts(user)"
-                >
-                  <Monitor :size="16" />
-                </button>
-                <button class="button small" type="button" :disabled="user.is_system_admin" @click="openPilotRoleDialog(user)">Роль</button>
-                <button
-                  class="icon-button"
-                  type="button"
-                  :title="t('common.edit')"
-                  :aria-label="t('common.edit')"
-                  :disabled="user.is_system_admin || busyUsers[user.id]"
-                  @click="openEditDialog(user)"
-                >
-                  <Edit3 :size="16" />
-                </button>
-                <button
-                  class="icon-button danger-icon"
-                  type="button"
-                  :title="t('common.ban')"
-                  :aria-label="t('common.ban')"
-                  :disabled="user.is_system_admin || user.role === 'admin' || busyUsers[user.id]"
-                  @click="ban(user)"
-                >
-                  <Ban :size="16" />
-                </button>
-                <button
-                  class="icon-button"
-                  type="button"
-                  :title="t('adminUsers.issueTimeout')"
-                  :aria-label="t('adminUsers.issueTimeout')"
-                  :disabled="user.is_system_admin || user.role === 'admin' || busyUsers[user.id]"
-                  @click="openTimeoutDialog(user)"
-                >
-                  <Timer :size="16" />
-                </button>
-                <button
-                  class="icon-button"
-                  type="button"
-                  :title="t('adminUsers.endTimeout')"
-                  :aria-label="t('adminUsers.endTimeout')"
-                  :disabled="user.is_system_admin || user.status !== 'timeout' || busyUsers[user.id]"
-                  @click="endTimeout(user)"
-                >
-                  <TimerOff :size="16" />
-                </button>
-                <button
-                  class="icon-button"
-                  type="button"
-                  :title="t('common.unban')"
-                  :aria-label="t('common.unban')"
-                  :disabled="user.is_system_admin || busyUsers[user.id]"
-                  @click="unban(user)"
-                >
-                  <Undo2 :size="16" />
-                </button>
-                <button
-                  class="icon-button danger-icon"
-                  type="button"
-                  :title="t('common.delete')"
-                  :aria-label="t('common.delete')"
-                  :disabled="user.is_system_admin || user.id === state.user?.id || busyUsers[user.id]"
-                  @click="deleteAccount(user)"
-                >
-                  <Trash2 :size="16" />
-                </button>
-              </div>
-            </td>
-          </tr>
-          <tr v-if="!visibleUsers.length">
-            <td colspan="4">
-              <div class="empty-row">{{ t('adminUsers.empty') }}</div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-    <PaginationControls v-model:page="page" :page-size="pageSize" :loaded-count="visibleUsers.length" :has-next="hasNextPage" />
-
     <div v-if="detailDialogUser" class="penalty-modal-backdrop" @click.self="closeUserDetails">
       <section class="penalty-modal admin-user-details-modal card" role="dialog" aria-modal="true" :aria-label="t('adminUsers.userDetailsTitle')">
         <div class="penalty-modal-head section-header">
@@ -2731,7 +2722,6 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
         </div>
       </section>
     </div>
-
     <div v-if="relatedAccountsDialog" class="penalty-modal-backdrop" @click.self="closeRelatedAccounts">
       <section class="penalty-modal admin-related-accounts-modal card" role="dialog" aria-modal="true" :aria-label="t('adminUsers.relatedAccountsTitle')">
         <div class="penalty-modal-head section-header">
@@ -2788,7 +2778,6 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
         </div>
       </section>
     </div>
-
     <div v-if="activeDangerAction" class="penalty-modal-backdrop" @click.self="closeDangerDialog">
       <form class="penalty-modal admin-danger-modal card" @submit.prevent="runDangerAction">
         <div class="penalty-modal-head section-header">
@@ -2832,7 +2821,6 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
         </div>
       </form>
     </div>
-
     <div v-if="timeoutDialogUser" class="penalty-modal-backdrop" @click.self="closeTimeoutDialog">
       <form class="penalty-modal admin-timeout-modal card" @submit.prevent="issueTimeout">
         <div class="penalty-modal-head">
@@ -2858,15 +2846,14 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
         </div>
       </form>
     </div>
-
     <div v-if="pilotRoleDialogUser" class="penalty-modal-backdrop" @click.self="closePilotRoleDialog">
       <form class="penalty-modal admin-pilot-role-modal card" @submit.prevent="savePilotRoles">
         <div class="penalty-modal-head section-header">
           <div>
-            <h2>Роли пилота</h2>
+            <h2>{{ t('adminUsers.rolesOfPilot') }}</h2>
             <p>{{ pilotRoleDialogUser.first_name }} {{ pilotRoleDialogUser.last_name }} · @{{ pilotRoleDialogUser.login }}</p>
           </div>
-          <button class="icon-button" type="button" title="Закрыть" aria-label="Закрыть" @click="closePilotRoleDialog"><X :size="18" /></button>
+          <button class="icon-button" type="button" :title="t('common.close')" :aria-label="t('common.close')" @click="closePilotRoleDialog"><X :size="18" /></button>
         </div>
         <div v-if="pilotRoles.length" class="admin-pilot-role-options">
           <label v-for="role in pilotRoles" :key="role.id" class="admin-pilot-role-option" :class="{ selected: pilotRoleSelection.includes(role.id) }">
@@ -2874,14 +2861,13 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
             <PilotRoles :roles="[role]" />
           </label>
         </div>
-        <p v-else class="muted">Сначала создайте роль выше.</p>
+        <p v-else class="muted">{{ t('adminUsers.createRoleFirst') }}</p>
         <div class="admin-timeout-actions">
-          <button class="button" type="button" :disabled="pilotRoleAssignSaving" @click="closePilotRoleDialog">Отмена</button>
-          <button class="button primary" type="submit" :disabled="pilotRoleAssignSaving">Сохранить</button>
+          <button class="button" type="button" :disabled="pilotRoleAssignSaving" @click="closePilotRoleDialog">{{ t('common.cancel') }}</button>
+          <button class="button primary" type="submit" :disabled="pilotRoleAssignSaving">{{ t('common.save') }}</button>
         </div>
       </form>
     </div>
-
     <div v-if="editDialogUser" class="penalty-modal-backdrop" @click.self="closeEditDialog">
       <form class="penalty-modal admin-profile-modal card" @submit.prevent="saveUserProfile">
         <div class="penalty-modal-head section-header">
@@ -3407,5 +3393,13 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
   .admin-medals__row-date {
     grid-column: 2 / 3;
   }
+}
+</style>
+
+<style>
+/* Unlayered on purpose: styles.css sits in a cascade layer, so a component's own
+   `display` beat its hide rule and some cards would not collapse. */
+.admin-section .admin-settings-card.is-collapsed > :not(.admin-zone-head) {
+  display: none;
 }
 </style>

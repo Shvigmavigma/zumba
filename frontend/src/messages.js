@@ -324,6 +324,7 @@ export const messages = {
       delete: 'Удалить',
       ban: 'Забанить',
       unban: 'Разбанить',
+      cancel: 'Отмена',
       close: 'Закрыть',
       clear: 'Очистить',
       upload: 'Загрузить',
@@ -652,6 +653,27 @@ export const messages = {
       emptyLabel: 'Ничего не найдено'
     },
     adminUsers: {
+      sectionsAria: 'Разделы админ-панели',
+      rolesTitle: 'Роли пилотов',
+      rolesLead: 'Создайте текстовую или графическую роль и назначайте её пилотам из списка выше.',
+      roleNamePlaceholder: 'Например, Комментатор',
+      roleBorderColor: 'Цвет рамки',
+      addRole: 'Добавить роль',
+      deleteRole: 'Удалить роль',
+      deleteRoleConfirm: 'Удалить роль «{name}» у всех пилотов?',
+      chooseImageFile: 'Выберите файл изображения.',
+      roleNeedImage: 'Для роли-изображения выберите файл.',
+      roleNeedTextImage: 'Для роли «Текст + изображение» выберите файл.',
+      rolesOfPilot: 'Роли пилота',
+      createRoleFirst: 'Сначала создайте роль.',
+      roleButton: 'Роль',
+      sections: {
+        users: 'Пилоты',
+        races: 'Гонки',
+        teams: 'Команды',
+        design: 'Оформление',
+        system: 'Система'
+      },
       carMods: {
         title: 'Моды машин',
         lead: 'Для entry_list.ini: название машины на сайте и папка мода в content/cars. Скины назначает ACSM.',
@@ -1669,6 +1691,7 @@ export const messages = {
       delete: 'Delete',
       ban: 'Ban',
       unban: 'Unban',
+      cancel: 'Cancel',
       close: 'Close',
       clear: 'Clear',
       upload: 'Upload',
@@ -1997,6 +2020,27 @@ export const messages = {
       emptyLabel: 'Nothing found'
     },
     adminUsers: {
+      sectionsAria: 'Admin panel sections',
+      rolesTitle: 'Pilot roles',
+      rolesLead: 'Create a text or image role and give it to pilots from the list above.',
+      roleNamePlaceholder: 'For example, Commentator',
+      roleBorderColor: 'Border colour',
+      addRole: 'Add role',
+      deleteRole: 'Delete role',
+      deleteRoleConfirm: 'Delete the role “{name}” from all pilots?',
+      chooseImageFile: 'Choose an image file.',
+      roleNeedImage: 'Choose a file for the image role.',
+      roleNeedTextImage: 'Choose a file for the “Text + image” role.',
+      rolesOfPilot: "Pilot's roles",
+      createRoleFirst: 'Create a role first.',
+      roleButton: 'Role',
+      sections: {
+        users: 'Pilots',
+        races: 'Races',
+        teams: 'Teams',
+        design: 'Appearance',
+        system: 'System'
+      },
       carMods: {
         title: 'Car mods',
         lead: 'For entry_list.ini: the car name on the site and the mod folder in content/cars. ACSM assigns the skins.',

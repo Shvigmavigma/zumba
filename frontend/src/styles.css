@@ -1679,6 +1679,25 @@ textarea {
 
 .admin-users-page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.admin-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.admin-layout__content {
+  min-width: 0;
+  container: admin-content / inline-size;
+}
+
+.admin-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   gap: 14px;
 }
 
@@ -1739,6 +1758,11 @@ textarea {
 .admin-users-table th:nth-child(4),
 .admin-users-table td:nth-child(4) {
   width: 25%;
+}
+
+/* The section menu takes width from the table: actions wrap instead of being cut off. */
+.admin-users-table .admin-actions {
+  flex-wrap: wrap;
 }
 
 .admin-users-table tbody tr:last-child td {
@@ -2552,6 +2576,8 @@ textarea {
 .admin-logo-preview {
   grid-column: 1 / -1;
   display: grid;
+  /* A wide card must not let the logo grow past the preview and get cut off. */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   height: 88px;
   place-items: center;
   padding: 10px;
@@ -11418,4 +11444,242 @@ body,
     background: transparent;
   }
 }
+}
+
+/* Admin cards: the heading and its collapse button take the first row, the fields follow.
+   Side by side, a long description squeezed into a column and left the card half empty. */
+.admin-section .admin-settings-card > .admin-zone-head,
+.admin-section .admin-danger-card > .admin-zone-head {
+  grid-column: 1 / -1;
+}
+
+.admin-section .admin-settings-card > .button {
+  justify-self: start;
+}
+
+.admin-section .admin-logo-config-card {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.admin-section .admin-browser-branding-card {
+  grid-template-columns: minmax(200px, 1fr) 76px minmax(200px, 1fr) auto auto auto;
+}
+
+.admin-section .admin-browser-description-field {
+  grid-column: 1 / -1;
+}
+
+.admin-section .admin-avatar-config-card {
+  grid-template-columns: 88px minmax(0, 420px) auto auto minmax(0, 1fr);
+}
+
+.admin-section .admin-twitch-config-card {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) auto auto;
+}
+
+.admin-section .admin-settings-card:has(> .admin-team-limit-field) {
+  grid-template-columns: minmax(0, 260px) auto auto minmax(0, 1fr);
+}
+
+.admin-section .admin-season-card {
+  grid-template-columns: auto auto minmax(0, 1fr);
+}
+
+.admin-section .admin-season-card > .toggle-field {
+  justify-self: start;
+}
+
+/* Two theme tiles side by side need room for a file name. */
+.admin-section .admin-weather-image-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(440px, 100%), 1fr));
+}
+
+/* The users card has no side padding for its table, so the heading brings its own. */
+.admin-section .admin-users-card > .admin-zone-head,
+.admin-section .admin-users-card > .admin-users-controls {
+  padding-left: 14px;
+}
+
+.admin-section .admin-users-card > .admin-users-controls {
+  padding-right: 14px;
+}
+
+.admin-section .admin-users-card > .admin-zone-head .admin-zone-toggle {
+  right: 10px;
+}
+
+.admin-section .admin-team-livery-export {
+  justify-self: stretch;
+}
+
+.admin-section .admin-donation-config-card {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.admin-section .admin-donation-url-field {
+  max-width: 520px;
+}
+
+.admin-section .admin-license-list {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+}
+
+.admin-section .admin-danger-card {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.admin-section .admin-system-config-card {
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+}
+
+.admin-section .admin-race-assets-card {
+  grid-template-columns: minmax(220px, 0.55fr) minmax(260px, 0.75fr) minmax(320px, 1fr);
+}
+
+.admin-section .admin-race-assets-tabs,
+.admin-section .admin-race-assets-actions {
+  grid-column: 1 / -1;
+}
+
+/* Long device lines and warnings stay inside the pilot column. */
+.admin-users-table .admin-user-info {
+  overflow-wrap: anywhere;
+}
+
+.admin-users-table .admin-user-info .admin-user-device {
+  flex-wrap: wrap;
+}
+
+.admin-users-table .admin-user-info span,
+.admin-users-table .admin-user-info small {
+  white-space: normal;
+}
+
+/* A section fades in; leaving is instant, so switching never waits. Opacity only:
+   sliding a section this tall steps in Gecko. */
+.admin-section {
+  animation: admin-section-in 180ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@keyframes admin-section-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The section menu takes width from the cards, so their wide rows fold by the room
+   that is left, not by the width of the window. */
+/* Wide windows only: below this the table keeps its own width and scrolls sideways. */
+@media (min-width: 901px) {
+  @container admin-content (max-width: 1200px) {
+    /* Keeps the table on screen on 1280 and 1366 laptops; actions wrap meanwhile. */
+    .admin-users-table {
+      min-width: 940px;
+    }
+
+    .admin-users-table .role-segment {
+      grid-template-columns: 58px 88px 80px 48px 58px;
+    }
+
+    .admin-users-table .role-segment-option {
+      padding-inline: 4px;
+    }
+  }
+}
+
+@container admin-content (max-width: 1000px) {
+  .admin-section .admin-browser-branding-card,
+  .admin-section .admin-twitch-config-card {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-section .admin-race-assets-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container admin-content (max-width: 640px) {
+  .admin-section .admin-logo-config-card,
+  .admin-section .admin-browser-branding-card,
+  .admin-section .admin-twitch-config-card,
+  .admin-section .admin-avatar-config-card,
+  .admin-section .admin-season-card,
+  .admin-section .admin-settings-card:has(> .admin-team-limit-field) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* With room to spare the fixed columns get what their buttons need, so the actions
+   stay on one line; the pilot column takes the rest. */
+@container admin-content (min-width: 1201px) {
+  .admin-users-table th:nth-child(2),
+  .admin-users-table td:nth-child(2) {
+    width: 392px;
+  }
+
+  .admin-users-table th:nth-child(3),
+  .admin-users-table td:nth-child(3) {
+    width: 140px;
+  }
+
+  .admin-users-table th:nth-child(4),
+  .admin-users-table td:nth-child(4) {
+    width: 436px;
+  }
+
+  .admin-users-table th:nth-child(1),
+  .admin-users-table td:nth-child(1) {
+    width: auto;
+  }
+}
+
+/* Where sticky parts of the admin panel stop: under the site header, or at the top
+   of the window while the header is tucked away. */
+.admin-users-page {
+  --admin-stick: calc(var(--topbar-height) + 16px);
+}
+
+:root:has(.hdr.is-hidden) .admin-users-page {
+  --admin-stick: 8px;
+}
+
+/* The search and the column names stay under the section menu while the users
+   scroll. Only where the table fits: a sideways scroller cannot hold them. */
+@media (min-width: 1000px) {
+  .admin-section .admin-users-card {
+    display: flex;
+    flex-direction: column;
+    overflow: visible;
+  }
+
+  .admin-section .admin-users-card > .admin-users-controls {
+    position: sticky;
+    top: calc(var(--admin-stick) + 46px);
+    z-index: 6;
+    width: 100%;
+    margin: 0;
+    padding: 8px 14px;
+    background: var(--panel);
+    transition: top 260ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  .admin-section .admin-users-table thead th {
+    position: sticky;
+    top: calc(var(--admin-stick) + 108px);
+    z-index: 5;
+    background-color: var(--panel);
+    transition: top 260ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-section .admin-users-card > .admin-users-controls,
+  .admin-section .admin-users-table thead th {
+    transition: none;
+  }
+}
+
+/* The account warning gets its own line under the device. */
+.admin-users-table .admin-user-info .admin-user-device small {
+  flex-basis: 100%;
 }

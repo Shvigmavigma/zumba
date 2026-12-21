@@ -35,6 +35,8 @@ const router = createRouter({
   history: createWebHistory(),
   scrollBehavior(to, from, savedPosition) {
     if (to.path === from.path) return false
+    // Sections of one view swap at once, so there is no leave animation to wait for.
+    if (to.meta.viewKey && to.meta.viewKey === from.meta.viewKey) return savedPosition || { top: 0 }
     return new Promise((resolve) => {
       window.setTimeout(() => resolve(savedPosition || { top: 0 }), ROUTE_LEAVE_MS)
     })
@@ -63,7 +65,9 @@ const router = createRouter({
     { path: '/appeals', component: AppealModeration, meta: { roles: ['admin', 'moder', 'marshall'] } },
     { path: '/banners', component: BannerEdit, meta: { roles: ['admin', 'moder', 'smm'] } },
     { path: '/news/manage', component: NewsManage, meta: { roles: ['admin', 'moder', 'smm'] } },
-    { path: '/admin/users', component: AdminUserList, meta: { roles: ['admin'] } },
+    { path: '/admin', redirect: '/admin/users' },
+    // One view key for all sections: switching them keeps what is typed in the forms.
+    { path: '/admin/:section(users|races|teams|design|system)', component: AdminUserList, meta: { roles: ['admin'], viewKey: '/admin' } },
     {
       path: '/moderation',
       component: () => import('./pages/ModerationHub.vue'),
