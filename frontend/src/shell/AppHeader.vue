@@ -12,6 +12,7 @@ import Popover from '../ui/Popover.vue'
 import SettingsMenu from './SettingsMenu.vue'
 import StaffMenu from './StaffMenu.vue'
 import UserMenu from './UserMenu.vue'
+import NotificationBell from './NotificationBell.vue'
 import { brandingSettings } from '../brandingSettings'
 import { state } from '../store'
 import { servers } from '../liveTiming'
@@ -177,6 +178,7 @@ watch(() => route.fullPath, () => { hidden.value = false })
         </button>
         <StaffMenu v-if="staffItems.length" class="hdr__staff" :items="staffItems" />
         <SettingsMenu class="hdr__settings" />
+        <NotificationBell v-if="state.user" />
         <UserMenu v-if="state.user" />
         <template v-else>
           <RouterLink class="ui-btn ui-btn--ghost ui-btn--sm hdr__login" to="/login"><LogIn :size="16" />{{ t('nav.login') }}</RouterLink>

@@ -64,7 +64,17 @@ const router = createRouter({
     { path: '/banners', component: BannerEdit, meta: { roles: ['admin', 'moder', 'smm'] } },
     { path: '/news/manage', component: NewsManage, meta: { roles: ['admin', 'moder', 'smm'] } },
     { path: '/admin/users', component: AdminUserList, meta: { roles: ['admin'] } },
-    { path: '/moderation/users', component: UserEditModeration, meta: { roles: ['admin', 'moder'] } },
+    {
+      path: '/moderation',
+      component: () => import('./pages/ModerationHub.vue'),
+      meta: { roles: ['admin', 'moder'], design: true, viewKey: '/moderation' },
+      redirect: '/moderation/users',
+      children: [
+        { path: 'users', component: UserEditModeration },
+        { path: 'crews', component: () => import('./pages/CrewModeration.vue') }
+      ]
+    },
+    { path: '/notifications', component: () => import('./pages/Notifications.vue'), meta: { auth: true, design: true } },
     { path: '/competitions/manage', name: 'competition-manage', component: Competitions, meta: { roles: ['admin', 'moder'] } },
     { path: '/competitions/bracket/:token', name: 'competition-bracket', component: CompetitionBracket },
     { path: '/competitions/view/:token', name: 'competition-view', component: Competitions },

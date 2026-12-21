@@ -9,7 +9,7 @@ from app.db import get_session
 from app.deps import require_admin, require_moder_plus
 from app.rate_limit import limiter
 from app.race_assets import get_race_assets, save_race_assets
-from app.schemas import AssetGameCode, RaceAssetsConfig, TrackImageCrop, TrackImageCropUpdate
+from app.schemas import AcCarModsUpdate, AssetGameCode, RaceAssetsConfig, TrackImageCrop, TrackImageCropUpdate
 
 
 router = APIRouter()
@@ -68,7 +68,24 @@ async def update_race_assets(
     _: object = Depends(require_admin),
     session: AsyncSession = Depends(get_session),
 ):
+    if "ac_car_mods" not in payload.model_fields_set:
+        # Moderators keep the car mods on their own page: a save without them leaves them alone.
+        payload.ac_car_mods = (await get_race_assets(session)).ac_car_mods
     return await save_race_assets(session, payload)
+
+
+@router.put("/ac-car-mods", response_model=RaceAssetsConfig)
+@limiter.limit("20/minute")
+async def update_ac_car_mods(
+    payload: AcCarModsUpdate,
+    request: Request,
+    _: object = Depends(require_admin),
+    session: AsyncSession = Depends(get_session),
+):
+    """Saves the mods alone: the full race assets editor does not carry them."""
+    config = await get_race_assets(session)
+    config.ac_car_mods = payload.ac_car_mods
+    return await save_race_assets(session, config)
 
 
 @router.post("/track-image", response_model=RaceAssetsConfig)

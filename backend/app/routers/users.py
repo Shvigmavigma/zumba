@@ -30,7 +30,7 @@ from app.rate_limit import limiter
 from app.seed import seed_defaults
 from app.schemas import AdminDangerDeleteRequest, ModerationHistoryRead, ModerationRejectRequest, PilotMedalAdminRead, PilotMedalAward, PilotRoleAssignmentUpdate, PilotRoleCreate, PilotRoleRead, PilotRoleUpdate, ProfileAnalyticsRead, RoleUpdate, SteamBlacklistEntryCreate, SteamBlacklistEntryRead, SteamBlacklistEntryUpdate, TimeoutRequest, UserAdminRead, UserAdminUpdate, UserLiveryCatalogRead, UserLiveryRead, UserModerationRead, UserPrivate, UserPublic, UserUpdate
 from app.security import hash_password, verify_password
-from app.services import record_rating_adjustments, recalculate_all_ratings, result_rows, user_game_rating_state
+from app.services import record_rating_adjustments, pilot_result_rows, recalculate_all_ratings, result_rows, user_game_rating_state
 from app.team_livery_uploads import (
     create_team_livery_archives_export,
     remove_team_livery_archive_file,
@@ -1358,7 +1358,7 @@ async def get_user_analytics(user_id: int, request: Request, session: AsyncSessi
         game = race.game if race.game in RACE_GAMES else RACE_GAMES[0]
         raw_track = (race.results or {}).get("track") if isinstance(race.results, dict) else None
         track = str(raw_track).strip() if raw_track not in (None, "") else str(race.track or "Без названия")
-        rows = result_rows(race.results)
+        rows = pilot_result_rows(race.results)
         for row in rows:
             try:
                 row_user_id = int(row.get("user_id"))

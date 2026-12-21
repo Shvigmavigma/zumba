@@ -62,6 +62,8 @@ export function defaultChampionshipForm() {
     scoring_system: 'fia',
     pole_bonus_enabled: false,
     is_team_event: false,
+    is_crew_event: false,
+    crew_max_pilots: null,
     is_published: false,
     stages: []
   }

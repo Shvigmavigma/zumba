@@ -23,3 +23,8 @@ export async function ensureLocaleMessages(locale) {
   i18nInstance?.global.setLocaleMessage(locale, messages)
   loaded.add(locale)
 }
+
+/** A message in the current language, for code outside components (api.js). */
+export function translate(key, params) {
+  return i18nInstance ? i18nInstance.global.t(key, params || {}) : key
+}

@@ -119,6 +119,17 @@ class TeamApplicationStatus(StrEnum):
     rejected = "rejected"
 
 
+class CrewMemberStatus(StrEnum):
+    """A seat in a crew. ``queued`` invitations wait for the crew's first
+    approval; ``invited`` ones were sent and wait for the pilot's answer."""
+
+    queued = "queued"
+    invited = "invited"
+    accepted = "accepted"
+    declined = "declined"
+    canceled = "canceled"
+
+
 class ChampionshipScoringSystem(StrEnum):
     fia = "fia"
     endurance = "endurance"
@@ -450,6 +461,9 @@ class Championship(Base):
     )
     pole_bonus_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     is_team_event: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    # Crew format: pilots from any team share one car; crew_max_pilots is the crew size limit.
+    is_crew_event: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    crew_max_pilots: Mapped[int | None] = mapped_column(Integer)
     is_published: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", index=True)
     creator_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
@@ -529,6 +543,8 @@ class Race(Base):
     )
     pole_bonus_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     is_team_event: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    is_crew_event: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    crew_max_pilots: Mapped[int | None] = mapped_column(Integer)
     championship_id: Mapped[int | None] = mapped_column(ForeignKey("championships.id", ondelete="CASCADE"), index=True)
     championship_round: Mapped[int | None] = mapped_column(Integer)
     creator_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), index=True)
@@ -600,6 +616,85 @@ class RaceRegistration(Base):
 
     race: Mapped[Race] = relationship(back_populates="registrations")
     user: Mapped[User] = relationship()
+
+
+class Crew(Base):
+    """A crew of pilots from any teams sharing one car.
+
+    A crew belongs either to a standalone race or to a whole championship
+    (then it starts in every stage). ``name`` is the name the creator typed;
+    the "#N" suffix for duplicate names is computed when the crew is read.
+    """
+
+    __tablename__ = "crews"
+    __table_args__ = (
+        CheckConstraint("(race_id IS NULL) <> (championship_id IS NULL)", name="ck_crews_one_event"),
+        CheckConstraint("replacement_slots >= 0", name="ck_crews_replacement_slots"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    race_id: Mapped[int | None] = mapped_column(ForeignKey("races.id", ondelete="CASCADE"), index=True)
+    championship_id: Mapped[int | None] = mapped_column(ForeignKey("championships.id", ondelete="CASCADE"), index=True)
+    creator_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    name: Mapped[str] = mapped_column(String(24))
+    name_key: Mapped[str] = mapped_column(String(24), index=True)
+    car_model: Mapped[str | None] = mapped_column(String(80))
+    race_number: Mapped[int | None] = mapped_column(Integer)
+    status: Mapped[TeamApplicationStatus] = enum_column(TeamApplicationStatus)
+    ever_approved: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
+    # Seats freed by declined invitations: inviting into one skips moderation.
+    replacement_slots: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    rejection_reason: Mapped[str | None] = mapped_column(Text)
+    # Changes of the crew for the race direction: who changed what and when.
+    history: Mapped[list[dict]] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
+    submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    resolved_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
+
+    members: Mapped[list["CrewMember"]] = relationship(
+        back_populates="crew",
+        cascade="all, delete-orphan",
+        order_by="CrewMember.id",
+        lazy="selectin",
+    )
+
+
+class CrewMember(Base):
+    __tablename__ = "crew_members"
+    __table_args__ = (UniqueConstraint("crew_id", "user_id", name="uq_crew_members_crew_user"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    crew_id: Mapped[int] = mapped_column(ForeignKey("crews.id", ondelete="CASCADE"), index=True)
+    # Copied from the crew so that one pilot can hold one accepted seat per event.
+    race_id: Mapped[int | None] = mapped_column(ForeignKey("races.id", ondelete="CASCADE"), index=True)
+    championship_id: Mapped[int | None] = mapped_column(ForeignKey("championships.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    status: Mapped[CrewMemberStatus] = enum_column(CrewMemberStatus, length=20)
+    is_creator: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
+    invited_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    invited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    responded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
+
+    crew: Mapped[Crew] = relationship(back_populates="members")
+    user: Mapped[User] = relationship(foreign_keys=[user_id], lazy="selectin")
+
+
+class Notification(Base):
+    """A message on the site for one pilot. The text is built by the frontend
+    from ``kind`` and ``params``, so it follows the reader's language."""
+
+    __tablename__ = "notifications"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(40))
+    params: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 
 class RaceFanVote(Base):
@@ -795,6 +890,38 @@ Index(
     unique=True,
     postgresql_where=text("status <> 'rejected'"),
 )
+Index(
+    "uq_crew_members_race_accepted_user",
+    CrewMember.race_id,
+    CrewMember.user_id,
+    unique=True,
+    postgresql_where=text("status = 'accepted' AND race_id IS NOT NULL"),
+)
+Index(
+    "uq_crew_members_championship_accepted_user",
+    CrewMember.championship_id,
+    CrewMember.user_id,
+    unique=True,
+    postgresql_where=text("status = 'accepted' AND championship_id IS NOT NULL"),
+)
+Index("ix_crew_members_user_status", CrewMember.user_id, CrewMember.status)
+Index(
+    "uq_crews_race_number_race",
+    Crew.race_id,
+    Crew.race_number,
+    unique=True,
+    postgresql_where=text("race_id IS NOT NULL AND race_number IS NOT NULL"),
+)
+Index(
+    "uq_crews_race_number_championship",
+    Crew.championship_id,
+    Crew.race_number,
+    unique=True,
+    postgresql_where=text("championship_id IS NOT NULL AND race_number IS NOT NULL"),
+)
+Index("ix_crews_status_submitted", Crew.status, Crew.submitted_at)
+Index("ix_notifications_user_created", Notification.user_id, Notification.created_at)
+Index("ix_notifications_user_unread", Notification.user_id, postgresql_where=text("read_at IS NULL"))
 Index("ix_race_fan_votes_race_target", RaceFanVote.race_id, RaceFanVote.target_id)
 Index("ix_race_fan_votes_user_created", RaceFanVote.user_id, RaceFanVote.created_at)
 Index("ix_penalties_race_target_status", Penalty.race_id, Penalty.target_id, Penalty.status)

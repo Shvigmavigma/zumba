@@ -30,6 +30,7 @@ from app.race_assets import RACE_ASSET_GAMES, asset_track_id, assets_for_game, g
 from app.race_videos import remove_race_video_file
 from app.pilot_roles import pilot_roles_payload
 from app.schemas import (
+    validate_event_format,
     ChampionshipApplyRequest,
     ChampionshipCarUpdate,
     ChampionshipCreate,
@@ -40,7 +41,8 @@ from app.schemas import (
     ChampionshipStageUpdate,
     ChampionshipUpdate,
 )
-from app.services import result_rows
+from app.services import pilot_result_rows, result_rows
+from app.crews import crew_competes, crew_display_names, load_event_crews
 
 
 router = APIRouter()
@@ -284,6 +286,88 @@ def build_standings(championship: Championship, stages: list[Race], registration
     )
 
 
+def empty_standing_stats() -> dict:
+    return {"points": 0, "pole_points": 0, "starts": 0, "wins": 0, "second_places": 0, "third_places": 0, "best_finish": None}
+
+
+def add_standing_result(item: dict, stage: Race, row: dict, position: int, participant_count: int) -> None:
+    item["points"] += score_for_position(stage.scoring_system, position, participant_count)
+    item["starts"] += 1
+    if position == 1:
+        item["wins"] += 1
+    elif position == 2:
+        item["second_places"] += 1
+    elif position == 3:
+        item["third_places"] += 1
+    item["best_finish"] = position if item["best_finish"] is None else min(item["best_finish"], position)
+    if stage.pole_bonus_enabled and row.get("qualification_position") == 1:
+        item["points"] += 1
+        item["pole_points"] += 1
+
+
+def standing_sort_key(item: dict, tie_break) -> tuple:
+    return (
+        -item["points"],
+        -item["wins"],
+        -item["second_places"],
+        -item["third_places"],
+        -item["pole_points"],
+        item["best_finish"] or 9999,
+        tie_break,
+    )
+
+
+async def build_crew_standings(session: AsyncSession, crews: list, stages: list[Race]) -> tuple[list[dict], list[dict]]:
+    """Crew championship: the crews' table, and the pilots' table where a pilot
+    scores the crew's points of every stage they drove in."""
+    names = crew_display_names(crews)
+    crew_items: dict[int, dict] = {
+        crew.id: {"crew_id": crew.id, "name": names.get(crew.id, crew.name), "race_number": crew.race_number, "car_model": crew.car_model, **empty_standing_stats()}
+        for crew in crews
+        # A change sends an approved crew back to moderation: its points must not leave the table meanwhile.
+        if crew.status == TeamApplicationStatus.approved or crew.ever_approved
+    }
+    pilot_items: dict[int, dict] = {}
+    for stage in stages:
+        if stage.status != RaceStatus.finished or stage.results is None:
+            continue
+        rows = [row for row in result_rows(stage.results) if row.get("crew_id") is not None and row.get("status") != "missing"]
+        rows.sort(key=lambda row: result_position(row, 9999))
+        participant_count = len(rows)
+        positions = {int(row["crew_id"]): result_position(row, fallback) for fallback, row in enumerate(rows, start=1)}
+        for row in rows:
+            item = crew_items.get(int(row["crew_id"]))
+            if item is not None:
+                add_standing_result(item, stage, row, positions[int(row["crew_id"])], participant_count)
+        for row in pilot_result_rows(stage.results):
+            if row.get("crew_id") is None or row.get("user_id") is None or row.get("status") == "missing":
+                continue
+            item = pilot_items.setdefault(int(row["user_id"]), empty_standing_stats())
+            add_standing_result(item, stage, row, positions.get(int(row["crew_id"]), 9999), participant_count)
+    users = {
+        user.id: (user, team_name, team_abbreviation)
+        for user, team_name, team_abbreviation in (
+            await session.execute(
+                select(User, Team.name, Team.abbreviation).outerjoin(Team, Team.id == User.team_id).where(User.id.in_(set(pilot_items)))
+            )
+        ).all()
+    } if pilot_items else {}
+    pilot_rows = []
+    for user_id, stats in pilot_items.items():
+        if user_id not in users:
+            continue
+        user, team_name, team_abbreviation = users[user_id]
+        pilot_rows.append({**user_payload(user, team_name, team_abbreviation), "user_id": user.id, "exclude_from_rer": user.exclude_from_rer, **stats})
+    rejected = {crew.id for crew in crews if crew.status == TeamApplicationStatus.rejected}
+    return (
+        sorted(
+            (item for item in crew_items.values() if item["starts"] or item["crew_id"] not in rejected),
+            key=lambda item: standing_sort_key(item, item["crew_id"]),
+        ),
+        sorted(pilot_rows, key=lambda item: standing_sort_key(item, item["user_id"])),
+    )
+
+
 async def ensure_championship_pilot_number_available(
     session: AsyncSession,
     championship_id: int,
@@ -417,7 +501,10 @@ def create_stage(
         has_qualification=payload.has_qualification if payload else True,
         scoring_system=payload.scoring_system if payload else championship.scoring_system,
         pole_bonus_enabled=payload.pole_bonus_enabled if payload else championship.pole_bonus_enabled,
-        is_team_event=championship.is_team_event if payload is None or payload.is_team_event is None else payload.is_team_event,
+        is_team_event=False if championship.is_crew_event else championship.is_team_event if payload is None or payload.is_team_event is None else payload.is_team_event,
+        # A crew championship's stages take its crews; the format is set on the championship.
+        is_crew_event=championship.is_crew_event,
+        crew_max_pilots=championship.crew_max_pilots,
         championship_id=championship.id,
         championship_round=round_number,
         creator_id=creator_id,
@@ -434,6 +521,10 @@ async def sync_championship_settings_to_stages(session: AsyncSession, championsh
     for stage in stages:
         stage.description = championship.description
         stage.game = championship.game
+        stage.is_crew_event = championship.is_crew_event
+        stage.crew_max_pilots = championship.crew_max_pilots
+        if championship.is_crew_event:
+            stage.is_team_event = False
         stage.track_id = asset_track_id(assets_for_game(race_assets, championship.game), stage.track)
         if championship.game == "LMU":
             stage.car_class = stage.car_class or primary_class
@@ -486,6 +577,13 @@ async def serialize_championship(session: AsyncSession, championship: Championsh
     await attach_registered_pilots(session, stages)
     registrations = await championship_registration_rows(session, championship.id)
     current_status = championship_status(championship)
+    crew_standings: list[dict] = []
+    crew_pilot_standings: list[dict] | None = None
+    crew_count = 0
+    if championship.is_crew_event:
+        crews = await load_event_crews(session, None, championship.id)
+        crew_count = sum(1 for crew in crews if crew_competes(crew))
+        crew_standings, crew_pilot_standings = await build_crew_standings(session, crews, stages)
     my_registration = next((registration for registration, _, _, _ in registrations if registration.user_id == current_user.id), None) if current_user else None
     participant_count = sum(1 for registration, _, _, _ in registrations if registration.status == TeamApplicationStatus.approved)
     pending_count = sum(1 for registration, _, _, _ in registrations if registration.status == TeamApplicationStatus.pending)
@@ -521,6 +619,8 @@ async def serialize_championship(session: AsyncSession, championship: Championsh
         "scoring_system": championship.scoring_system,
         "pole_bonus_enabled": championship.pole_bonus_enabled,
         "is_team_event": championship.is_team_event,
+        "is_crew_event": championship.is_crew_event,
+        "crew_max_pilots": championship.crew_max_pilots,
         "is_published": championship.is_published,
         "creator_id": championship.creator_id,
         "status": current_status,
@@ -530,13 +630,15 @@ async def serialize_championship(session: AsyncSession, championship: Championsh
             and current_status == "registration_open"
             and my_registration is None
             and not championship.is_team_event
+            and not championship.is_crew_event
         ),
         "my_registration_status": my_registration.status if my_registration else None,
-        "participant_count": participant_count,
+        "participant_count": crew_count if championship.is_crew_event else participant_count,
         "pending_count": pending_count,
         "stages": stages,
         "registrations": public_registrations,
-        "standings": build_standings(championship, stages, registrations),
+        "standings": crew_pilot_standings if crew_pilot_standings is not None else build_standings(championship, stages, registrations),
+        "crew_standings": crew_standings,
         "created_at": championship.created_at,
         "updated_at": championship.updated_at,
     }
@@ -614,6 +716,8 @@ async def create_championship(
         scoring_system=payload.scoring_system,
         pole_bonus_enabled=payload.pole_bonus_enabled,
         is_team_event=payload.is_team_event,
+        is_crew_event=payload.is_crew_event,
+        crew_max_pilots=payload.crew_max_pilots if payload.is_crew_event else None,
         is_published=payload.is_published,
         creator_id=user.id,
     )
@@ -626,6 +730,24 @@ async def create_championship(
     await session.commit()
     await session.refresh(championship)
     return await serialize_championship(session, championship, user)
+
+
+async def ensure_championship_format_change_allowed(session: AsyncSession, championship: Championship, data: dict) -> None:
+    is_team = data.get("is_team_event", championship.is_team_event)
+    is_crew = data.get("is_crew_event", championship.is_crew_event)
+    crew_max = data.get("crew_max_pilots", championship.crew_max_pilots)
+    try:
+        validate_event_format(is_team, is_crew, crew_max)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if not championship.is_crew_event:
+        return
+    crews = await load_event_crews(session, None, championship.id)
+    if crews and not is_crew:
+        raise HTTPException(status_code=400, detail="Remove the crews before changing the championship format")
+    seats = {"queued", "invited", "accepted"}
+    if crews and crew_max is not None and any(sum(1 for member in crew.members if member.status in seats) > crew_max for crew in crews):
+        raise HTTPException(status_code=400, detail="A crew already has more pilots than the new limit")
 
 
 @router.patch("/{championship_id}", response_model=ChampionshipRead)
@@ -642,8 +764,11 @@ async def update_championship(
     if "game" in data and data["game"] not in RACE_GAMES:
         raise HTTPException(status_code=400, detail="Unknown simulator")
     data.pop("default_car", None)
+    await ensure_championship_format_change_allowed(session, championship, data)
     for field, value in data.items():
         setattr(championship, field, value)
+    if not championship.is_crew_event:
+        championship.crew_max_pilots = None
     championship.default_car = None
     validate_championship_dates(championship)
     await sync_championship_settings_to_stages(session, championship)
@@ -812,7 +937,7 @@ async def update_championship_stage(
         stage.scoring_system = data["scoring_system"]
     if "pole_bonus_enabled" in data:
         stage.pole_bonus_enabled = data["pole_bonus_enabled"]
-    if "is_team_event" in data:
+    if "is_team_event" in data and not championship.is_crew_event:
         stage.is_team_event = data["is_team_event"]
     await session.commit()
     await session.refresh(championship)
@@ -850,6 +975,8 @@ async def apply_to_championship(
     session: AsyncSession = Depends(get_session),
 ):
     championship = await ensure_championship(session, championship_id)
+    if championship.is_crew_event:
+        raise HTTPException(status_code=400, detail="Use crew registration for this championship")
     if championship_status(championship) != "registration_open":
         raise HTTPException(status_code=400, detail="Championship registration is not open")
     race_assets = await get_race_assets(session)

@@ -9,6 +9,7 @@ import { useI18n } from 'vue-i18n'
 import { AlertTriangle, CalendarDays, Film, Heart, ListChecks, Settings2, UserPlus } from 'lucide-vue-next'
 import { api } from '../api'
 import ImageCropper from '../components/ImageCropper.vue'
+import CrewPanel from '../components/crews/CrewPanel.vue'
 import RacePenaltyListModal from '../components/RacePenaltyListModal.vue'
 import EmptyState from '../ui/EmptyState.vue'
 import { gameLabel, isExternalRace } from '../i18nLabels'
@@ -32,6 +33,7 @@ import StaffForceRegistration from './race/StaffForceRegistration.vue'
 import StaffPanel from './race/StaffPanel.vue'
 import StaffRaceActions from './race/StaffRaceActions.vue'
 import StaffResults from './race/StaffResults.vue'
+import StaffCrewResults from './race/StaffCrewResults.vue'
 import StaffVideo from './race/StaffVideo.vue'
 import TrackLightbox from './race/TrackLightbox.vue'
 import { parseDurationMs, parsePilotNumberValue, pilotNumberDraft } from './race/raceFormat'
@@ -106,8 +108,12 @@ const myTeamRegistration = computed(() => teamRegistrations.value.find((item) =>
 const teamRegistered = computed(() => Boolean(myTeamRegistration.value))
 const canManageTeamRegistration = computed(() => Boolean(race.value?.is_team_event && myTeam.value?.is_owner))
 const canManageRace = computed(() => ['admin', 'moder'].includes(state.user?.role))
-const canForcePilotRegistration = computed(() => canManageRace.value && state.user?.role === 'admin' && Boolean(race.value) && !race.value.is_team_event && !['ongoing', 'finished'].includes(race.value.status))
-const canRemovePilotRegistration = computed(() => canManageRace.value && Boolean(race.value) && !race.value.is_team_event && !['ongoing', 'finished'].includes(race.value.status))
+// A crew race takes crews instead of pilots: its own panel, numbers and results.
+const isCrewRace = computed(() => Boolean(race.value?.is_crew_event))
+const crewEntries = computed(() => race.value?.crew_entries || [])
+const crewRegistered = computed(() => Boolean(state.user) && crewEntries.value.some((crew) => crew.drivers?.some((driver) => driver.user_id === state.user.id)))
+const canForcePilotRegistration = computed(() => canManageRace.value && state.user?.role === 'admin' && Boolean(race.value) && !race.value.is_team_event && !isCrewRace.value && !['ongoing', 'finished'].includes(race.value.status))
+const canRemovePilotRegistration = computed(() => canManageRace.value && Boolean(race.value) && !race.value.is_team_event && !isCrewRace.value && !['ongoing', 'finished'].includes(race.value.status))
 // A championship stage takes its numbers from the championship, not from here.
 const canAssignProfileNumbers = computed(() => canRemovePilotRegistration.value && !race.value.championship_id && participants.value.length > 0)
 const canIssuePenalty = computed(() => ['admin', 'moder', 'marshall'].includes(state.user?.role) && ['ongoing', 'finished'].includes(race.value?.status))
@@ -182,7 +188,7 @@ const ctaState = computed(() => {
   if (current.status === 'finished') return 'finished'
   if (current.status === 'ongoing') return 'live'
   if (!state.user) return 'login'
-  if (registered.value || teamRegistered.value) return canShowRegistrationPanel.value ? 'registered' : 'registered-closed'
+  if (registered.value || teamRegistered.value || crewRegistered.value) return canShowRegistrationPanel.value ? 'registered' : 'registered-closed'
   if (!canShowRegistrationPanel.value) {
     const opensLater = !isChampionshipStage.value && new Date(current.registration_start).getTime() > Date.now()
     return opensLater ? 'soon' : 'closed'
@@ -373,6 +379,20 @@ async function registerTeam() {
   })
 }
 
+/** Crew changes alter the entry list and the hero's count: the race is read again. */
+async function refreshRace() {
+  try {
+    race.value = await api(`/races/${route.params.id}`)
+  } catch (err) {
+    error.value = err.message
+  }
+}
+
+async function onCrewResults(updated) {
+  race.value = updated
+  await refreshFanVote()
+}
+
 async function unregisterTeam() {
   race.value = await api(`/races/${race.value.id}/team-register`, { method: 'DELETE' })
 }
@@ -540,8 +560,22 @@ onBeforeUnmount(() => {
 
       <RaceLayout :class="{ 'is-finished': isFinished }" :expanded="resultsExpanded" :aside-only="!hasMainColumn">
         <template #main>
+          <!-- Crews: open to staff as long as results are not in, to pilots while registration and changes are open. -->
+          <CrewPanel
+            v-if="isCrewRace"
+            v-reveal
+            class="race-page__registration"
+            :kind="isChampionshipStage ? 'championship' : 'race'"
+            :event-id="isChampionshipStage ? race.championship_id : race.id"
+            :allowed-cars="race.allowed_cars || []"
+            :game="raceRatingGame"
+            :can-manage="canManageRace && race.status !== 'finished'"
+            :max-crews="isChampionshipStage ? 0 : Number(race.max_pilots) || 0"
+            @changed="refreshRace"
+          />
+
           <RegistrationPanel
-            v-if="canShowRegistrationPanel"
+            v-if="canShowRegistrationPanel && !isCrewRace"
             v-model:car="car"
             v-model:pilotNumber="pilotNumber"
             v-model:teamRaceNumber="teamRaceNumber"
@@ -584,7 +618,7 @@ onBeforeUnmount(() => {
           <RaceVideoCard v-if="isFinished" v-reveal class="race-page__video" :race="race" :can-manage="canManageRace" />
 
           <ParticipantsPanel
-            v-if="!isLmuRace"
+            v-if="!isLmuRace && !isCrewRace"
             v-reveal
             class="race-page__entries"
             :participants="participants"
@@ -644,7 +678,15 @@ onBeforeUnmount(() => {
           />
         </template>
         <template #results>
+          <StaffCrewResults
+            v-if="isCrewRace"
+            :race="race"
+            :pending="actionPending"
+            @updated="onCrewResults"
+            @error="error = $event"
+          />
           <StaffResults
+            v-else
             v-model:pilotSearch="manualPilotSearch"
             :race="race"
             :pending="actionPending"

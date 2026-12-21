@@ -51,9 +51,14 @@ export function useRaceResults({ race, participants, penalties, raceAssets, resu
 
   const resultRows = computed(() => classifiedRows(storedRows.value, participants.value))
 
+  /** A crew's row stands for its drivers wherever pilots are listed (penalties, fan vote). */
+  const pilotRows = computed(() => resultRows.value.flatMap((row) => (isCrewRow(row)
+    ? row.drivers.filter((driver) => driver.user_id).map((driver) => ({ ...driver, race_number: row.race_number, car_model: row.car_model }))
+    : [row])))
+
   const resultParticipants = computed(() => {
     const seen = new Set()
-    return resultRows.value
+    return pilotRows.value
       .filter((row) => row.user_id && !seen.has(row.user_id) && seen.add(row.user_id))
       .map((row) => {
         const participant = participants.value.find((item) => item.user_id === row.user_id)
@@ -196,13 +201,32 @@ export function useRaceResults({ race, participants, penalties, raceAssets, resu
     return timeLabel(value)
   }
 
+  function isCrewRow(row) {
+    return row?.crew_id !== null && row?.crew_id !== undefined && Array.isArray(row?.drivers)
+  }
+
+  /** The drivers of a crew row with the rating each of them got for the crew's place. */
+  function crewDriversLabel(row) {
+    return row.drivers
+      .map((driver) => {
+        const name = personName(driver, driver.driver_name || `${t('roles.pilot')} ${driver.user_id || ''}`.trim())
+        const delta = Number(driver.rating_delta)
+        return Number.isFinite(delta) && driver.rating_delta !== undefined && driver.rating_delta !== null
+          ? `${name} ${delta > 0 ? '+' : ''}${Math.round(delta)}`
+          : name
+      })
+      .join(' · ')
+  }
+
   function resultPilotName(row) {
+    if (isCrewRow(row)) return row.crew_name || row.driver_name || `#${formatPilotNumber(row.race_number)}`
     const participant = participantById(row.user_id)
     if (participant) return participantName(participant)
     return row.driver_name || row.nickname || row.login || `${t('roles.pilot')} ${row.user_id || ''}`.trim()
   }
 
   function resultPilotSubtitle(row) {
+    if (isCrewRow(row)) return `#${formatPilotNumber(row.race_number)} · ${crewDriversLabel(row)}`
     const participant = participantById(row.user_id)
     if (participant) return participantSubtitle(participant)
     const number = row.race_number ?? row.pilot_number
@@ -211,6 +235,7 @@ export function useRaceResults({ race, participants, penalties, raceAssets, resu
   }
 
   function resultPilotRatingValue(row) {
+    if (isCrewRow(row)) return null
     const participant = participantById(row.user_id)
     return row.rating_new ?? ratingForGame(participant, raceRatingGame.value) ?? ratingForGame(row, raceRatingGame.value)
   }
@@ -230,6 +255,8 @@ export function useRaceResults({ race, participants, penalties, raceAssets, resu
   }
 
   function ratingDelta(row) {
+    // A crew's drivers each get their own change: it is shown by their names.
+    if (isCrewRow(row)) return { label: '-', tone: 'flat' }
     const delta = Number(row.rating_delta ?? 0)
     if (!Number.isFinite(delta)) return { label: '-', tone: 'flat' }
     const rounded = Math.round(delta)
@@ -271,7 +298,7 @@ export function useRaceResults({ race, participants, penalties, raceAssets, resu
       color: participant?.avatar_color || row.avatar_color || '#2563eb',
       roles: participant?.pilot_roles || row.pilot_roles || participants.value.find((item) => item.user_id === row.user_id)?.pilot_roles || [],
       ratingValue: resultPilotRatingValue(row),
-      rating: formatRating(resultPilotRatingValue(row)),
+      rating: isCrewRow(row) ? '-' : formatRating(resultPilotRatingValue(row)),
       team: teamShortName(participant?.team_name || row.team_name, participant?.team_abbreviation || row.team_abbreviation),
       teamId: participant?.team_id || row.team_id || null,
       laps: row.lap_count ?? '-',
@@ -292,7 +319,8 @@ export function useRaceResults({ race, participants, penalties, raceAssets, resu
       deltaTone: delta.tone,
       gap: resultGap(row),
       isDnf: resultIsDidNotFinish(row, resultFinishMs(row)),
-      isMe: Boolean(state.user) && Number(row.user_id) === Number(state.user.id)
+      isMe: Boolean(state.user) && (Number(row.user_id) === Number(state.user.id) || (isCrewRow(row) && row.drivers.some((driver) => Number(driver.user_id) === Number(state.user.id)))),
+      isCrew: isCrewRow(row)
     }
   }
 

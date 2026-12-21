@@ -40,6 +40,27 @@ const fields = useFieldModels(form, [
   'car_change_allowed', 'is_team_event', 'is_published'
 ])
 
+// Solo, team or crew: the two switches never stand on together.
+const crewEnabled = computed({
+  get: () => Boolean(form.value.is_crew_event),
+  set: (value) => {
+    form.value = {
+      ...form.value,
+      is_crew_event: value,
+      is_team_event: value ? false : form.value.is_team_event,
+      crew_max_pilots: value ? form.value.crew_max_pilots || 2 : null
+    }
+  }
+})
+watch(() => form.value.is_team_event, (value) => {
+  if (value && form.value.is_crew_event) form.value = { ...form.value, is_crew_event: false, crew_max_pilots: null }
+})
+
+function setCrewMax(value) {
+  const number = Number(value)
+  form.value = { ...form.value, crew_max_pilots: Number.isInteger(number) && number >= 1 ? Math.min(number, 20) : null }
+}
+
 function setDateChoice(key, value) {
   form.value = { ...form.value, dateChoices: { ...(form.value.dateChoices || {}), [key]: value } }
 }
@@ -164,6 +185,10 @@ watch(() => props.open, async (open) => {
             <div class="champ-modal__switches">
               <SwitchToggle v-model="fields.car_change_allowed" :label="t('championships.carCanChange')" :hint="t('champPage.form.carChangeHint')" />
               <SwitchToggle v-model="fields.is_team_event" :label="t('champPage.form.teamChampionship')" :hint="t('champPage.form.teamHint')" />
+              <SwitchToggle v-model="crewEnabled" :label="t('crews.format.crewChampionship')" :hint="t('crews.format.crewChampionshipHint')" />
+              <FormField v-if="form.is_crew_event" :label="t('crews.format.maxPilots')" required>
+                <template #default="{ id }"><input :id="id" class="ui-input" type="number" min="1" max="20" step="1" required :value="form.crew_max_pilots" @input="setCrewMax($event.target.value)" /></template>
+              </FormField>
               <SwitchToggle v-model="fields.is_published" :label="t('championships.published')" :hint="t('champPage.form.publishHint')" />
             </div>
           </section>
@@ -186,6 +211,7 @@ watch(() => props.open, async (open) => {
                   :assets="assets"
                   :name-placeholder="t('championships.stageNumber', { number: index + 1 })"
                   :zone="zone"
+                  :crew="Boolean(form.is_crew_event)"
                   @update:model-value="updateStage(index, $event)"
                 />
               </li>

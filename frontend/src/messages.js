@@ -1,5 +1,300 @@
 export const messages = {
   ru: {
+    crews: {
+      chip: 'Экипажи',
+      badge: 'Экипажи до {max}',
+      format: {
+        label: 'Формат гонки',
+        solo: 'Одиночная',
+        team: 'Командная',
+        crew: 'Экипажи',
+        maxPilots: 'Пилотов в экипаже, максимум',
+        crewHint: 'Экипаж собирают пилоты из любых команд. Лимит участников гонки считается в экипажах (машинах).',
+        crewChampionship: 'Чемпионат экипажей',
+        crewChampionshipHint: 'Пилоты из разных команд едут экипажами; экипаж регистрируется на весь чемпионат.'
+      },
+      name: {
+        required: 'Введите название экипажа.',
+        tooLong: 'Название — не длиннее {max} символов.',
+        characters: 'Только русские и латинские буквы, цифры и пробелы.'
+      },
+      status: {
+        pending: 'На модерации',
+        approved: 'Одобрен',
+        rejected: 'Отклонён'
+      },
+      member: {
+        accepted: 'В экипаже',
+        invited: 'Приглашение отправлено',
+        queued: 'Ждёт модерации',
+        declined: 'Отказался'
+      },
+      card: {
+        seats: '{used} из {max}',
+        seatsTitle: 'Занято мест в экипаже, включая отправленные приглашения',
+        creator: 'Создатель экипажа',
+        remove: 'Убрать: {name}'
+      },
+      picker: {
+        label: 'Пригласить пилота',
+        placeholder: 'Имя, ник или номер пилота',
+        nothing: 'Никого не нашли. Пилот уже в списке или такого нет.'
+      },
+      panel: {
+        eyebrow: 'Экипажи · до {max} пилотов',
+        title: 'Экипажи',
+        myCrew: 'Ваш экипаж',
+        register: 'Регистрация экипажа',
+        count: 'Экипажей: {count}',
+        countOf: 'Экипажей: {count} из {max}',
+        list: 'Экипажи',
+        empty: 'Одобренных экипажей пока нет.',
+        others: 'Другие экипажи',
+        emptyOthers: 'Других одобренных экипажей пока нет.',
+        closed: 'Регистрация экипажей закрыта.'
+      },
+      invite: {
+        title: 'Вас приглашают',
+        alreadyInCrew: 'Вы уже в экипаже «{name}». В одном событии пилот может быть только в одном экипаже, поэтому принять другое приглашение нельзя.',
+        from: '{name} зовёт вас в этот экипаж.',
+        someone: 'Создатель экипажа',
+        accept: 'Принять',
+        decline: 'Отказаться',
+        ignoreNote: 'Можно ничего не отвечать: приглашение просто останется без ответа.'
+      },
+      mine: {
+        pending: 'Экипаж на модерации. Приглашения пилотам уйдут сразу после одобрения.',
+        pendingAgain: 'Изменения экипажа на модерации. До решения пилоты, которых вы позвали, приглашений не получат.',
+        rejected: 'Экипаж отклонён.',
+        rejectedFix: 'Исправьте название или состав — экипаж снова уйдёт на модерацию. Или удалите его.',
+        locked: 'Гонка уже идёт: состав и название больше не меняются. По вопросам — к дирекции гонки.',
+        renameNote: 'После переименования экипаж снова пройдёт модерацию.',
+        rename: 'Переименовать',
+        details: 'Машина и номер',
+        delete: 'Удалить экипаж',
+        invite: 'Пригласить пилота',
+        inviteNow: 'Место освободилось после отказа: приглашение уйдёт сразу, без модерации.',
+        inviteModeration: 'Новый пилот — это изменение состава: экипаж снова уйдёт на модерацию, приглашение — после одобрения.',
+        inviteAfterApproval: 'Приглашение уйдёт пилоту после одобрения экипажа.',
+        full: 'В экипаже нет свободных мест (максимум {max}, включая вас и приглашённых).'
+      },
+      form: {
+        lead: 'Соберите экипаж из пилотов любых команд — до {max} человек вместе с вами. Сначала экипаж проверит модератор, потом приглашения уйдут пилотам. В одном событии вы можете быть только в одном экипаже.',
+        name: 'Название экипажа',
+        nameHint: 'До {max} символов: русские и латинские буквы, цифры, пробелы. Если название уже занято, система добавит номер, например «Viridian» → «Viridian #1» / «Viridian #2».',
+        number: 'Номер машины',
+        numberHint: 'Три цифры, один номер на экипаж.',
+        numberTaken: 'Номер {number} уже у экипажа «{name}».',
+        invite: 'Пригласить пилотов',
+        removeInvitee: 'Не приглашать: {name}',
+        inviteNote: 'Ещё можно позвать: {left}. Пилоты получат приглашение после модерации.',
+        submit: 'Отправить на модерацию'
+      },
+      confirm: {
+        renameModeration: 'Экипаж снова уйдёт на модерацию. Переименовать?',
+        inviteModeration: 'Новый пилот отправит экипаж на модерацию, а приглашение уйдёт после одобрения. Продолжить?',
+        removeModeration: 'Убрать {name} из экипажа? Экипаж снова уйдёт на модерацию.',
+        remove: 'Убрать {name} из экипажа?',
+        delete: 'Удалить экипаж «{name}»? Пилоты получат уведомление.',
+        decline: 'Отказаться от приглашения в «{name}»? Создатель экипажа получит уведомление.'
+      },
+      notice: {
+        registered: 'Экипаж отправлен на модерацию.',
+        renamed: 'Название сохранено.',
+        saved: 'Сохранено.',
+        invitedNow: '{name} получил приглашение.',
+        invitedLater: '{name} получит приглашение после модерации.',
+        removed: '{name} больше не в экипаже.',
+        deleted: 'Экипаж удалён.',
+        accepted: 'Вы в экипаже «{name}».',
+        declined: 'Вы отказались от приглашения.',
+        registeredByStaff: 'Экипаж зарегистрирован.',
+        added: '{name} добавлен в экипаж.'
+      },
+      staff: {
+        rename: 'Переименовать',
+        addPilot: 'Добавить пилота',
+        moderate: 'На модерацию',
+        delete: 'Удалить',
+        manual: 'Зарегистрировать экипаж вручную',
+        manualNote: 'Экипаж сразу одобрен, пилоты сразу в составе и получают уведомление. Правила названия и «один экипаж на пилота» действуют как обычно.',
+        creator: 'Создатель экипажа',
+        members: 'Пилоты экипажа',
+        manualSubmit: 'Зарегистрировать',
+        fillAll: 'Укажите название, номер и создателя экипажа.'
+      },
+      results: {
+        acsmTitle: 'Результаты из ACSM',
+        accHint: 'Файлы сессий сервера ACC. Экипаж находится по номеру машины, пилот — по Steam ID; круги каждого пилота берутся из файла.',
+        acsmHint: 'JSON результатов из Assetto Corsa Server Manager. Экипаж и пилоты находятся по Steam ID, круги каждого пилота — по списку кругов.',
+        optional: 'необязательно',
+        upload: 'Загрузить результаты',
+        manualTitle: 'Результаты вручную',
+        manualHint: 'Время, круги и лучший круг экипажа, плюс круги каждого пилота. Места считаются по кругам и времени.',
+        noCrews: 'В гонке нет одобренных экипажей.',
+        finish: 'Время гонки',
+        laps: 'Круги экипажа',
+        best: 'Лучший круг',
+        quali: 'Квалификация',
+        driverLaps: 'кругов',
+        shareNote: 'Каждый пилот получает изменение рейтинга за место экипажа. Если пилот проехал меньше своей равной доли кругов, изменение уменьшается пропорционально; без кругов — не считается.',
+        save: 'Сохранить результаты',
+        badLaps: 'Круги — целое неотрицательное число.',
+        empty: 'Заполните результаты хотя бы одного экипажа.'
+      },
+      champ: {
+        title: 'Чемпионат экипажей · до {max} пилотов',
+        text: 'Соберите экипаж ниже: заявка проходит модерацию, затем приглашения уходят пилотам.',
+        cta: 'К экипажам'
+      },
+      standings: {
+        eyebrow: 'Зачёт экипажей',
+        title: 'Экипажи',
+        crew: 'Экипаж',
+        starts: 'Старты',
+        wins: 'Победы',
+        podiums: 'Подиумы',
+        points: 'Очки'
+      },
+      moderation: {
+        eyebrow: 'Модерация',
+        title: 'Экипажи',
+        lead: 'Одобрение отправляет приглашения пилотам экипажа. Отклонить можно только с причиной — её получит создатель.',
+        filterAria: 'Статус экипажей',
+        empty: 'Здесь пусто.',
+        event: 'Событие',
+        championship: 'чемпионат',
+        race: 'гонка',
+        creator: 'Создатель',
+        submitted: 'Отправлен',
+        again: 'Повторно',
+        againText: 'Уже был одобрен, это изменения',
+        reason: 'Причина отказа',
+        history: 'История ({count})',
+        reasonLabel: 'Причина отказа',
+        reasonPlaceholder: 'Например: название нарушает правила лиги',
+        reasonHint: 'Создатель экипажа увидит её в уведомлении.',
+        reasonShort: 'Напишите причину — хотя бы {min} символа.',
+        approve: 'Одобрить',
+        reject: 'Отклонить',
+        approved: 'Экипаж «{name}» одобрен, приглашения отправлены.',
+        rejected: 'Экипаж «{name}» отклонён.'
+      },
+      history: {
+        created: 'Создан как «{name}»',
+        registered_by_staff: 'Зарегистрирован модератором',
+        renamed: 'Переименован: «{old_name}» → «{name}»',
+        car_changed: 'Машина: {car_model}',
+        number_changed: 'Номер: {race_number}',
+        invited: 'Приглашён: {pilot}',
+        accepted: 'Принял приглашение: {pilot}',
+        declined: 'Отказался: {pilot}',
+        invitation_declined: 'Ушёл в другой экипаж: {pilot}',
+        removed: 'Убран из экипажа: {pilot}',
+        added_by_staff: 'Добавлен модератором: {pilot}',
+        approved: 'Одобрен',
+        rejected: 'Отклонён: {reason}'
+      },
+      errors: {
+        notCrewEvent: 'Это событие не для экипажей.',
+        registerInChampionship: 'Экипаж регистрируется на весь чемпионат — на странице чемпионата.',
+        registrationClosed: 'Регистрация экипажей закрыта.',
+        changesClosed: 'Гонка уже началась: экипаж больше не меняется.',
+        alreadyInCrew: 'Вы уже в экипаже этого события. Пилот может быть только в одном экипаже.',
+        pilotInOtherCrew: 'Этот пилот уже в другом экипаже этого события.',
+        pilotInThisCrew: 'Этот пилот уже в вашем экипаже.',
+        crewFull: 'В экипаже нет свободных мест.',
+        eventFull: 'Свободных мест для экипажей не осталось.',
+        notCreator: 'Менять экипаж может только его создатель.',
+        pilotNotFound: 'Пилот не найден.',
+        numberTaken: 'Этот номер уже занят другим экипажем.',
+        invitationInactive: 'Приглашение уже неактуально.',
+        creatorNotRemovable: 'Создателя нельзя убрать из экипажа.',
+        notPending: 'Экипаж уже не ждёт модерации.',
+        crewRejected: 'Экипаж не прошёл модерацию.',
+        crewNotFound: 'Экипаж не найден.',
+        inviteSelf: 'Вы уже в этом экипаже.',
+        nameRequired: 'Введите название экипажа.',
+        nameTooLong: 'Название — не длиннее 24 символов.',
+        nameCharacters: 'В названии — только русские и латинские буквы, цифры и пробелы.',
+        useCrewRegistration: 'Здесь регистрируются экипажами.',
+        formatHasCrews: 'Сначала удалите экипажи, потом меняйте формат.',
+        limitBelowCrew: 'В одном из экипажей уже больше пилотов, чем новый лимит.',
+        formatOnChampionship: 'Формат экипажей задаётся в чемпионате.',
+        crewNumbers: 'В гонке экипажей номера у экипажей.',
+        maxPilotsRequired: 'Укажите, сколько пилотов может быть в экипаже.',
+        teamAndCrew: 'Гонка не может быть одновременно командной и экипажной.',
+        driverNotInCrew: 'Один из пилотов не состоит в этом экипаже.',
+        notCrewRace: 'Это не гонка экипажей.',
+        useCrewResults: 'В гонке экипажей результаты загружаются по экипажам.',
+        crewNotInRace: 'Один из экипажей не зарегистрирован в этой гонке.',
+        duplicateCrew: 'Экипаж встречается в результатах дважды.',
+        acsmNotAc: 'Результаты ACSM загружаются только для гонок Assetto Corsa.',
+        acsmTeam: 'Для командных гонок результаты ACSM не поддерживаются.',
+        acsmInvalid: 'Это не файл результатов ACSM: в нём нет машин и кругов.',
+        acsmNoLaps: 'В файле ACSM нет ни одного круга.',
+        acMissingMods: 'Администратору нужно указать папку мода в «Админ-панель → Моды машин» для: {cars}',
+        acNoParticipants: 'Выгружать некого: участников пока нет.',
+        acsmWrongSession: 'Файл от другой сессии: проверьте, что загружаете гонку или квалификацию в нужное поле.'
+      }
+    },
+    notifications: {
+      bell: 'Уведомления',
+      bellUnread: 'Уведомления: непрочитанных {count}',
+      eyebrow: 'Профиль',
+      title: 'Уведомления',
+      lead: 'Приглашения в экипажи, ответы пилотов и решения модерации.',
+      markAll: 'Прочитать все',
+      markRead: 'Прочитано',
+      filterAll: 'Все',
+      filterUnread: 'Непрочитанные',
+      filterAria: 'Какие уведомления показать',
+      empty: 'Уведомлений пока нет',
+      emptyUnread: 'Всё прочитано',
+      emptyText: 'Здесь появятся приглашения в экипажи и решения модерации.',
+      reason: 'Причина',
+      open: 'Открыть',
+      more: 'Показать ещё',
+      answered: {
+        accepted: 'Вы в экипаже',
+        declined: 'Вы отказались'
+      },
+      kinds: {
+        crew_invitation: {
+          title: 'Приглашение в экипаж «{crew_name}»',
+          text: '{inviter_name} зовёт вас в экипаж на «{event_name}».'
+        },
+        crew_invitation_accepted: {
+          title: '{pilot_name} в экипаже',
+          text: 'Пилот принял приглашение в «{crew_name}» ({event_name}).'
+        },
+        crew_invitation_declined: {
+          title: '{pilot_name} отказался',
+          text: 'Пилот не поедет в «{crew_name}» ({event_name}). Можно сразу пригласить его снова или другого пилота — без модерации.',
+          joinedOther: 'Пилот вступил в другой экипаж и не поедет в «{crew_name}» ({event_name}). Можно сразу пригласить другого пилота — без модерации.'
+        },
+        crew_approved: {
+          title: 'Экипаж «{crew_name}» одобрен',
+          text: 'Модерация пройдена ({event_name}). Приглашения отправлены пилотам.'
+        },
+        crew_rejected: {
+          title: 'Экипаж «{crew_name}» отклонён',
+          text: 'Модерация не пройдена ({event_name}). Исправьте экипаж — он снова уйдёт на проверку.'
+        },
+        crew_member_added: {
+          title: 'Вы в экипаже «{crew_name}»',
+          text: 'Модератор добавил вас в экипаж на «{event_name}».'
+        },
+        crew_member_removed: {
+          title: 'Вы больше не в экипаже «{crew_name}»',
+          text: 'Вас убрали из экипажа на «{event_name}».'
+        },
+        crew_deleted: {
+          title: 'Экипаж «{crew_name}» удалён',
+          text: 'Экипаж на «{event_name}» больше не существует.'
+        }
+      }
+    },
     nav: {
       main: 'Главная',
       pilots: 'Пилоты и трассы',
@@ -357,6 +652,15 @@ export const messages = {
       emptyLabel: 'Ничего не найдено'
     },
     adminUsers: {
+      carMods: {
+        title: 'Моды машин',
+        lead: 'Для entry_list.ini: название машины на сайте и папка мода в content/cars. Скины назначает ACSM.',
+        name: 'Машина на сайте',
+        folder: 'Папка мода',
+        add: 'Добавить машину',
+        empty: 'Моды пока не заданы.',
+        duplicate: 'Машина «{name}» указана дважды.'
+      },
       collapseZone: 'Свернуть раздел',
       expandZone: 'Развернуть раздел',
       usersTitle: 'Пользователи',
@@ -850,6 +1154,11 @@ export const messages = {
       chooseCars: 'Выберите хотя бы одну машину'
     },
     moderation: {
+      tabs: {
+        aria: 'Что модерировать',
+        pilots: 'Пилоты',
+        crews: 'Экипажи'
+      },
       viewAria: 'Разделы запросов модерации',
       current: 'Актуальные',
       completed: 'Пройденные',
@@ -1036,6 +1345,301 @@ export const messages = {
     }
   },
   en: {
+    crews: {
+      chip: 'Crews',
+      badge: 'Crews of up to {max}',
+      format: {
+        label: 'Race format',
+        solo: 'Solo',
+        team: 'Team',
+        crew: 'Crews',
+        maxPilots: 'Pilots per crew, at most',
+        crewHint: 'A crew takes pilots from any team. The race entry limit counts crews (cars).',
+        crewChampionship: 'Crew championship',
+        crewChampionshipHint: 'Pilots of different teams race as crews; a crew enters the whole championship.'
+      },
+      name: {
+        required: 'Enter the crew name.',
+        tooLong: 'The name can be at most {max} characters.',
+        characters: 'Only Latin and Cyrillic letters, digits and spaces.'
+      },
+      status: {
+        pending: 'In moderation',
+        approved: 'Approved',
+        rejected: 'Rejected'
+      },
+      member: {
+        accepted: 'In the crew',
+        invited: 'Invitation sent',
+        queued: 'Waits for moderation',
+        declined: 'Declined'
+      },
+      card: {
+        seats: '{used} of {max}',
+        seatsTitle: 'Seats taken in the crew, sent invitations included',
+        creator: 'Crew creator',
+        remove: 'Remove {name}'
+      },
+      picker: {
+        label: 'Invite a pilot',
+        placeholder: 'Pilot name, nickname or number',
+        nothing: 'Nobody found. The pilot is already listed or does not exist.'
+      },
+      panel: {
+        eyebrow: 'Crews · up to {max} pilots',
+        title: 'Crews',
+        myCrew: 'Your crew',
+        register: 'Register a crew',
+        count: 'Crews: {count}',
+        countOf: 'Crews: {count} of {max}',
+        list: 'Crews',
+        empty: 'No approved crews yet.',
+        others: 'Other crews',
+        emptyOthers: 'No other approved crews yet.',
+        closed: 'Crew registration is closed.'
+      },
+      invite: {
+        title: 'You are invited',
+        alreadyInCrew: 'You are already in the crew “{name}”. A pilot can be in one crew per event, so another invitation cannot be accepted.',
+        from: '{name} invites you to this crew.',
+        someone: 'The crew creator',
+        accept: 'Accept',
+        decline: 'Decline',
+        ignoreNote: 'You may leave it unanswered: the invitation just stays open.'
+      },
+      mine: {
+        pending: 'The crew is in moderation. The pilots get their invitations as soon as it is approved.',
+        pendingAgain: 'Your crew changes are in moderation. Until then, the pilots you invited get no invitation.',
+        rejected: 'The crew was rejected.',
+        rejectedFix: 'Fix the name or the pilots and the crew goes back to moderation. Or delete it.',
+        locked: 'The race has started: the crew can no longer change. Ask race direction if needed.',
+        renameNote: 'A renamed crew goes through moderation again.',
+        rename: 'Rename',
+        details: 'Car and number',
+        delete: 'Delete crew',
+        invite: 'Invite a pilot',
+        inviteNow: 'A seat was freed by a decline: the invitation goes out at once, without moderation.',
+        inviteModeration: 'A new pilot changes the crew: it goes back to moderation and the invitation goes out once approved.',
+        inviteAfterApproval: 'The pilot gets the invitation once the crew is approved.',
+        full: 'No free seats in the crew (at most {max}, you and invited pilots included).'
+      },
+      form: {
+        lead: 'Build a crew from pilots of any team — up to {max} including you. A moderator checks the crew first, then the pilots get their invitations. You can be in one crew per event.',
+        name: 'Crew name',
+        nameHint: 'Up to {max} characters: Latin and Cyrillic letters, digits, spaces. If the name is taken, the system adds a number, e.g. “Viridian” → “Viridian #1” / “Viridian #2”.',
+        number: 'Car number',
+        numberHint: 'Three digits, one number per crew.',
+        numberTaken: 'Number {number} belongs to the crew “{name}”.',
+        invite: 'Invite pilots',
+        removeInvitee: 'Do not invite {name}',
+        inviteNote: 'You can invite {left} more. Pilots get the invitation after moderation.',
+        submit: 'Send to moderation'
+      },
+      confirm: {
+        renameModeration: 'The crew goes back to moderation. Rename it?',
+        inviteModeration: 'A new pilot sends the crew to moderation, and the invitation goes out once approved. Continue?',
+        removeModeration: 'Remove {name} from the crew? The crew goes back to moderation.',
+        remove: 'Remove {name} from the crew?',
+        delete: 'Delete the crew “{name}”? Its pilots will be notified.',
+        decline: 'Decline the invitation to “{name}”? The crew creator will be notified.'
+      },
+      notice: {
+        registered: 'The crew is sent to moderation.',
+        renamed: 'Name saved.',
+        saved: 'Saved.',
+        invitedNow: '{name} has been invited.',
+        invitedLater: '{name} will be invited after moderation.',
+        removed: '{name} is no longer in the crew.',
+        deleted: 'The crew is deleted.',
+        accepted: 'You are in the crew “{name}”.',
+        declined: 'You declined the invitation.',
+        registeredByStaff: 'The crew is registered.',
+        added: '{name} is added to the crew.'
+      },
+      staff: {
+        rename: 'Rename',
+        addPilot: 'Add pilot',
+        moderate: 'Moderate',
+        delete: 'Delete',
+        manual: 'Register a crew by hand',
+        manualNote: 'The crew is approved at once, its pilots join at once and are notified. The name rules and “one crew per pilot” apply as usual.',
+        creator: 'Crew creator',
+        members: 'Crew pilots',
+        manualSubmit: 'Register',
+        fillAll: 'Enter the crew name, number and creator.'
+      },
+      results: {
+        acsmTitle: 'Results from ACSM',
+        accHint: 'ACC server session files. A crew is found by car number, a pilot by Steam ID; each pilot’s laps come from the file.',
+        acsmHint: 'Assetto Corsa Server Manager results JSON. Crews and pilots are found by Steam ID, each pilot’s laps from the lap list.',
+        optional: 'optional',
+        upload: 'Upload results',
+        manualTitle: 'Results by hand',
+        manualHint: 'The crew’s time, laps and best lap, plus the laps of every pilot. Places come from laps and time.',
+        noCrews: 'The race has no approved crews.',
+        finish: 'Race time',
+        laps: 'Crew laps',
+        best: 'Best lap',
+        quali: 'Qualifying',
+        driverLaps: 'laps',
+        shareNote: 'Every pilot gets the rating change of the crew’s place. A pilot who drove less than an equal share of the laps gets a proportionally smaller change; without a lap, none.',
+        save: 'Save results',
+        badLaps: 'Laps are a whole number, zero or more.',
+        empty: 'Fill in the results of at least one crew.'
+      },
+      champ: {
+        title: 'Crew championship · up to {max} pilots',
+        text: 'Build your crew below: it goes through moderation, then the pilots get their invitations.',
+        cta: 'Go to crews'
+      },
+      standings: {
+        eyebrow: 'Crew standings',
+        title: 'Crews',
+        crew: 'Crew',
+        starts: 'Starts',
+        wins: 'Wins',
+        podiums: 'Podiums',
+        points: 'Points'
+      },
+      moderation: {
+        eyebrow: 'Moderation',
+        title: 'Crews',
+        lead: 'Approval sends the crew’s invitations. A rejection needs a reason, which the creator receives.',
+        filterAria: 'Crew status',
+        empty: 'Nothing here.',
+        event: 'Event',
+        championship: 'championship',
+        race: 'race',
+        creator: 'Creator',
+        submitted: 'Submitted',
+        again: 'Again',
+        againText: 'Approved before: these are changes',
+        reason: 'Rejection reason',
+        history: 'History ({count})',
+        reasonLabel: 'Rejection reason',
+        reasonPlaceholder: 'For example: the name breaks the league rules',
+        reasonHint: 'The crew creator sees it in their notification.',
+        reasonShort: 'Write a reason of at least {min} characters.',
+        approve: 'Approve',
+        reject: 'Reject',
+        approved: 'The crew “{name}” is approved, invitations are sent.',
+        rejected: 'The crew “{name}” is rejected.'
+      },
+      history: {
+        created: 'Created as “{name}”',
+        registered_by_staff: 'Registered by a moderator',
+        renamed: 'Renamed: “{old_name}” → “{name}”',
+        car_changed: 'Car: {car_model}',
+        number_changed: 'Number: {race_number}',
+        invited: 'Invited: {pilot}',
+        accepted: 'Accepted: {pilot}',
+        declined: 'Declined: {pilot}',
+        invitation_declined: 'Joined another crew: {pilot}',
+        removed: 'Removed: {pilot}',
+        added_by_staff: 'Added by a moderator: {pilot}',
+        approved: 'Approved',
+        rejected: 'Rejected: {reason}'
+      },
+      errors: {
+        notCrewEvent: 'This event is not for crews.',
+        registerInChampionship: 'A crew enters the whole championship: register it on the championship page.',
+        registrationClosed: 'Crew registration is closed.',
+        changesClosed: 'The race has started: the crew can no longer change.',
+        alreadyInCrew: 'You are already in a crew of this event. A pilot can be in one crew only.',
+        pilotInOtherCrew: 'This pilot is already in another crew of this event.',
+        pilotInThisCrew: 'This pilot is already in your crew.',
+        crewFull: 'The crew has no free seats.',
+        eventFull: 'There are no free places for crews.',
+        notCreator: 'Only the crew creator can change the crew.',
+        pilotNotFound: 'Pilot not found.',
+        numberTaken: 'This number is taken by another crew.',
+        invitationInactive: 'The invitation is no longer open.',
+        creatorNotRemovable: 'The crew creator cannot be removed.',
+        notPending: 'The crew is no longer waiting for moderation.',
+        crewRejected: 'The crew did not pass moderation.',
+        crewNotFound: 'Crew not found.',
+        inviteSelf: 'You are already in this crew.',
+        nameRequired: 'Enter the crew name.',
+        nameTooLong: 'The name can be at most 24 characters.',
+        nameCharacters: 'The name may contain only Latin and Cyrillic letters, digits and spaces.',
+        useCrewRegistration: 'Entries here are by crews.',
+        formatHasCrews: 'Delete the crews before changing the format.',
+        limitBelowCrew: 'A crew already has more pilots than the new limit.',
+        formatOnChampionship: 'The crew format is set on the championship.',
+        crewNumbers: 'In a crew race, numbers belong to crews.',
+        maxPilotsRequired: 'Set how many pilots a crew can have.',
+        teamAndCrew: 'A race cannot be both a team race and a crew race.',
+        driverNotInCrew: 'One of the pilots is not in this crew.',
+        notCrewRace: 'This is not a crew race.',
+        useCrewResults: 'In a crew race, results are entered by crews.',
+        crewNotInRace: 'One of the crews is not registered for this race.',
+        duplicateCrew: 'A crew appears twice in the results.',
+        acsmNotAc: 'ACSM results can only be uploaded for Assetto Corsa races.',
+        acsmTeam: 'ACSM results are not supported for team races.',
+        acsmInvalid: 'This is not an ACSM results file: it has no cars or laps.',
+        acsmNoLaps: 'The ACSM file has no laps.',
+        acMissingMods: 'An admin needs to set the mod folder in Admin panel → Car mods for: {cars}',
+        acNoParticipants: 'There are no participants to export.',
+        acsmWrongSession: 'The file is from another session: check that the race and qualifying files are in the right fields.'
+      }
+    },
+    notifications: {
+      bell: 'Notifications',
+      bellUnread: 'Notifications: {count} unread',
+      eyebrow: 'Profile',
+      title: 'Notifications',
+      lead: 'Crew invitations, pilots’ answers and moderation decisions.',
+      markAll: 'Mark all read',
+      markRead: 'Mark read',
+      filterAll: 'All',
+      filterUnread: 'Unread',
+      filterAria: 'Which notifications to show',
+      empty: 'No notifications yet',
+      emptyUnread: 'All read',
+      emptyText: 'Crew invitations and moderation decisions show up here.',
+      reason: 'Reason',
+      open: 'Open',
+      more: 'Show more',
+      answered: {
+        accepted: 'You are in the crew',
+        declined: 'You declined'
+      },
+      kinds: {
+        crew_invitation: {
+          title: 'Invitation to the crew “{crew_name}”',
+          text: '{inviter_name} invites you to a crew for “{event_name}”.'
+        },
+        crew_invitation_accepted: {
+          title: '{pilot_name} joined',
+          text: 'The pilot accepted the invitation to “{crew_name}” ({event_name}).'
+        },
+        crew_invitation_declined: {
+          title: '{pilot_name} declined',
+          text: 'The pilot will not drive in “{crew_name}” ({event_name}). You can invite them again or another pilot right away, without moderation.',
+          joinedOther: 'The pilot joined another crew and will not drive in “{crew_name}” ({event_name}). You can invite another pilot right away, without moderation.'
+        },
+        crew_approved: {
+          title: 'The crew “{crew_name}” is approved',
+          text: 'Moderation passed ({event_name}). The invitations are sent.'
+        },
+        crew_rejected: {
+          title: 'The crew “{crew_name}” is rejected',
+          text: 'Moderation not passed ({event_name}). Fix the crew and it goes back for review.'
+        },
+        crew_member_added: {
+          title: 'You are in the crew “{crew_name}”',
+          text: 'A moderator added you to a crew for “{event_name}”.'
+        },
+        crew_member_removed: {
+          title: 'You are no longer in the crew “{crew_name}”',
+          text: 'You were removed from a crew for “{event_name}”.'
+        },
+        crew_deleted: {
+          title: 'The crew “{crew_name}” is deleted',
+          text: 'The crew for “{event_name}” no longer exists.'
+        }
+      }
+    },
     nav: {
       main: 'Main',
       pilots: 'Pilots & Tracks',
@@ -1393,6 +1997,15 @@ export const messages = {
       emptyLabel: 'Nothing found'
     },
     adminUsers: {
+      carMods: {
+        title: 'Car mods',
+        lead: 'For entry_list.ini: the car name on the site and the mod folder in content/cars. ACSM assigns the skins.',
+        name: 'Car on the site',
+        folder: 'Mod folder',
+        add: 'Add a car',
+        empty: 'No mods set yet.',
+        duplicate: 'The car “{name}” is listed twice.'
+      },
       collapseZone: 'Collapse section',
       expandZone: 'Expand section',
       usersTitle: 'Users',
@@ -1886,6 +2499,11 @@ export const messages = {
       chooseCars: 'Choose at least one car'
     },
     moderation: {
+      tabs: {
+        aria: 'What to moderate',
+        pilots: 'Pilots',
+        crews: 'Crews'
+      },
       viewAria: 'Moderation request sections',
       current: 'Current',
       completed: 'Completed',

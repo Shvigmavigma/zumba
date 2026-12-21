@@ -314,7 +314,7 @@ watch(selectedRaces, () => {
               </span>
               <span class="day__races">
                 <span v-for="race in dayRaces(day).slice(0, 2)" :key="race.id" class="day__race">
-                  <small v-if="race.is_team_event">{{ t('raceFilters.teamShort') }}</small>{{ race.name }}
+                  <small v-if="race.is_team_event">{{ t('raceFilters.teamShort') }}</small><small v-if="race.is_crew_event">{{ t('crews.chip') }}</small>{{ race.name }}
                 </span>
                 <span v-if="dayRaces(day).length > 2" class="day__more">{{ t('calendarPage.more', { count: dayRaces(day).length - 2 }) }}</span>
               </span>

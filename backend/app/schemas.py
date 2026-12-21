@@ -14,6 +14,7 @@ from app.models import (
     AppealStatus,
     BannerPosition,
     ChampionshipScoringSystem,
+    CrewMemberStatus,
     MedalCode,
     PenaltyStatus,
     PenaltyType,
@@ -628,6 +629,17 @@ class WeatherChances(BaseModel):
     storm: int = Field(default=0, ge=0, le=100)
 
 
+CREW_MAX_PILOTS_LIMIT = 20
+
+
+def validate_event_format(is_team_event: bool | None, is_crew_event: bool | None, crew_max_pilots: int | None) -> None:
+    """A race or championship is solo, team or crew; a crew one names its crew size."""
+    if is_team_event and is_crew_event:
+        raise ValueError("A race cannot be both a team race and a crew race")
+    if is_crew_event and crew_max_pilots is None:
+        raise ValueError("Set the maximum number of pilots in a crew")
+
+
 class RaceBase(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     description: str
@@ -658,7 +670,14 @@ class RaceBase(BaseModel):
     scoring_system: ChampionshipScoringSystem = ChampionshipScoringSystem.fia
     pole_bonus_enabled: bool = False
     is_team_event: bool = False
+    is_crew_event: bool = False
+    crew_max_pilots: int | None = Field(default=None, ge=1, le=CREW_MAX_PILOTS_LIMIT)
     is_official: bool = False
+
+    @model_validator(mode="after")
+    def validate_crew_format(self):
+        validate_event_format(self.is_team_event, self.is_crew_event, self.crew_max_pilots)
+        return self
 
 
 class RaceCreate(RaceBase):
@@ -731,8 +750,19 @@ class RaceAssetGameConfig(BaseModel):
         return self
 
 
+class AcCarMod(BaseModel):
+    """The Assetto Corsa mod behind a car: its content folder."""
+
+    folder: str = Field(min_length=1, max_length=160)
+
+
+class AcCarModsUpdate(BaseModel):
+    ac_car_mods: dict[str, AcCarMod] = Field(max_length=300)
+
+
 class RaceAssetsConfig(RaceAssetGameConfig):
     car_model_ids: dict[str, int] = Field(default_factory=dict, max_length=200)
+    ac_car_mods: dict[str, AcCarMod] = Field(default_factory=dict, max_length=300)
     games: dict[AssetGameCode, RaceAssetGameConfig] = Field(default_factory=dict)
 
     @model_validator(mode="before")
@@ -747,6 +777,7 @@ class RaceAssetsConfig(RaceAssetGameConfig):
                 "track_ids": value.get("track_ids", {}),
                 "expected_average_lap_ms": value.get("expected_average_lap_ms", {}),
                 "car_model_ids": value.get("car_model_ids", {}),
+                "ac_car_mods": value.get("ac_car_mods", {}),
             }
             return {
                 **legacy,
@@ -824,6 +855,8 @@ class RaceUpdate(BaseModel):
     scoring_system: ChampionshipScoringSystem | None = None
     pole_bonus_enabled: bool | None = None
     is_team_event: bool | None = None
+    is_crew_event: bool | None = None
+    crew_max_pilots: int | None = Field(default=None, ge=1, le=CREW_MAX_PILOTS_LIMIT)
     is_official: bool | None = None
 
 
@@ -859,6 +892,8 @@ class RaceRead(RaceBase):
     creator_id: int
     registered_pilots: list[dict]
     team_registrations: list[TeamRaceRegistrationRead] = Field(default_factory=list)
+    # Approved crews of a crew race (a championship stage shows the championship's crews).
+    crew_entries: list[dict] = Field(default_factory=list)
     created_at: UtcDateTime
     updated_at: UtcDateTime
 
@@ -907,6 +942,8 @@ class RaceManageRead(BaseModel):
     scoring_system: ChampionshipScoringSystem
     pole_bonus_enabled: bool
     is_team_event: bool
+    is_crew_event: bool = False
+    crew_max_pilots: int | None = None
     rating_applied: bool
     championship_id: int | None = None
     championship_round: int | None = None
@@ -1066,6 +1103,8 @@ class ChampionshipCreate(BaseModel):
     scoring_system: ChampionshipScoringSystem = ChampionshipScoringSystem.fia
     pole_bonus_enabled: bool = False
     is_team_event: bool = False
+    is_crew_event: bool = False
+    crew_max_pilots: int | None = Field(default=None, ge=1, le=CREW_MAX_PILOTS_LIMIT)
     is_published: bool = False
     stages: list[ChampionshipStageCreate] = Field(default_factory=list, max_length=50)
 
@@ -1083,6 +1122,7 @@ class ChampionshipCreate(BaseModel):
         self.classes = [item for item in (value.strip() for value in self.classes) if item and not (item.lower() in seen or seen.add(item.lower()))]
         if not self.classes:
             raise ValueError("Choose at least one class")
+        validate_event_format(self.is_team_event, self.is_crew_event, self.crew_max_pilots)
         return self
 
 
@@ -1100,6 +1140,8 @@ class ChampionshipUpdate(BaseModel):
     scoring_system: ChampionshipScoringSystem | None = None
     pole_bonus_enabled: bool | None = None
     is_team_event: bool | None = None
+    is_crew_event: bool | None = None
+    crew_max_pilots: int | None = Field(default=None, ge=1, le=CREW_MAX_PILOTS_LIMIT)
     is_published: bool | None = None
 
     @model_validator(mode="after")
@@ -1196,6 +1238,20 @@ class ChampionshipStandingRead(BaseModel):
     best_finish: int | None = None
 
 
+class ChampionshipCrewStandingRead(BaseModel):
+    crew_id: int
+    name: str
+    race_number: int | None = None
+    car_model: str | None = None
+    points: int
+    pole_points: int = 0
+    starts: int = 0
+    wins: int = 0
+    second_places: int = 0
+    third_places: int = 0
+    best_finish: int | None = None
+
+
 class ChampionshipRead(BaseModel):
     id: int
     name: str
@@ -1211,6 +1267,8 @@ class ChampionshipRead(BaseModel):
     scoring_system: ChampionshipScoringSystem
     pole_bonus_enabled: bool
     is_team_event: bool
+    is_crew_event: bool = False
+    crew_max_pilots: int | None = None
     is_published: bool
     creator_id: int
     status: str
@@ -1221,6 +1279,7 @@ class ChampionshipRead(BaseModel):
     stages: list[RaceRead] = Field(default_factory=list)
     registrations: list[ChampionshipRegistrationRead] = Field(default_factory=list)
     standings: list[ChampionshipStandingRead] = Field(default_factory=list)
+    crew_standings: list[ChampionshipCrewStandingRead] = Field(default_factory=list)
     created_at: UtcDateTime
     updated_at: UtcDateTime
 
@@ -1578,3 +1637,174 @@ class DashboardStats(BaseModel):
     completed_races: int
     open_races: int
     staff: int
+
+
+class NotificationRead(BaseModel):
+    id: int
+    kind: str
+    params: dict = Field(default_factory=dict)
+    read_at: UtcDateTime | None = None
+    created_at: UtcDateTime
+    # Crew invitations only: whether it can still be accepted or declined.
+    actionable: bool | None = None
+
+    model_config = {"from_attributes": True}
+
+
+class NotificationUnreadCount(BaseModel):
+    unread: int
+
+
+class CrewPilotRead(BaseModel):
+    id: int
+    login: str
+    nickname: str
+    first_name: str
+    last_name: str
+    pilot_number: int
+    country: str | None = None
+    avatar_color: str | None = None
+    avatar_url: str | None = None
+    team_id: int | None = None
+    rating: int | None = None
+    game_ratings: dict = Field(default_factory=dict)
+    exclude_from_rer: bool = False
+    pilot_roles: list[dict] = Field(default_factory=list)
+
+
+class CrewMemberRead(BaseModel):
+    id: int
+    user_id: int
+    status: CrewMemberStatus
+    is_creator: bool
+    invited_at: UtcDateTime | None = None
+    responded_at: UtcDateTime | None = None
+    user: CrewPilotRead | None = None
+
+
+class CrewEventRead(BaseModel):
+    kind: Literal["race", "championship"]
+    id: int
+    name: str
+    game: str
+    crew_max_pilots: int
+
+
+class CrewRead(BaseModel):
+    id: int
+    race_id: int | None = None
+    championship_id: int | None = None
+    creator_id: int | None = None
+    name: str
+    display_name: str
+    car_model: str | None = None
+    race_number: int | None = None
+    status: TeamApplicationStatus
+    ever_approved: bool
+    replacement_slots: int = 0
+    rejection_reason: str | None = None
+    submitted_at: UtcDateTime
+    resolved_at: UtcDateTime | None = None
+    created_at: UtcDateTime
+    updated_at: UtcDateTime
+    members: list[CrewMemberRead] = Field(default_factory=list)
+    history: list[dict] | None = None
+    event: CrewEventRead | None = None
+
+
+class CrewInvitationRead(BaseModel):
+    member_id: int
+    crew: CrewRead
+    invited_by: CrewPilotRead | None = None
+
+
+class CrewListRead(BaseModel):
+    event: CrewEventRead
+    registration_open: bool
+    changes_open: bool
+    crews: list[CrewRead] = Field(default_factory=list)
+    my_crew_id: int | None = None
+    my_invitations: list[CrewInvitationRead] = Field(default_factory=list)
+
+
+class CrewCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    car_model: str = Field(min_length=1, max_length=80)
+    race_number: int = Field(ge=1, le=999)
+    invite_user_ids: list[int] = Field(default_factory=list, max_length=CREW_MAX_PILOTS_LIMIT)
+
+    @field_validator("invite_user_ids")
+    @classmethod
+    def unique_invites(cls, value: list[int]):
+        if len(value) != len(set(value)):
+            raise ValueError("Choose different pilots")
+        return value
+
+
+class CrewManualCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    car_model: str = Field(min_length=1, max_length=80)
+    race_number: int = Field(ge=1, le=999)
+    creator_id: int = Field(ge=1)
+    member_user_ids: list[int] = Field(default_factory=list, max_length=CREW_MAX_PILOTS_LIMIT)
+
+    @field_validator("member_user_ids")
+    @classmethod
+    def unique_members(cls, value: list[int]):
+        if len(value) != len(set(value)):
+            raise ValueError("Choose different pilots")
+        return value
+
+
+class CrewUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    car_model: str | None = Field(default=None, min_length=1, max_length=80)
+    race_number: int | None = Field(default=None, ge=1, le=999)
+
+
+class CrewPilotRequest(BaseModel):
+    user_id: int = Field(ge=1)
+
+
+class CrewRejectRequest(BaseModel):
+    reason: str = Field(max_length=500)
+
+    @field_validator("reason")
+    @classmethod
+    def reason_required(cls, value: str):
+        reason = value.strip()
+        if len(reason) < 3:
+            raise ValueError("Give the reason for the rejection")
+        return reason
+
+
+class CrewResultDriver(BaseModel):
+    user_id: int = Field(ge=1)
+    laps: int = Field(default=0, ge=0, le=MAX_RESULT_LAPS)
+    best_lap_ms: int | None = Field(default=None, ge=0)
+
+
+class ManualCrewResultRow(BaseModel):
+    crew_id: int = Field(ge=1)
+    finish_ms: int | None = Field(default=None, ge=0)
+    lap_count: int = Field(default=0, ge=0, le=MAX_RESULT_LAPS)
+    best_lap_ms: int | None = Field(default=None, ge=0)
+    qualification_best_lap_ms: int | None = Field(default=None, ge=0)
+    drivers: list[CrewResultDriver] = Field(min_length=1, max_length=CREW_MAX_PILOTS_LIMIT)
+
+    @field_validator("drivers")
+    @classmethod
+    def unique_drivers(cls, value: list[CrewResultDriver]):
+        ids = [item.user_id for item in value]
+        if len(ids) != len(set(ids)):
+            raise ValueError("A pilot is listed twice in one crew")
+        return value
+
+
+class ManualCrewResultsUpload(BaseModel):
+    rows: list[ManualCrewResultRow] = Field(min_length=1)
+
+
+class AcsmResultsUpload(BaseModel):
+    qualification_results: dict | None = None
+    race_results: dict

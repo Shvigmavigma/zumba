@@ -157,6 +157,7 @@ onBeforeUnmount(() => window.clearInterval(clock))
         <span v-if="race.championship_round" class="ui-chip"><Trophy :size="12" />{{ t('racePage.hero.round', { round: race.championship_round }) }}</span>
         <span v-if="race.is_official" class="ui-chip ui-chip--amber"><Flag :size="12" />{{ t('racePage.hero.official') }}</span>
         <span v-if="race.is_team_event" class="ui-chip"><Users :size="12" />{{ t('raceFilters.teamBadge') }}</span>
+        <span v-if="race.is_crew_event" class="ui-chip"><Users :size="12" />{{ t('crews.badge', { max: race.crew_max_pilots }) }}</span>
         <button v-if="mods.length" class="ui-chip ui-chip--red hero__mods" type="button" @click="showMods">
           <WarningPulse :size="13" :calm="modsSeen" />{{ t('racePage.hero.mods') }}
         </button>
@@ -224,7 +225,7 @@ onBeforeUnmount(() => window.clearInterval(clock))
       </div>
 
       <div v-if="!isLmu && isUpcoming" v-reveal="{ delay: 300, y: 10 }" class="hero__fill">
-        <span class="hero__fill-label"><Users :size="15" />{{ race.is_team_event ? t('raceDetails.teams') : t('racePage.hero.grid') }}</span>
+        <span class="hero__fill-label"><Users :size="15" />{{ race.is_team_event ? t('raceDetails.teams') : race.is_crew_event ? t('crews.panel.list') : t('racePage.hero.grid') }}</span>
         <span class="ui-meter"><span :style="{ '--value': `${fillPercent(race)}%` }"></span></span>
         <strong class="ui-num">{{ count }} / {{ race.max_pilots }}</strong>
       </div>

@@ -1,4 +1,6 @@
 import { clearSession, state } from './store'
+import { crewErrorKey } from './crewErrors'
+import { translate } from './i18n/locales'
 
 export const API_BASE = import.meta.env.VITE_API_BASE || '/api'
 const TRANSIENT_RETRY_DELAY_MS = 350
@@ -86,6 +88,11 @@ function apiErrorMessage(message) {
       ? `The folder must be named exactly "${folderMismatch[1]}" to match customSkinName in the car JSON.`
       : `Папка должна называться точно «${folderMismatch[1]}», как указано в customSkinName в JSON.`
   }
+  const missingMods = text.match(/^Set the mod folder for these cars: (.+)$/)
+  if (missingMods) return translate('crews.errors.acMissingMods', { cars: missingMods[1] })
+  if (text === 'There are no participants to export') return translate('crews.errors.acNoParticipants')
+  const crewKey = crewErrorKey(text)
+  if (crewKey) return translate(crewKey)
   return friendly[text]?.[locale] || text
 }
 

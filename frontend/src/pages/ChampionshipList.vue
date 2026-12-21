@@ -8,6 +8,9 @@ import PageHeader from '../ui/PageHeader.vue'
 import { prefersReducedMotion } from '../ui/motion/env'
 import { gameOptions } from '../i18nLabels'
 import { state } from '../store'
+import { useRoute } from 'vue-router'
+import CrewPanel from '../components/crews/CrewPanel.vue'
+import CrewStandings from './championships/CrewStandings.vue'
 import ChampionshipFormModal from './championships/ChampionshipFormModal.vue'
 import ChampionshipHero from './championships/ChampionshipHero.vue'
 import ChampionshipPicker from './championships/ChampionshipPicker.vue'
@@ -30,6 +33,7 @@ import {
 import { activeTimeZone, dateTimeToIso, toDateTimeInput } from '../timezone'
 
 const { t } = useI18n()
+const route = useRoute()
 const championships = ref([])
 const selectedId = ref(null)
 const raceAssets = ref({ tracks: [], classes: [], games: {} })
@@ -100,6 +104,15 @@ async function loadChampionships() {
     const params = new URLSearchParams({ status_filter: filter.value, limit: '50' })
     championships.value = await api(`/championships?${params.toString()}`)
     listVersion.value += 1
+    // A link to one championship (a crew notification) opens it, whatever the filter.
+    const linkedId = Number(route.query.id)
+    if (linkedId && !selectedId.value) {
+      if (!championships.value.some((item) => item.id === linkedId) && filter.value !== 'all') {
+        filter.value = 'all'
+        return
+      }
+      selectedId.value = linkedId
+    }
     if (!selectedId.value || !championships.value.some((item) => item.id === selectedId.value)) {
       selectedId.value = championships.value[0]?.id || null
     }
@@ -148,6 +161,8 @@ function startEditChampionship() {
     scoring_system: selected.value.scoring_system || 'fia',
     pole_bonus_enabled: Boolean(selected.value.pole_bonus_enabled),
     is_team_event: Boolean(selected.value.is_team_event),
+    is_crew_event: Boolean(selected.value.is_crew_event),
+    crew_max_pilots: selected.value.crew_max_pilots ?? null,
     is_published: Boolean(selected.value.is_published),
     stages: []
   }
@@ -210,6 +225,16 @@ async function applyToChampionship() {
       }
     })
     replaceChampionship(updated)
+  } catch (err) {
+    error.value = err.message
+  }
+}
+
+/** After a crew change the championship is read again: its crews count and table. */
+async function refreshSelected() {
+  if (!selected.value) return
+  try {
+    replaceChampionship(await api(`/championships/${selected.value.id}`))
   } catch (err) {
     error.value = err.message
   }
@@ -307,7 +332,19 @@ watch(selected, () => {
           </template>
         </ChampionshipHero>
 
+        <CrewPanel
+          v-if="selected.is_crew_event"
+          :key="`crews-${selected.id}`"
+          kind="championship"
+          :event-id="selected.id"
+          :allowed-cars="selectedAllowedCars"
+          :game="selected.game"
+          :can-manage="canManage"
+          @changed="refreshSelected"
+        />
+
         <div class="champs__sections" :class="{ 'is-standings-first': standings.length }">
+          <CrewStandings v-if="selected.is_crew_event && selected.crew_standings?.length" class="champs__standings" :standings="selected.crew_standings" />
           <StandingsBoard
             v-model:page="standingsPage"
             v-model:expanded="standingsExpanded"

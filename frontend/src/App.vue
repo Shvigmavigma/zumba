@@ -98,8 +98,9 @@ onMounted(() => {
       </div>
       <RouterView v-slot="{ Component, route: viewRoute }">
         <Transition name="route" mode="out-in">
-          <!-- Redesigned pages own their layout; legacy screens keep the classic .page container. -->
-          <div :key="viewRoute.path" class="app__view" :class="{ page: !viewRoute.meta.design }">
+          <!-- Redesigned pages own their layout; legacy screens keep the classic .page container.
+               A page with tabs as child routes names one key, so a tab switch is not a page change. -->
+          <div :key="viewRoute.meta.viewKey || viewRoute.path" class="app__view" :class="{ page: !viewRoute.meta.design }">
             <component :is="Component" />
           </div>
         </Transition>

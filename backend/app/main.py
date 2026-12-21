@@ -17,7 +17,7 @@ from app.privacy import MODERATION_HISTORY_RETENTION_DAYS
 from app.rate_limit import check_dynamic_rate_limit, limiter
 from sqlalchemy import delete
 from app.audit import actor_from_request, request_audit_details, write_audit_log_with_details
-from app.routers import app_settings, appeals, audit, auth, banners, championships, competitions, dashboard, hall_of_fame, news, penalties, race_assets, races, setups, teams, twitch, users
+from app.routers import app_settings, appeals, audit, auth, banners, championships, competitions, crews, dashboard, hall_of_fame, news, notifications, penalties, race_assets, races, setups, teams, twitch, users
 from app.seed import seed_defaults
 from app.routers import live_timing
 
@@ -124,3 +124,5 @@ app.include_router(twitch.router, prefix="/api/twitch", tags=["twitch"])
 app.include_router(live_timing.router, prefix="/api/live-timing/ac", tags=["live-timing"])
 app.include_router(app_settings.router, prefix="/api/app-settings", tags=["app-settings"])
 app.include_router(competitions.router, prefix="/api/competitions", tags=["competitions"])
+app.include_router(crews.router, prefix="/api", tags=["crews"])
+app.include_router(notifications.router, prefix="/api/notifications", tags=["notifications"])
