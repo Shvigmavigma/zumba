@@ -10,14 +10,16 @@ import { state } from './store'
  * and .rank-name take. That key is the pilot's overall rank, except for the
  * season champion and the endurance winners, whose titles have finishes of
  * their own ('season', 'endurance').
+ * @param {() => string | null} [game]  the simulator the list is about, when it is
+ *   about one: titles won in another are not shown there (see pilotTitle.js)
  */
-export function useRanks() {
+export function useRanks(game = () => null) {
   const tiers = computed(() => state.licenseTiers || DEFAULT_LICENSE_TIERS)
   onMounted(ensureLicenseSettings)
   return {
     tiers,
-    rankOf: (user) => finishOf(user, tiers.value),
+    rankOf: (user) => finishOf(user, tiers.value, game()),
     /** For result rows: the rating in that race plus the pilot's roles. */
-    rankOfRating: (rating, roles) => finishOfRating(rating, roles, tiers.value)
+    rankOfRating: (rating, roles) => finishOfRating(rating, roles, tiers.value, game())
   }
 }

@@ -19,6 +19,7 @@ from app.privacy import (
     TERMS_VERSION,
     record_consent,
 )
+from app.pilot_roles import mark_roles_on_card
 from app.rate_limit import limiter
 from app.schemas import LoginRequest, TokenResponse, UserPrivate, UserRegister
 from app.security import (
@@ -38,6 +39,7 @@ async def private_user_response(session: AsyncSession, user: User) -> UserPrivat
     team = await session.get(Team, user.team_id) if user.team_id is not None else None
     data = UserPrivate.model_validate(user).model_dump()
     data["is_system_admin"] = is_system_admin(user)
+    data["pilot_roles"] = mark_roles_on_card(user, data["pilot_roles"])
     data["team_name"] = team.name if team else None
     data["team_abbreviation"] = team.abbreviation if team else None
     return UserPrivate(**data)

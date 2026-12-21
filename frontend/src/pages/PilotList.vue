@@ -25,7 +25,7 @@ import WrappedLink from './wrapped/WrappedLink.vue'
 import { YEAR as wrappedYear } from './wrapped/release'
 
 const { t } = useI18n()
-const { rankOf } = useRanks()
+const { rankOf } = useRanks(() => ratingGame.value)
 const route = useRoute()
 const activeTab = ref('pilots')
 const pilots = ref([])

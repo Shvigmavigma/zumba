@@ -58,10 +58,11 @@ export function overallRank(user, tiers) {
  * tier itself use overallRank.
  * @param {object | null | undefined} user
  * @param {object[]} [tiers]
+ * @param {string | null} [game]  the simulator of the list: only its titles show there
  * @returns {string}
  */
-export function finishOf(user, tiers) {
-  return pilotTitle(user)?.finish || overallRank(user, tiers).key
+export function finishOf(user, tiers, game) {
+  return pilotTitle(user, game)?.finish || overallRank(user, tiers).key
 }
 
 /**
@@ -69,10 +70,11 @@ export function finishOf(user, tiers) {
  * @param {number | string | null | undefined} rating
  * @param {Array<{ name: string } | null> | null | undefined} roles
  * @param {object[]} [tiers]
+ * @param {string | null} [game]
  * @returns {string}
  */
-export function finishOfRating(rating, roles, tiers) {
-  return pilotTitle({ pilot_roles: roles })?.finish || rankFor(rating, tiers).key
+export function finishOfRating(rating, roles, tiers, game) {
+  return pilotTitle({ pilot_roles: roles }, game)?.finish || rankFor(rating, tiers).key
 }
 
 /**

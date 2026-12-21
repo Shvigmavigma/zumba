@@ -607,6 +607,7 @@ onBeforeUnmount(() => {
             v-reveal
             class="race-page__results"
             :rows="resultView"
+            :game="raceRatingGame"
             :tab-options="resultTabOptions"
             :show-tabs="resultTabOptions.length > 1 && !isLmuRace"
             :show-quali-column="qualificationRows.length > 0"

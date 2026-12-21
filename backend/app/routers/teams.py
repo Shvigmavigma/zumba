@@ -10,6 +10,7 @@ from app.config import get_settings
 from app.db import get_session
 from app.deps import get_optional_user, require_admin, require_moder_plus, require_pilot_plus
 from app.models import AppSetting, Role, Team, TeamApplication, TeamApplicationStatus, TeamCreationRequest, TeamLiveryArchive, TeamLiveryImage, User
+from app.pilot_roles import mark_roles_on_card
 from app.rate_limit import limiter
 from app.team_livery_uploads import (
     MAX_LIVERY_IMAGES,
@@ -321,6 +322,7 @@ async def build_team_detail(
         member_payload = TeamMemberRead.model_validate(member).model_dump()
         if member.show_pilot_roles is False:
             member_payload["pilot_roles"] = []
+        member_payload["pilot_roles"] = mark_roles_on_card(member, member_payload["pilot_roles"])
         member_payload.update(team_name=team.name, team_abbreviation=team.abbreviation)
         payload["members"].append(TeamMemberRead(**member_payload))
     payload["applications"] = pending_applications

@@ -12,13 +12,15 @@ import RankAura from '../../ui/rank/RankAura.vue'
 import { isTitleFinish } from '../../pilotTitle'
 import { useRanks } from '../../useRanks'
 
-defineProps({
+const props = defineProps({
   /** Display rows from useRaceResults().resultView, first three only. */
   rows: { type: Array, default: () => [] },
+  /** The race's simulator: only the titles won in it are shown. */
+  game: { type: String, default: 'ACC' },
   mode: { type: String, default: 'race' }
 })
 const { t } = useI18n()
-const { rankOfRating } = useRanks()
+const { rankOfRating } = useRanks(() => props.game)
 const rankOfRow = (row) => rankOfRating(row.ratingValue, row.roles)
 
 const CEREMONY_DELAY = [320, 160, 0]

@@ -6,9 +6,16 @@ export default {
       back: 'К профилю',
       sections: {
         avatar: 'Аватар',
+        look: 'Внешний вид',
         personal: 'Личные данные',
         racing: 'Симуляторы и машина',
         privacy: 'Отображение'
+      },
+      look: {
+        hint: 'Карточка для профиля и общего рейтинга. В гонках, лицензиях и списках одной игры виден титул, выигранный в ней. С рангом RER титулы не видны нигде. Меняется сразу, без проверки.',
+        rolesHidden: 'Титулы приходят вместе с ролями, а они у вас скрыты, поэтому карточка идёт по рангу RER. Включите роли в блоке «Отображение», чтобы выбрать титул.',
+        rank: 'Ранг RER',
+        rankNow: 'Сейчас {name}, меняется вместе с рейтингом'
       },
       chooseFile: 'Выбрать изображение',
       noFile: 'Файл не выбран',
@@ -39,9 +46,16 @@ export default {
       back: 'Back to profile',
       sections: {
         avatar: 'Avatar',
+        look: 'Appearance',
         personal: 'Personal details',
         racing: 'Simulators and car',
         privacy: 'Visibility'
+      },
+      look: {
+        hint: 'The card for your profile and the overall rating. Races, licences and lists of one simulator show the title won in it. With the RER rank, titles show nowhere. Changes at once, with no review.',
+        rolesHidden: 'Titles come with your roles, and yours are hidden, so your card follows your RER rank. Turn roles on under “Visibility” to choose a title.',
+        rank: 'RER rank',
+        rankNow: 'Now {name}, moves with your rating'
       },
       chooseFile: 'Choose image',
       noFile: 'No file chosen',

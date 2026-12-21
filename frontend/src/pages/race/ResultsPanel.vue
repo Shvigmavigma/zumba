@@ -13,6 +13,7 @@ import ResultsTable from './ResultsTable.vue'
 
 const props = defineProps({
   rows: { type: Array, default: () => [] },
+  game: { type: String, default: 'ACC' },
   tabOptions: { type: Array, default: () => [] },
   showTabs: { type: Boolean, default: false },
   showQualiColumn: { type: Boolean, default: false },
@@ -80,10 +81,11 @@ const emptyTitle = computed(() => (props.status === 'finished' ? t('raceDetails.
           <strong class="ui-num">{{ fastest.bestLap }}</strong>
           <span class="ui-faint">{{ fastest.name }}</span>
         </p>
-        <ResultsPodium :rows="rows.slice(0, 3)" :mode="tab" />
+        <ResultsPodium :rows="rows.slice(0, 3)" :game="game" :mode="tab" />
         <ResultsTable
           v-if="rows.length > 3"
           :rows="rows.slice(3)"
+          :game="game"
           :mode="tab"
           :show-quali-column="showQualiColumn"
           :detailed="detailed"

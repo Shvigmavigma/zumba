@@ -4,6 +4,7 @@ import { ArrowLeft, AtSign, CheckCircle2, Clock3, ImageUp, LoaderCircle, Mail, M
 import { useI18n } from 'vue-i18n'
 import { api } from '../api'
 import AvatarViewer from '../components/AvatarViewer.vue'
+import CardLookPicker from '../components/CardLookPicker.vue'
 import CountryCombobox from '../components/CountryCombobox.vue'
 import GameCheckboxGroup from '../components/GameCheckboxGroup.vue'
 import PilotLicenseCard from '../components/PilotLicenseCard.vue'
@@ -14,6 +15,7 @@ import SwitchToggle from '../ui/SwitchToggle.vue'
 import EmptyState from '../ui/EmptyState.vue'
 import { countryOptionsWithCurrent } from '../countries'
 import { DEFAULT_LICENSE_TIERS, ratingForGame, ratingLicenseTier } from '../pilotDisplay'
+import { cardLooks, validCardLook, withCardLook } from '../pilotTitle'
 import { changedProfileFields, editableProfile } from '../profileChanges'
 import { setSession, state } from '../store'
 
@@ -42,7 +44,26 @@ const favoriteCarOptions = computed(() => {
   const current = form.value.favorite_car ? [form.value.favorite_car] : []
   return [...new Set([...current, ...sources])].sort((a, b) => a.localeCompare(b))
 })
-const previewGame = computed(() => form.value.games?.[0] || 'ACC')
+// Only a look picked here is sent: the profile at hand may be older than a
+// choice made on another device.
+const pickedLook = ref(null)
+const cardLook = computed({
+  get: () => validCardLook(state.user, pickedLook.value || state.user?.card_look),
+  set: (look) => { pickedLook.value = look }
+})
+// Titles come from the roles, so a pilot who hides those has no title to wear.
+const preview = computed(() => ({
+  ...withCardLook({ ...state.user, ...form.value }, cardLook.value),
+  avatar_url: state.user.avatar_url,
+  ...(form.value.show_pilot_roles ? {} : { pilot_roles: [] })
+}))
+const looks = computed(() => cardLooks(state.user))
+const canChooseLook = computed(() => looks.value.length > 0)
+// A title is printed on the licence of its own simulator, so that one is shown.
+const previewGame = computed(() => {
+  const look = looks.value.find((item) => item.look === cardLook.value) || looks.value[0]
+  return (form.value.show_pilot_roles && look?.game) || form.value.games?.[0] || 'ACC'
+})
 const previewTier = computed(() => ratingLicenseTier(ratingForGame(state.user, previewGame.value), state.licenseTiers || DEFAULT_LICENSE_TIERS))
 
 onMounted(async () => {
@@ -62,7 +83,7 @@ async function submit() {
   saved.value = false
   savedKind.value = ''
   saving.value = true
-  // Favourite car and role badges apply at once; the rest goes to a moderator,
+  // Favourite car, role badges and the card's look apply at once; the rest goes to a moderator,
   // so only fields that really changed are sent for review.
   const changes = changedProfileFields(form.value, state.user)
   try {
@@ -71,10 +92,12 @@ async function submit() {
       body: {
         ...changes,
         favorite_car: form.value.favorite_car || null,
-        show_pilot_roles: form.value.show_pilot_roles !== false
+        show_pilot_roles: form.value.show_pilot_roles !== false,
+        ...(pickedLook.value ? { card_look: cardLook.value } : {})
       }
     })
     setSession(state.token, user)
+    pickedLook.value = null
     saved.value = true
     savedKind.value = 'profile'
     savedForReview.value = Object.keys(changes).length > 0 && user.role !== 'admin'
@@ -159,6 +182,14 @@ async function uploadAvatar() {
           </section>
 
           <form id="profile-edit-form" class="edit__form" @submit.prevent="submit">
+            <section v-if="canChooseLook" v-reveal class="ui-card">
+              <header class="ui-card__title">
+                <h2>{{ t('profileEdit.sections.look') }}</h2>
+                <p class="edit__hint">{{ form.show_pilot_roles ? t('profileEdit.look.hint') : t('profileEdit.look.rolesHidden') }}</p>
+              </header>
+              <CardLookPicker v-model="cardLook" :pilot="{ ...state.user, avatar_color: form.avatar_color }" :disabled="!form.show_pilot_roles" />
+            </section>
+
             <section v-reveal class="ui-card">
               <header class="ui-card__title"><h2>{{ t('profileEdit.sections.personal') }}</h2></header>
               <div class="ui-form-row">
@@ -209,7 +240,7 @@ async function uploadAvatar() {
 
         <aside class="edit__side">
           <p class="ui-eyebrow">{{ t('profileEdit.preview') }}</p>
-          <PilotLicenseCard :pilot="{ ...state.user, ...form, avatar_url: state.user.avatar_url }" :game="previewGame" :rating="ratingForGame(state.user, previewGame)" :tier="previewTier" />
+          <PilotLicenseCard :pilot="preview" :game="previewGame" :rating="ratingForGame(state.user, previewGame)" :tier="previewTier" />
           <div class="edit__save ui-glass">
             <Transition name="ui-fade" mode="out-in">
               <p v-if="error" key="error" class="ui-alert" role="alert">{{ error }}</p>
@@ -280,6 +311,12 @@ async function uploadAvatar() {
   gap: 12px;
   padding: 14px;
   border-radius: var(--r-xl);
+}
+
+.edit__hint {
+  margin: 0;
+  color: var(--c-text-2);
+  font-size: 13.5px;
 }
 
 .edit__spin {

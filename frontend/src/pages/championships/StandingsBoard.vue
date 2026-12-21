@@ -31,7 +31,7 @@ const page = defineModel('page', { type: Number, default: 1 })
 const expanded = defineModel('expanded', { type: Boolean, default: false })
 
 const { t } = useI18n()
-const { rankOf } = useRanks()
+const { rankOf } = useRanks(() => props.game)
 const pageSize = STANDINGS_PAGE_SIZE
 
 const ranked = computed(() => rankStandings(props.standings))
