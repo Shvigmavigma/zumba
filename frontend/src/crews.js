@@ -5,6 +5,8 @@ import { api } from './api'
 export { crewErrorKey } from './crewErrors'
 
 export const CREW_NAME_MAX_LENGTH = 24
+/** The most pilots a crew can be set to hold, the creator included (as app/schemas.py). */
+export const CREW_MAX_PILOTS = 6
 // Latin and Cyrillic letters, digits and spaces: nothing else.
 const CREW_NAME_PATTERN = /^[A-Za-zА-Яа-яЁё0-9 ]+$/
 

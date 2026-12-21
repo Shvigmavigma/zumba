@@ -629,7 +629,7 @@ class WeatherChances(BaseModel):
     storm: int = Field(default=0, ge=0, le=100)
 
 
-CREW_MAX_PILOTS_LIMIT = 20
+CREW_MAX_PILOTS_LIMIT = 6
 
 
 def validate_event_format(is_team_event: bool | None, is_crew_event: bool | None, crew_max_pilots: int | None) -> None:
@@ -879,6 +879,8 @@ class TeamRaceRegistrationRead(BaseModel):
 
 
 class RaceRead(RaceBase):
+    # Read as saved: an event set up before the limit was lowered must still open.
+    crew_max_pilots: int | None = None
     id: int
     status: RaceStatus
     is_passed: bool

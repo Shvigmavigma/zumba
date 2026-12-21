@@ -42,9 +42,9 @@ function columnsOf(mode) {
  *   detailed: the whole table; hasQuali: somebody in the race has a qualifying lap.
  * @returns {ResultColumn[]}
  */
-export function resultColumns(mode, { detailed = false, hasQuali = false } = {}) {
+export function resultColumns(mode, { detailed = false, hasQuali = false, crews = false } = {}) {
   return columnsOf(mode)
-    .filter(([key, glance]) => (glance || detailed) && (key !== 'qualiLap' || hasQuali))
+    .filter(([key, glance]) => (glance || detailed) && (key !== 'qualiLap' || hasQuali) && (key !== 'delta' || !crews))
     .map(([key]) => key)
 }
 

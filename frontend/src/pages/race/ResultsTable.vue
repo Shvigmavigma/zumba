@@ -9,6 +9,8 @@ import { useI18n } from 'vue-i18n'
 import { Timer, TrendingDown, TrendingUp } from 'lucide-vue-next'
 import LicenseBadge from '../../components/LicenseBadge.vue'
 import PilotRoles from '../../components/PilotRoles.vue'
+import CrewAvatars from '../../components/crews/CrewAvatars.vue'
+import CrewDriverList from '../../components/crews/CrewDriverList.vue'
 import UserAvatar from '../../components/UserAvatar.vue'
 import { teamHref } from '../../pilotDisplay'
 import { useRanks } from '../../useRanks'
@@ -29,7 +31,7 @@ const { t } = useI18n()
 const { rankOfRating } = useRanks()
 const rankOfRow = (row) => rankOfRating(row.ratingValue, row.roles)
 
-const columns = computed(() => resultColumns(props.mode, { detailed: props.detailed, hasQuali: props.showQualiColumn }))
+const columns = computed(() => resultColumns(props.mode, { detailed: props.detailed, hasQuali: props.showQualiColumn, crews: props.rows.length > 0 && props.rows.every((row) => row.isCrew) }))
 const shown = computed(() => new Set(columns.value))
 /** The extra columns come in one after another, left to right. */
 const extraOrder = computed(() => new Map(columns.value.filter((key) => isExtraColumn(props.mode, key)).map((key, index) => [key, index])))
@@ -68,7 +70,8 @@ function penaltyNotes(row) {
           <td class="is-center timing__pos" data-label="#"><RankAura :rank="rankOfRow(row)" :seed="index" /><span class="ui-pos">{{ row.position }}</span></td>
           <td class="timing__pilot" :data-label="t('roles.pilot')">
             <div class="timing__driver">
-              <UserAvatar mini class="rank-avatar" :data-rank="rankOfRow(row)" :src="row.avatar" :color="row.color" :label="row.name" />
+              <CrewAvatars v-if="row.drivers.length" mini :drivers="row.drivers" />
+              <UserAvatar v-else mini class="rank-avatar" :data-rank="rankOfRow(row)" :src="row.avatar" :color="row.color" :label="row.name" />
               <div class="timing__driver-main">
                 <span class="timing__name-line">
                   <RouterLink v-if="row.pilotId" class="timing__name rank-name" :data-rank="rankOfRow(row)" :to="`/pilots/${row.pilotId}`">{{ row.name }}</RouterLink>
@@ -78,9 +81,10 @@ function penaltyNotes(row) {
                 </span>
                 <span class="timing__meta">
                   <span>{{ row.subtitle }}</span>
+                  <CrewDriverList v-if="row.drivers.length" :drivers="row.drivers" />
                   <span v-if="!row.isCrew" class="ui-num">RER {{ row.rating }}</span>
                   <RouterLink v-if="row.teamId" class="timing__team" :to="teamHref(row.teamId)">{{ row.team }}</RouterLink>
-                  <span v-else class="timing__team">{{ row.team }}</span>
+                  <span v-else-if="!row.isCrew" class="timing__team">{{ row.team }}</span>
                 </span>
               </div>
             </div>
