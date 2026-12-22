@@ -3,10 +3,12 @@
 // built from this; an admin keeps it up to date.
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { AlertTriangle, Car, Check, ChevronDown, Plus, Save, Trash2 } from 'lucide-vue-next'
+import { AlertTriangle, Car, Plus, Trash2 } from 'lucide-vue-next'
 import { api } from '../api'
 import { updateRaceAssetsCache } from '../raceDisplay'
 import EmptyState from '../ui/EmptyState.vue'
+import AdminBlock from './admin/AdminBlock.vue'
+import SaveActions from './admin/SaveActions.vue'
 
 const { t } = useI18n()
 const rows = ref([])
@@ -80,105 +82,72 @@ onMounted(load)
 </script>
 
 <template>
-  <form class="admin-settings-card card" :class="{ 'is-collapsed': isCollapsed }" @submit.prevent="save" @input="saved = false">
-    <div class="admin-zone-head car-mods__head">
-      <h2>{{ t('adminUsers.carMods.title') }}</h2>
-      <p class="muted">{{ t('adminUsers.carMods.lead') }}</p>
-      <button class="icon-button admin-zone-toggle" type="button" :aria-expanded="!isCollapsed" :aria-label="isCollapsed ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" :title="isCollapsed ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" @click="isCollapsed = !isCollapsed">
-        <ChevronDown :size="18" />
-      </button>
-    </div>
-    <div class="car-mods">
-
-      <Transition name="ui-fade"><p v-if="error" class="ui-alert" role="alert"><AlertTriangle :size="18" />{{ error }}</p></Transition>
-      <Transition name="ui-fade"><p v-if="duplicate" class="ui-alert" role="alert"><AlertTriangle :size="18" />{{ t('adminUsers.carMods.duplicate', { name: duplicate }) }}</p></Transition>
-      <Transition name="ui-fade"><p v-if="saved" class="ui-alert ui-alert--success" role="status"><Check :size="18" />{{ t('common.saved') }}</p></Transition>
-
-      <EmptyState v-if="loading" loading :title="t('ui.common.loading')" />
-      <template v-else-if="loaded">
-        <EmptyState v-if="!rows.length" :icon="Car" :title="t('adminUsers.carMods.empty')" />
-        <TransitionGroup tag="div" name="ui-list" class="car-mods__list">
-          <div v-for="row in rows" :key="row.key" class="car-mods__row">
-            <label>
-              <span class="ui-label">{{ t('adminUsers.carMods.name') }}</span>
-              <input v-model="row.name" class="ui-input" list="car-mods-known" maxlength="160" required />
-            </label>
-            <label>
-              <span class="ui-label">{{ t('adminUsers.carMods.folder') }}</span>
-              <input v-model="row.folder" class="ui-input ui-mono" maxlength="160" required placeholder="lmgt3_bmw_m4_gt3" />
-            </label>
-            <button class="ui-btn ui-btn--ghost ui-btn--icon" type="button" :title="t('common.delete')" :aria-label="`${t('common.delete')}: ${row.name}`" @click="remove(row.key)">
-              <Trash2 :size="16" />
-            </button>
-          </div>
-        </TransitionGroup>
-        <datalist id="car-mods-known">
-          <option v-for="car in knownCars" :key="car" :value="car" />
-        </datalist>
-        <div class="car-mods__actions">
-          <button class="ui-btn ui-btn--outline ui-btn--sm" type="button" @click="add"><Plus :size="15" />{{ t('adminUsers.carMods.add') }}</button>
-          <button class="ui-btn ui-btn--primary ui-btn--sm" type="submit" :disabled="saving || Boolean(duplicate)"><Save :size="15" />{{ saving ? t('common.saving') : t('common.save') }}</button>
+  <AdminBlock tag="form" :title="t('adminUsers.carMods.title')" :hint="t('adminUsers.carMods.lead')" :collapsed="isCollapsed" @toggle="isCollapsed = !isCollapsed" @submit="save" @input="saved = false">
+    <p v-if="error" class="ui-alert" role="alert"><AlertTriangle :size="18" />{{ error }}</p>
+    <EmptyState v-if="loading" loading :title="t('ui.common.loading')" />
+    <template v-else-if="loaded">
+      <EmptyState v-if="!rows.length" :icon="Car" :title="t('adminUsers.carMods.empty')" />
+      <div v-else class="car-mods">
+        <div class="car-mods__row car-mods__names" aria-hidden="true">
+          <span>{{ t('adminUsers.carMods.name') }}</span>
+          <span>{{ t('adminUsers.carMods.folder') }}</span>
         </div>
-      </template>
-    </div>
-  </form>
+        <div v-for="row in rows" :key="row.key" class="car-mods__row">
+          <input v-model="row.name" class="ui-input" list="car-mods-known" maxlength="160" required :aria-label="t('adminUsers.carMods.name')" />
+          <input v-model="row.folder" class="ui-input ui-mono" maxlength="160" required placeholder="lmgt3_bmw_m4_gt3" :aria-label="`${t('adminUsers.carMods.folder')}: ${row.name}`" />
+          <button class="ui-btn ui-btn--ghost ui-btn--icon" type="button" :title="t('common.delete')" :aria-label="`${t('common.delete')}: ${row.name}`" @click="remove(row.key)"><Trash2 :size="16" /></button>
+        </div>
+      </div>
+      <datalist id="car-mods-known">
+        <option v-for="car in knownCars" :key="car" :value="car" />
+      </datalist>
+      <p v-if="duplicate" class="ui-alert" role="alert"><AlertTriangle :size="18" />{{ t('adminUsers.carMods.duplicate', { name: duplicate }) }}</p>
+      <div class="adm-actions"><button class="ui-btn ui-btn--sm" type="button" @click="add"><Plus :size="15" />{{ t('adminUsers.carMods.add') }}</button></div>
+    </template>
+    <template v-if="loaded" #actions><SaveActions :saving="saving" :saved="saved" :disabled="Boolean(duplicate)" /></template>
+  </AdminBlock>
 </template>
 
 <style scoped>
-.car-mods__head {
-  grid-column: 1 / -1;
-}
-
 .car-mods {
-  grid-column: 1 / -1;
-  display: grid;
-  gap: 12px;
-}
-
-.car-mods__list {
-  position: relative;
   display: grid;
   gap: 8px;
-}
-
-.car-mods__list:empty {
-  display: none;
-}
-
-.car-mods__list > .ui-list-leave-active {
-  inset-inline: 0;
 }
 
 .car-mods__row {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
-  align-items: end;
-  gap: 12px;
-  padding: 16px;
-  border: 1px solid var(--c-line);
-  border-radius: var(--r-lg);
-  background: var(--c-surface);
-}
-
-.car-mods__row label {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-}
-
-.car-mods__row .ui-input {
-  width: 100%;
-}
-
-.car-mods__actions {
-  display: flex;
-  flex-wrap: wrap;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) 44px;
+  align-items: center;
   gap: 8px;
 }
 
-@media (max-width: 720px) {
+.car-mods__names {
+  color: var(--c-text-2);
+  font-size: 13px;
+  font-weight: 550;
+}
+
+@container adm-feed (max-width: 560px) {
+  .car-mods {
+    gap: 0;
+  }
+
+  .car-mods__names {
+    display: none;
+  }
+
   .car-mods__row {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) 44px;
+    padding: 12px 0;
+  }
+
+  .car-mods__row + .car-mods__row:not(:nth-child(2)) {
+    border-top: 1px solid var(--c-line);
+  }
+
+  .car-mods__row > :nth-child(2) {
+    grid-row: 2;
+    grid-column: 1 / -1;
   }
 }
 </style>

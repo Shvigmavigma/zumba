@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import test from 'node:test'
 import { ADMIN_SECTIONS } from '../src/adminSections.js'
 import { messages } from '../src/messages.js'
@@ -38,7 +38,7 @@ test('every block sits in its section, in the agreed order', () => {
 test('dialogs stay outside the sections, so a hidden section cannot hide them', () => {
   for (const key of ADMIN_SECTIONS) {
     const html = sectionHtml(key)
-    assert.doesNotMatch(html, /penalty-modal-backdrop|<ImageCropper/, key)
+    assert.doesNotMatch(html, /<AdminDialog|<ImageCropper/, key)
   }
 })
 
@@ -58,8 +58,10 @@ test('the page has no interface text typed into it in one language', () => {
 })
 
 test('every text key the admin page asks for exists in both languages', () => {
-  const nav = readFileSync(new URL('../src/components/AdminNav.vue', import.meta.url), 'utf8')
-  const keys = new Set([...(page + nav).matchAll(/'((?:adminUsers|common)\.[\w.]+)'/g)].map((match) => match[1]).filter((key) => !key.endsWith('.')))
+  const folder = new URL('../src/components/', import.meta.url)
+  const parts = ['AdminNav.vue', 'RaceAssetsEditor.vue', 'CarModsEditor.vue', 'AuditLogPanel.vue', ...readdirSync(new URL('admin/', folder)).map((name) => `admin/${name}`)]
+    .map((name) => readFileSync(new URL(name, folder), 'utf8'))
+  const keys = new Set([...(page + parts.join('\n')).matchAll(/'((?:adminUsers|common)\.[\w.]+)'/g)].map((match) => match[1]).filter((key) => !key.endsWith('.')))
   for (const locale of ['ru', 'en']) {
     const missing = [...keys].filter((key) => typeof key.split('.').reduce((node, part) => node?.[part], messages[locale]) !== 'string')
     assert.deepEqual(missing, [], locale)

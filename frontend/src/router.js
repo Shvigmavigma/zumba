@@ -67,7 +67,7 @@ const router = createRouter({
     { path: '/news/manage', component: NewsManage, meta: { roles: ['admin', 'moder', 'smm'] } },
     { path: '/admin', redirect: '/admin/users' },
     // One view key for all sections: switching them keeps what is typed in the forms.
-    { path: '/admin/:section(users|races|teams|design|system)', component: AdminUserList, meta: { roles: ['admin'], viewKey: '/admin' } },
+    { path: '/admin/:section(users|races|teams|design|system)', component: AdminUserList, meta: { roles: ['admin'], design: true, viewKey: '/admin' } },
     {
       path: '/moderation',
       component: () => import('./pages/ModerationHub.vue'),

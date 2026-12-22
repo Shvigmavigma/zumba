@@ -1,0 +1,364 @@
+/* The admin panel's building blocks, shared by its page, blocks and dialogs.
+   Loaded with the admin page only. Classes of its own, so the legacy layer and
+   other screens stay as they are. */
+
+/* ---------- Density: controls are a step smaller than on public pages ---------- */
+.adm .ui-input,
+.adm .ui-select,
+.adm .ui-textarea,
+.adm .country-combobox .country-combobox-trigger {
+  min-height: 40px;
+  border-radius: var(--r-sm);
+  font-size: 14px;
+}
+
+.adm .ui-input,
+.adm .ui-select {
+  height: 40px;
+  padding-inline: 12px;
+}
+
+.adm .country-combobox .country-combobox-trigger {
+  height: 40px;
+  border-color: var(--c-line-strong);
+  background: var(--c-sunken);
+  color: var(--c-text);
+}
+
+/* The value ends where the text of other fields does, in Firefox too. */
+.adm input[type='number'] {
+  appearance: textfield;
+}
+
+.adm input[type='number']::-webkit-inner-spin-button,
+.adm input[type='number']::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
+}
+
+.adm .ui-textarea {
+  min-height: 88px;
+  padding: 10px 12px;
+}
+
+.adm .ui-btn {
+  min-height: 40px;
+  padding-inline: 16px;
+  font-size: 14px;
+}
+
+/* A page of settings has a save button per block: they do not all glow. */
+.adm .ui-btn--primary {
+  box-shadow: none;
+}
+
+.adm .ui-btn--sm {
+  min-height: 34px;
+  padding-inline: 12px;
+  font-size: 13px;
+}
+
+.adm .ui-btn--icon {
+  width: 40px;
+  padding: 0;
+}
+
+.adm .ui-btn--icon.ui-btn--sm {
+  width: 34px;
+}
+
+/* iOS zooms the page into any field under 16px. */
+@media (pointer: coarse) {
+  .adm .ui-input,
+  .adm .ui-select,
+  .adm .ui-textarea,
+  .adm .country-combobox .country-combobox-trigger {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .adm .ui-btn,
+  .adm .ui-btn--sm {
+    min-height: 44px;
+  }
+
+  .adm .ui-btn--icon,
+  .adm .ui-btn--icon.ui-btn--sm {
+    width: 44px;
+  }
+}
+
+.adm h2,
+.adm h3 {
+  margin: 0;
+  color: var(--c-text);
+  font-family: var(--font-body);
+  letter-spacing: -0.005em;
+  text-transform: none;
+}
+
+.adm h2 {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.adm h3 {
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.adm-note {
+  margin: 0;
+  color: var(--c-text-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* ---------- Fields ---------- */
+.adm-field {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.adm-field > span:first-child {
+  color: var(--c-text-2);
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.35;
+}
+
+.adm-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: 16px;
+}
+
+.adm-field--full {
+  grid-column: 1 / -1;
+}
+
+.adm input[type='color'] {
+  width: 56px;
+  height: 40px;
+  min-height: 0;
+  padding: 4px;
+  border: 1px solid var(--c-line-strong);
+  border-radius: var(--r-sm);
+  background: var(--c-sunken);
+  cursor: pointer;
+}
+
+.adm input[type='color']::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.adm input[type='color']::-webkit-color-swatch,
+.adm input[type='color']::-moz-color-swatch {
+  border: 0;
+  border-radius: var(--r-xs);
+}
+
+/* As many equal columns as there are fields. */
+.adm-fields--fill {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+}
+
+.adm .pilot-roles {
+  margin-inline-start: 0;
+}
+
+/* ---------- Checkbox and switch, both the native control ---------- */
+.adm input[type='checkbox'] {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  accent-color: var(--bm-blue);
+  cursor: pointer;
+}
+
+.adm input[role='switch'] {
+  position: relative;
+  width: 46px;
+  height: 28px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--c-text) 16%, transparent);
+  box-shadow: inset 0 0 0 1px var(--c-line);
+  appearance: none;
+  transition: background-color var(--dur-2) var(--ease-out);
+}
+
+.adm input[role='switch']::before {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  content: '';
+  transition: transform var(--dur-2) var(--ease-out);
+}
+
+.adm input[role='switch']:checked {
+  background: var(--bm-blue);
+}
+
+.adm input[role='switch']:checked::before {
+  transform: translateX(18px);
+}
+
+.adm input[type='checkbox']:focus-visible {
+  outline: 2px solid var(--bm-blue-bright);
+  outline-offset: 2px;
+}
+
+.adm input[type='checkbox']:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .adm input[role='switch'],
+  .adm input[role='switch']::before {
+    transition: none;
+  }
+}
+
+/* ---------- Setting: what it is on the left, its value on the right ---------- */
+.adm-settings,
+.adm-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A value stays within sight of its name. */
+.adm-settings {
+  max-width: 620px;
+}
+
+.adm-setting,
+.adm-row {
+  display: flex;
+  align-items: center;
+  gap: 12px 16px;
+  min-width: 0;
+  padding: 10px 0;
+}
+
+.adm-setting {
+  justify-content: space-between;
+  color: var(--c-text);
+  font-size: 14px;
+  font-weight: 550;
+}
+
+.adm-setting .ui-input {
+  flex: 0 0 132px;
+  width: 132px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.adm-settings > * + *,
+.adm-list > * + * {
+  border-top: 1px solid var(--c-line);
+}
+
+.adm-settings > :first-child,
+.adm-list > :first-child {
+  padding-top: 0;
+}
+
+.adm-settings > :last-child,
+.adm-list > :last-child {
+  padding-bottom: 0;
+}
+
+.adm-row__text {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 2px;
+  min-width: 0;
+}
+
+.adm-row__text > strong {
+  color: var(--c-text);
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.adm-row__text > span {
+  color: var(--c-text-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.adm-row__end {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---------- A titled part inside a block ---------- */
+.adm-part {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.adm-part__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.adm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.adm-saved {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: color-mix(in srgb, var(--bm-green) 75%, var(--c-text));
+  font-size: 13px;
+  font-weight: 600;
+}
+
+@media (max-width: 560px) {
+  .adm-row--wrap {
+    flex-wrap: wrap;
+  }
+
+  .adm-row--wrap > .adm-row__end {
+    flex: 1 1 100%;
+  }
+}
+
+/* ---------- Layers ---------- */
+/* The cropper opens over an admin dialog; its own layer sits under the header. */
+.adm-croppers .banner-crop-lightbox {
+  z-index: 125;
+}

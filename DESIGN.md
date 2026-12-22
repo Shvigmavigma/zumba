@@ -210,10 +210,10 @@
 - 2026-09-13 — pilot role editing: administrators can edit a role's name, display mode, border colour, and cropped image without deleting the role record; assignments keep the same role ID, so every pilot who already has the role keeps it after edits.
 - 2026-09-15 — timezone picker search: preserve the compact shared toolbar trigger while using the existing searchable combobox for a themed, keyboard-navigable timezone list with an explicit no-results state.
 - 2026-10-03 — pilot number repair: staff actions reuse the existing toolbar/button tokens and confirmation flow; profile numbers are applied to individual registrations, conflicts resolve to the nearest available number, and championship assignments stay synchronized across stages.
+- 2026-12-22 — admin panel redesign: `/admin/*` moves from the inherited legacy layout onto the design system (`design/admin.css`, `components/admin/`). Each section is one solid panel of blocks (`AdminBlock`: name and purpose on the left, fields on the right, folded by the heading). Pilots are compact rows; a row opens a card beside the list (over the page under 1180px) that holds every action on the account. All admin dialogs share `AdminDialog`, pictures `ImageSlot`, files `FilePicker`; errors use the race pages' toast. Controls are 40px here, 44px on touch; primary buttons do not glow, since every block has one. New admin settings go into an `AdminBlock`.
 
 ## Non-Goals
 - No Figma sync
 - No image generation
 - No framework migration (Vue stays; React-only component libraries are ported, not installed)
-- Admin-only screens keep their established layouts (they inherit the new palette, fonts and controls)
 - No separate permissions system for visual pilot badges; existing administrator authorization is reused.

@@ -1,10 +1,11 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { ChevronDown, RefreshCw, Trash2 } from 'lucide-vue-next'
+import { RefreshCw, Trash2 } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 import { api } from '../api'
 import { state } from '../store'
 import { formatDateTime } from '../timezone'
+import AdminBlock from './admin/AdminBlock.vue'
 
 const { t } = useI18n()
 const emit = defineEmits(['clear'])
@@ -31,37 +32,108 @@ onMounted(load)
 </script>
 
 <template>
-  <section class="admin-settings-card admin-audit-card card" :class="{ 'is-collapsed': isCollapsed }">
-    <div class="section-header compact admin-zone-head">
-      <div>
-        <h2>{{ t('adminUsers.auditTitle') }}</h2>
-        <p class="muted">{{ t('adminUsers.auditHint') }}</p>
+  <AdminBlock :title="t('adminUsers.auditTitle')" :hint="t('adminUsers.auditHint')" :collapsed="isCollapsed" @toggle="isCollapsed = !isCollapsed">
+    <template #aside>
+      <div class="adm-actions">
+        <button class="ui-btn ui-btn--sm" type="button" :disabled="loading" @click="load"><RefreshCw :size="15" />{{ t('adminUsers.auditRefresh') }}</button>
+        <button v-if="canClear" class="ui-btn ui-btn--danger ui-btn--sm" type="button" :disabled="loading" @click="emit('clear')"><Trash2 :size="15" />{{ t('adminUsers.auditClear') }}</button>
       </div>
-      <div class="admin-audit-actions">
-        <button class="button small" type="button" :disabled="loading" @click="load">
-          <RefreshCw :size="14" />
-          {{ t('adminUsers.auditRefresh') }}
-        </button>
-        <button v-if="canClear" class="button danger small" type="button" :disabled="loading" @click="emit('clear')">
-          <Trash2 :size="14" />
-          {{ t('adminUsers.auditClear') }}
-        </button>
-        <button class="icon-button admin-zone-toggle" type="button" :aria-expanded="!isCollapsed" :aria-label="isCollapsed ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" :title="isCollapsed ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" @click="isCollapsed = !isCollapsed">
-          <ChevronDown :size="18" />
-        </button>
-      </div>
-    </div>
-    <p v-if="error" class="error">{{ error }}</p>
-    <div v-if="!entries.length && !loading" class="empty-row">{{ t('adminUsers.auditEmpty') }}</div>
-    <div v-else class="admin-audit-list">
-      <article v-for="entry in entries" :key="entry.id" class="admin-audit-row">
-        <div class="admin-audit-meta">
-          <span class="pill">{{ entry.method }} {{ entry.status_code }}</span>
-          <span class="muted">{{ formatDateTime(entry.created_at) }}</span>
-        </div>
+    </template>
+    <p v-if="error" class="ui-alert" role="alert">{{ error }}</p>
+    <p v-if="!entries.length && !loading" class="adm-note">{{ t('adminUsers.auditEmpty') }}</p>
+    <ul v-else class="audit" tabindex="0" :aria-label="t('adminUsers.auditTitle')">
+      <li v-for="entry in entries" :key="entry.id">
+        <time :datetime="entry.created_at">{{ formatDateTime(entry.created_at) }}</time>
         <strong>{{ entry.action }}</strong>
-        <span class="muted">{{ entry.actor_login || t('adminUsers.auditSystem') }} · {{ entry.actor_role || '—' }}</span>
-      </article>
-    </div>
-  </section>
+        <span>{{ entry.actor_login || t('adminUsers.auditSystem') }} · {{ entry.actor_role || '—' }}</span>
+        <code :class="{ 'is-failed': entry.status_code >= 400 }">{{ entry.method }} {{ entry.status_code }}</code>
+      </li>
+    </ul>
+  </AdminBlock>
 </template>
+
+<style scoped>
+.audit {
+  max-height: 440px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+  scrollbar-width: thin;
+}
+
+.audit:focus-visible {
+  outline: 2px solid var(--bm-blue-bright);
+  outline-offset: 4px;
+}
+
+.audit li {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) minmax(0, 190px) 92px;
+  align-items: baseline;
+  gap: 2px 16px;
+  padding: 8px 12px 8px 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.audit li + li {
+  border-top: 1px solid var(--c-line);
+}
+
+.audit strong {
+  color: var(--c-text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.audit time,
+.audit span,
+.audit code {
+  color: var(--c-text-2);
+}
+
+.audit time {
+  font-variant-numeric: tabular-nums;
+}
+
+.audit span {
+  overflow-wrap: anywhere;
+}
+
+.audit code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-align: right;
+}
+
+.audit code.is-failed {
+  color: color-mix(in srgb, var(--bm-red) 75%, var(--c-text));
+}
+
+@container adm-feed (max-width: 720px) {
+  .audit li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .audit strong {
+    grid-row: 1;
+    grid-column: 1;
+  }
+
+  .audit code {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .audit span {
+    grid-row: 2;
+    grid-column: 1;
+  }
+
+  .audit time {
+    grid-row: 2;
+    grid-column: 2;
+  }
+}
+</style>

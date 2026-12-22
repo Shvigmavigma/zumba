@@ -1,14 +1,18 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ChevronDown, Plus, Save, Trash2 } from 'lucide-vue-next'
+import { Plus, Trash2 } from 'lucide-vue-next'
 import { api } from '../api'
 import { updateRaceAssetsCache } from '../raceDisplay'
+import SegmentedControl from '../ui/SegmentedControl.vue'
+import AdminBlock from './admin/AdminBlock.vue'
+import SaveActions from './admin/SaveActions.vue'
 
 const { t } = useI18n()
 const emit = defineEmits(['error'])
 
 const raceAssetGames = ['ACC', 'AC', 'iRacing', 'LMU']
+const raceAssetGameOptions = raceAssetGames.map((game) => ({ value: game, label: game }))
 const raceAssetGame = ref('ACC')
 const raceAssetsByGame = ref(defaultRaceAssetsByGame())
 const raceAssetsSaving = ref(false)
@@ -170,100 +174,128 @@ onMounted(loadRaceAssets)
 </script>
 
 <template>
-  <form class="admin-settings-card admin-race-assets-card card" :class="{ 'is-collapsed': isCollapsed }" @submit.prevent="saveRaceAssets">
-    <div class="admin-race-assets-head admin-zone-head">
-      <h2>{{ t('adminUsers.raceAssetsTitle') }}</h2>
-      <p class="muted">{{ t('adminUsers.raceAssetsHint') }}</p>
-      <button class="icon-button admin-zone-toggle" type="button" :aria-expanded="!isCollapsed" :aria-label="isCollapsed ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" :title="isCollapsed ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" @click="isCollapsed = !isCollapsed">
-        <ChevronDown :size="18" />
-      </button>
-    </div>
-    <div class="admin-race-assets-tabs">
-      <button
-        v-for="game in raceAssetGames"
-        :key="game"
-        class="button small"
-        :class="{ primary: raceAssetGame === game }"
-        type="button"
-        @click="raceAssetGame = game"
-      >
-        {{ game }}
-      </button>
-    </div>
-    <label class="field admin-race-assets-tracks">
-      <span>{{ t('adminUsers.raceAssetsTracks') }}</span>
-      <textarea v-model="activeRaceAssetsDraft.tracksText" required></textarea>
-    </label>
-    <section class="admin-race-assets-laps" aria-labelledby="expected-average-lap-title">
-      <div class="section-header compact">
-        <div>
-          <h3 id="expected-average-lap-title">{{ t('adminUsers.expectedAverageLap') }}</h3>
-          <p class="muted">{{ t('adminUsers.expectedAverageLapHint') }}</p>
+  <AdminBlock tag="form" :title="t('adminUsers.raceAssetsTitle')" :hint="t('adminUsers.raceAssetsHint')" :collapsed="isCollapsed" @toggle="isCollapsed = !isCollapsed" @submit="saveRaceAssets">
+    <div><SegmentedControl v-model="raceAssetGame" :options="raceAssetGameOptions" size="sm" :aria-label="t('fields.game')" /></div>
+
+    <div class="race-assets__tracks">
+      <label class="adm-field">
+        <span>{{ t('adminUsers.raceAssetsTracks') }}</span>
+        <textarea v-model="activeRaceAssetsDraft.tracksText" class="ui-textarea" rows="10" required></textarea>
+      </label>
+      <section class="adm-part" aria-labelledby="expected-average-lap-title">
+        <h3 id="expected-average-lap-title">{{ t('adminUsers.expectedAverageLap') }}</h3>
+        <div v-if="activeTrackNames.length" class="race-assets__laps">
+          <label v-for="track in activeTrackNames" :key="track" class="adm-setting">
+            <span>{{ track }}</span>
+            <input v-model="activeRaceAssetsDraft.trackExpectedLaps[track]" class="ui-input" type="text" inputmode="decimal" placeholder="1:48.500" :aria-label="`${t('adminUsers.expectedAverageLap')}: ${track}`" />
+          </label>
         </div>
-      </div>
-      <div v-if="activeTrackNames.length" class="admin-race-assets-laps-list">
-        <label v-for="track in activeTrackNames" :key="track" class="field admin-race-assets-lap-row">
-          <span>{{ track }}</span>
-          <input
-            v-model="activeRaceAssetsDraft.trackExpectedLaps[track]"
-            type="text"
-            inputmode="decimal"
-            placeholder="1:48.500"
-            :aria-label="`${t('adminUsers.expectedAverageLap')}: ${track}`"
-          />
-        </label>
-      </div>
-      <p v-else class="muted">{{ t('adminUsers.expectedAverageLapEmpty') }}</p>
-    </section>
-    <div class="admin-race-assets-classes">
-      <div class="section-header compact">
+        <p v-else class="adm-note">{{ t('adminUsers.expectedAverageLapEmpty') }}</p>
+        <p class="adm-note">{{ t('adminUsers.expectedAverageLapHint') }}</p>
+      </section>
+    </div>
+
+    <section class="adm-part">
+      <div class="adm-part__head">
         <h3>{{ t('adminUsers.raceAssetsClasses') }}</h3>
-        <button class="button small" type="button" @click="addRaceAssetClass"><Plus :size="15" />{{ t('adminUsers.addRaceClass') }}</button>
+        <button class="ui-btn ui-btn--sm" type="button" @click="addRaceAssetClass"><Plus :size="15" />{{ t('adminUsers.addRaceClass') }}</button>
       </div>
-      <article v-for="(item, index) in activeRaceAssetsDraft.classes" :key="index" class="admin-race-class-row">
-        <label class="field">
-          <span>{{ t('fields.class') }}</span>
-          <input v-model="item.name" required />
-        </label>
-        <label class="field">
-          <span>{{ t('fields.allowedCars') }}</span>
-          <textarea v-model="item.carsText" required></textarea>
-        </label>
-        <button class="icon-button danger-icon" type="button" :title="t('common.delete')" :aria-label="t('common.delete')" @click="removeRaceAssetClass(index)">
-          <Trash2 :size="16" />
-        </button>
-      </article>
-    </div>
-    <div v-if="raceAssetGame === 'ACC'" class="admin-car-model-mapping">
-      <div class="section-header compact">
-        <div>
-          <h3>{{ t('adminUsers.raceAssetsCarModelMap') }}</h3>
-          <p class="muted">{{ t('adminUsers.raceAssetsCarModelMapHint') }}</p>
+      <div v-if="activeRaceAssetsDraft.classes.length" class="adm-list">
+        <div v-for="(item, index) in activeRaceAssetsDraft.classes" :key="index" class="race-assets__class">
+          <label class="adm-field"><span>{{ t('fields.class') }}</span><input v-model="item.name" class="ui-input" required /></label>
+          <label class="adm-field"><span>{{ t('fields.allowedCars') }}</span><textarea v-model="item.carsText" class="ui-textarea" rows="4" required></textarea></label>
+          <button class="ui-btn ui-btn--ghost ui-btn--icon" type="button" :title="t('common.delete')" :aria-label="`${t('common.delete')}: ${item.name || index + 1}`" @click="removeRaceAssetClass(index)"><Trash2 :size="16" /></button>
         </div>
-        <button class="button small" type="button" @click="addCarModelMapping"><Plus :size="15" />{{ t('adminUsers.addCarModel') }}</button>
       </div>
-      <div class="admin-car-model-mapping-list">
-        <article v-for="(item, index) in accCarModelMappings" :key="`${index}-${item.name}`" class="admin-car-model-mapping-row">
-          <label class="field">
-            <span>{{ t('adminUsers.carModelId') }}</span>
-            <input v-model.number="item.id" type="number" min="0" max="100" required />
-          </label>
-          <label class="field">
-            <span>{{ t('adminUsers.carModelName') }}</span>
-            <input v-model="item.name" required />
-          </label>
-          <button class="icon-button danger-icon" type="button" :title="t('common.delete')" :aria-label="t('common.delete')" @click="removeCarModelMapping(index)">
-            <Trash2 :size="16" />
-          </button>
-        </article>
+    </section>
+
+    <section v-if="raceAssetGame === 'ACC'" class="adm-part">
+      <div class="adm-part__head">
+        <h3>{{ t('adminUsers.raceAssetsCarModelMap') }}</h3>
+        <button class="ui-btn ui-btn--sm" type="button" @click="addCarModelMapping"><Plus :size="15" />{{ t('adminUsers.addCarModel') }}</button>
       </div>
-    </div>
-    <div class="admin-race-assets-actions">
-      <button class="button primary" type="submit" :disabled="raceAssetsSaving">
-        <Save :size="16" />
-        {{ raceAssetsSaving ? t('common.saving') : t('common.save') }}
-      </button>
-      <span v-if="raceAssetsSaved" class="pill">{{ t('common.saved') }}</span>
-    </div>
-  </form>
+      <p class="adm-note">{{ t('adminUsers.raceAssetsCarModelMapHint') }}</p>
+      <div v-if="accCarModelMappings.length" class="race-assets__models">
+        <div v-for="(item, index) in accCarModelMappings" :key="index" class="race-assets__model">
+          <input v-model.number="item.id" class="ui-input ui-mono" type="number" min="0" max="100" required :aria-label="`${t('adminUsers.carModelId')}: ${item.name || index + 1}`" :title="t('adminUsers.carModelId')" />
+          <input v-model="item.name" class="ui-input" required :aria-label="t('adminUsers.carModelName')" :placeholder="t('adminUsers.carModelName')" />
+          <button class="ui-btn ui-btn--ghost ui-btn--icon" type="button" :title="t('common.delete')" :aria-label="`${t('common.delete')}: ${item.name || item.id}`" @click="removeCarModelMapping(index)"><Trash2 :size="16" /></button>
+        </div>
+      </div>
+    </section>
+    <template #actions><SaveActions :saving="raceAssetsSaving" :saved="raceAssetsSaved" /></template>
+  </AdminBlock>
 </template>
+
+<style scoped>
+.race-assets__tracks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 32px;
+}
+
+.race-assets__tracks .ui-textarea {
+  height: 100%;
+  min-height: 280px;
+}
+
+.race-assets__tracks > .adm-field {
+  align-content: stretch;
+  grid-template-rows: auto 1fr;
+}
+
+.race-assets__laps {
+  max-height: 340px;
+  padding-right: 12px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.race-assets__laps .adm-setting {
+  padding: 4px 2px;
+}
+
+.race-assets__class {
+  display: grid;
+  grid-template-columns: minmax(0, 200px) minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 14px 0;
+}
+
+.race-assets__class > .ui-btn {
+  align-self: start;
+  margin-top: 24px;
+}
+
+.race-assets__class:first-child {
+  padding-top: 0;
+}
+
+.race-assets__models {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 8px 24px;
+}
+
+.race-assets__model {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+@container adm-feed (max-width: 700px) {
+  .race-assets__tracks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .race-assets__class {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .race-assets__class > :nth-child(2) {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}
+</style>
