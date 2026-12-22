@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -310,6 +310,8 @@ const weatherImageSaved = ref({})
 const teamLiveryArchivesDownloading = ref(false)
 const teamLiveryArchivesDownloaded = ref(false)
 const collapsedAdminZones = ref({})
+/** The race catalogue after a save ({ config, renames }), for the mods block below it. */
+const raceCatalogue = shallowRef(null)
 const section = computed(() => (ADMIN_SECTIONS.includes(route.params.section) ? route.params.section : ADMIN_SECTIONS[0]))
 const dangerDialog = ref(null)
 const dangerForm = ref({ confirmation: '', confirmation_repeat: '', password: '' })
@@ -2044,8 +2046,8 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
         </div>
         <div v-show="section === 'races'" class="admin-section">
           <div class="adm-feed adm-panel">
-            <RaceAssetsEditor @error="error = $event" />
-            <CarModsEditor />
+            <RaceAssetsEditor @error="error = $event" @saved="raceCatalogue = $event" />
+            <CarModsEditor :catalogue="raceCatalogue" />
             <AdminBlock tag="form" :title="t('adminUsers.fanVoteTitle')" :hint="t('adminUsers.fanVoteHint')" :collapsed="isAdminZoneCollapsed('fan-vote')" @toggle="toggleAdminZone('fan-vote')" @submit="saveFanVoteConfig">
               <div class="adm-settings">
                 <label class="adm-setting"><span>{{ t('adminUsers.fanVoteDurationField') }}</span><input v-model.number="fanVoteDurationHours" class="ui-input" type="number" min="1" max="168" required /></label>

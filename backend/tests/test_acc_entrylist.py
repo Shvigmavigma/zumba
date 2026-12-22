@@ -153,7 +153,7 @@ class AccEntrylistTest(unittest.TestCase):
 
     def test_expected_average_lap_is_preserved_when_track_is_renamed(self):
         previous = normalize_race_assets({"tracks": ["Monza"], "expected_average_lap_ms": {"Monza": 108500}, "games": {}})
-        incoming = normalize_race_assets({"tracks": ["Monza 2024"], "games": {}})
+        incoming = normalize_race_assets({"tracks": ["Monza 2024"], "track_ids": {"Monza 2024": "monza"}, "games": {}})
         saved = preserve_track_metadata(previous.games["ACC"], incoming.games["ACC"])
         self.assertEqual(saved.expected_average_lap_ms, {"Monza 2024": 108500})
 
@@ -164,9 +164,44 @@ class AccEntrylistTest(unittest.TestCase):
             "track_image_crops": {"Monza": {"zoom": 1.8, "x": 25, "y": 70}},
             "games": {},
         })
-        incoming = normalize_race_assets({"tracks": ["Monza GP"], "games": {}})
+        incoming = normalize_race_assets({"tracks": ["Monza GP"], "track_ids": {"Monza GP": "monza"}, "games": {}})
         saved = preserve_track_metadata(previous.games["ACC"], incoming.games["ACC"])
         self.assertEqual(saved.track_image_crops["Monza GP"].model_dump(), {"zoom": 1.8, "x": 25, "y": 70})
+
+    def track_config(self, tracks, **extra):
+        return normalize_race_assets({"tracks": tracks, "games": {}, **extra}).games["ACC"]
+
+    def test_tracks_keep_their_own_metadata_when_the_list_changes(self):
+        names = ["Imola", "Monza", "Spa"]
+        previous = self.track_config(
+            names,
+            track_ids={"Imola": "old-imola"},
+            track_images={name: f"/{name}.jpg" for name in names},
+            expected_average_lap_ms={name: 100000 + index for index, name in enumerate(names)},
+        )
+        # In one save: Imola is deleted, Spa is renamed, two tracks are added, one of them on top.
+        incoming = self.track_config(
+            ["Suzuka", "Monza", "Spa 24h", "Zolder"],
+            track_ids={"Monza": "monza", "Spa 24h": "spa"},
+            expected_average_lap_ms={"Monza": 100001, "Spa 24h": 100002},
+        )
+        saved = preserve_track_metadata(previous, incoming)
+        self.assertEqual(saved.track_ids, {"Suzuka": "suzuka", "Monza": "monza", "Spa 24h": "spa", "Zolder": "zolder"})
+        self.assertEqual(saved.track_images, {"Monza": "/Monza.jpg", "Spa 24h": "/Spa.jpg"})
+        self.assertEqual(saved.expected_average_lap_ms, {"Monza": 100001, "Spa 24h": 100002})
+
+    def test_a_new_track_may_take_the_old_name_of_a_renamed_one(self):
+        previous = self.track_config(["Monza"], track_images={"Monza": "/monza.jpg"}, expected_average_lap_ms={"Monza": 108500})
+        incoming = self.track_config(["Monza", "Monza 1966"], track_ids={"Monza 1966": "monza"}, expected_average_lap_ms={"Monza 1966": 108500})
+        saved = preserve_track_metadata(previous, incoming)
+        self.assertEqual(saved.track_ids, {"Monza": "monza-2", "Monza 1966": "monza"})
+        self.assertEqual(saved.track_images, {"Monza 1966": "/monza.jpg"})
+        self.assertEqual(saved.expected_average_lap_ms, {"Monza 1966": 108500})
+
+    def test_a_cleared_expected_lap_stays_cleared(self):
+        previous = self.track_config(["Monza"], expected_average_lap_ms={"Monza": 108500})
+        incoming = self.track_config(["Monza"], track_ids={"Monza": "monza"})
+        self.assertEqual(preserve_track_metadata(previous, incoming).expected_average_lap_ms, {})
 
     def test_track_image_crop_bounds_are_validated(self):
         with self.assertRaises(ValidationError):

@@ -735,10 +735,12 @@ class RaceAssetGameConfig(BaseModel):
         allowed_tracks = {track.lower(): track for track in self.tracks}
         incoming_track_ids = {str(track).strip().lower(): str(track_id).strip() for track, track_id in self.track_ids.items() if str(track_id).strip()}
         used_track_ids: set[str] = set()
-        self.track_ids = {
+        # Ids that came with the tracks are settled first: a new track cannot take one.
+        settled = {
             track: normalize_track_asset_id(incoming_track_ids.get(track.lower()), track, used_track_ids)
-            for track in self.tracks
+            for track in sorted(self.tracks, key=lambda item: item.lower() not in incoming_track_ids)
         }
+        self.track_ids = {track: settled[track] for track in self.tracks}
         self.track_images = {
             allowed_tracks[track.strip().lower()]: str(image_url).strip()
             for track, image_url in self.track_images.items()

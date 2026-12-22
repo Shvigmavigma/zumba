@@ -59,7 +59,7 @@ test('the page has no interface text typed into it in one language', () => {
 
 test('every text key the admin page asks for exists in both languages', () => {
   const folder = new URL('../src/components/', import.meta.url)
-  const parts = ['AdminNav.vue', 'RaceAssetsEditor.vue', 'CarModsEditor.vue', 'AuditLogPanel.vue', ...readdirSync(new URL('admin/', folder)).map((name) => `admin/${name}`)]
+  const parts = ['AdminNav.vue', 'RaceAssetsEditor.vue', 'CarModsEditor.vue', 'AuditLogPanel.vue', ...readdirSync(new URL('admin/', folder)).filter((name) => name.endsWith('.vue')).map((name) => `admin/${name}`)]
     .map((name) => readFileSync(new URL(name, folder), 'utf8'))
   const keys = new Set([...(page + parts.join('\n')).matchAll(/'((?:adminUsers|common)\.[\w.]+)'/g)].map((match) => match[1]).filter((key) => !key.endsWith('.')))
   for (const locale of ['ru', 'en']) {

@@ -185,15 +185,29 @@ DEFAULT_RACE_ASSETS["games"] = {
 
 
 def preserve_track_metadata(previous: RaceAssetGameConfig, incoming: RaceAssetGameConfig) -> RaceAssetGameConfig:
+    """Carries ids, pictures, crops and laps over to the incoming list.
+
+    A track is known by its id, so it may be renamed or moved; without a known id
+    it is matched by name. Any other track is new and starts with nothing."""
+    previous_by_id = {track_id: track for track, track_id in previous.track_ids.items()}
     previous_by_name = {track.lower(): track for track in previous.tracks}
+    old_tracks = {
+        track: previous_by_id[incoming.track_ids[track]]
+        for track in incoming.tracks
+        if incoming.track_ids.get(track) in previous_by_id
+    }
+    claimed = set(old_tracks.values())
+    for track in incoming.tracks:
+        old_track = previous_by_name.get(track.lower())
+        if track not in old_tracks and old_track and old_track not in claimed:
+            old_tracks[track] = old_track
+            claimed.add(old_track)
     track_ids: dict[str, str] = {}
     track_images = dict(incoming.track_images)
     track_image_crops = dict(incoming.track_image_crops)
     expected_average_lap_ms: dict[str, int] = {}
-    for index, track in enumerate(incoming.tracks):
-        old_track = previous_by_name.get(track.lower())
-        if old_track is None and index < len(previous.tracks):
-            old_track = previous.tracks[index]
+    for track in incoming.tracks:
+        old_track = old_tracks.get(track)
         track_ids[track] = (previous.track_ids.get(old_track) if old_track else "") or incoming.track_ids.get(track) or ""
         if track not in track_images and old_track:
             image_url = previous.track_images.get(old_track)

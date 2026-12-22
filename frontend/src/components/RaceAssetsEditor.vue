@@ -1,301 +1,611 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+// The race catalogue: tracks, classes with their cars, and ACC model numbers of
+// each game. Everything is edited in its row and saved at once; only a track's
+// picture is saved the moment it is picked.
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Plus, Trash2 } from 'lucide-vue-next'
+import { ArrowDown, ArrowUp, Car, Flag, GripVertical, ImagePlus, LoaderCircle, Plus, Trash2, Undo2 } from 'lucide-vue-next'
 import { api } from '../api'
+import {
+  RACE_ASSET_GAMES, MAX_CAR_MODEL_ID, carRenames, draftFromConfig, draftSnapshot, findProblem, foldName,
+  modsAfterRenames, moveItem, newCar, newClass, newModel, newTrack, payloadFromDraft, splitNames
+} from '../raceAssetsDraft'
 import { updateRaceAssetsCache } from '../raceDisplay'
+import EmptyState from '../ui/EmptyState.vue'
 import SegmentedControl from '../ui/SegmentedControl.vue'
 import AdminBlock from './admin/AdminBlock.vue'
+import ClassPicker from './admin/ClassPicker.vue'
 import SaveActions from './admin/SaveActions.vue'
+import { useRowOrder } from './admin/useRowOrder'
 
 const { t } = useI18n()
-const emit = defineEmits(['error'])
+const emit = defineEmits(['error', 'saved'])
 
-const raceAssetGames = ['ACC', 'AC', 'iRacing', 'LMU']
-const raceAssetGameOptions = raceAssetGames.map((game) => ({ value: game, label: game }))
-const raceAssetGame = ref('ACC')
-const raceAssetsByGame = ref(defaultRaceAssetsByGame())
-const raceAssetsSaving = ref(false)
-const raceAssetsSaved = ref(false)
+const root = ref(null)
+const draft = ref(null)
+const savedSnapshot = ref('')
+const loading = ref(true)
+const saving = ref(false)
+const saved = ref(false)
 const isCollapsed = ref(false)
-const accCarModelMappings = ref([])
-const activeRaceAssetsDraft = computed(() => raceAssetsByGame.value[raceAssetGame.value])
+const game = ref('ACC')
+const chosenView = ref('tracks')
+const chosenClass = ref({})
+const search = ref('')
+const problem = ref(null)
+const uploading = ref(new Set())
+let lastConfig = null
 
-function emptyRaceAssetDraft() {
-  return { tracksText: '', classes: [], trackImages: {}, trackExpectedLaps: {} }
-}
-
-function defaultRaceAssetsByGame() {
-  return Object.fromEntries(raceAssetGames.map((game) => [game, emptyRaceAssetDraft()]))
-}
-
-function draftFromConfig(config = {}) {
-  return {
-    tracksText: (config.tracks || []).join('\n'),
-    trackImages: { ...(config.track_images || {}) },
-    trackExpectedLaps: Object.fromEntries(
-      Object.entries(config.expected_average_lap_ms || {}).map(([track, lapMs]) => [track, formatLapDuration(lapMs)])
-    ),
-    classes: (config.classes || []).map((item) => ({
-      name: item.name,
-      carsText: (item.cars || []).join('\n')
-    }))
+const gameOptions = RACE_ASSET_GAMES.map((value) => ({ value, label: value }))
+const current = computed(() => draft.value.games[game.value])
+const view = computed({
+  get: () => (chosenView.value === 'models' && game.value !== 'ACC' ? 'tracks' : chosenView.value),
+  set: (value) => {
+    chosenView.value = value
+    search.value = ''
   }
+})
+const views = computed(() => [
+  { value: 'tracks', label: t('adminUsers.raceAssets.tracks'), count: current.value.tracks.length },
+  { value: 'cars', label: t('adminUsers.raceAssets.cars'), count: current.value.classes.reduce((sum, item) => sum + item.cars.length, 0) },
+  ...(game.value === 'ACC' ? [{ value: 'models', label: t('adminUsers.raceAssets.models'), count: draft.value.models.length }] : [])
+])
+const classItems = computed(() => current.value.classes.map((item) => ({ key: item.key, name: item.name.trim() || t('adminUsers.raceAssets.unnamedClass'), meta: item.cars.length })))
+const activeClass = computed(() => current.value.classes.find((item) => item.key === chosenClass.value[game.value]) || current.value.classes[0] || null)
+const classIndex = computed(() => current.value.classes.indexOf(activeClass.value))
+const dirty = computed(() => Boolean(draft.value) && draftSnapshot(draft.value) !== savedSnapshot.value)
+
+const query = computed(() => foldName(search.value))
+const shownTracks = computed(() => current.value.tracks
+  .map((row, index) => ({ row, index }))
+  .filter(({ row }) => !query.value || foldName(row.name).includes(query.value)))
+const shownModels = computed(() => draft.value.models.filter((row) => !query.value || foldName(`${row.id} ${row.name}`).includes(query.value)))
+
+const { dragging, start: startDrag, onKey: onHandleKey } = useRowOrder((from, to) => {
+  current.value.tracks = moveItem(current.value.tracks, from, to)
+})
+
+function fill(config) {
+  // The same class stays open after a save, though its row is a new one.
+  const open = draft.value
+    ? Object.fromEntries(RACE_ASSET_GAMES.map((name) => [name, draft.value.games[name].classes.find((item) => item.key === chosenClass.value[name])?.name]))
+    : {}
+  lastConfig = config
+  draft.value = draftFromConfig(config)
+  savedSnapshot.value = draftSnapshot(draft.value)
+  chosenClass.value = Object.fromEntries(RACE_ASSET_GAMES.map((name) => [name, draft.value.games[name].classes.find((item) => foldName(item.name) === foldName(open[name]))?.key ?? null]))
+  problem.value = null
 }
 
-function normalizeRaceAssetsDraft(config = {}) {
-  const games = config.games || {}
-  return {
-    ACC: draftFromConfig(games.ACC || config),
-    AC: draftFromConfig(games.AC),
-    iRacing: draftFromConfig(games.iRacing),
-    LMU: draftFromConfig(games.LMU)
-  }
-}
-
-function trackNames(draft = emptyRaceAssetDraft()) {
-  return draft.tracksText.split('\n').map((item) => item.trim()).filter(Boolean)
-}
-
-const activeTrackNames = computed(() => trackNames(activeRaceAssetsDraft.value))
-
-function formatLapDuration(value) {
-  if (!Number.isFinite(Number(value))) return ''
-  const totalMs = Math.max(0, Math.round(Number(value)))
-  const minutes = Math.floor(totalMs / 60000)
-  const seconds = Math.floor((totalMs % 60000) / 1000)
-  const millis = totalMs % 1000
-  return `${minutes}:${String(seconds).padStart(2, '0')}.${String(millis).padStart(3, '0')}`
-}
-
-function parseLapDuration(value) {
-  const raw = String(value || '').trim()
-  if (!raw) return null
-  const parts = raw.split(':').map((part) => Number(part.replace(',', '.')))
-  if (parts.length > 3 || parts.some((part) => !Number.isFinite(part))) throw new Error(t('adminUsers.raceAssetsInvalidLap'))
-  const seconds = parts.length === 1
-    ? parts[0]
-    : parts.length === 2
-      ? parts[0] * 60 + parts[1]
-      : parts[0] * 3600 + parts[1] * 60 + parts[2]
-  if (seconds <= 0) throw new Error(t('adminUsers.raceAssetsInvalidLap'))
-  return Math.round(seconds * 1000)
-}
-
-function carModelMappingsFromConfig(config = {}) {
-  return Object.entries(config.car_model_ids || {}).map(([name, id]) => ({
-    name,
-    id: Number(id)
-  }))
-}
-
-function configFromDraft(draft = emptyRaceAssetDraft()) {
-  const tracks = trackNames(draft)
-  const knownTracks = new Set(tracks)
-  const expected_average_lap_ms = Object.fromEntries(
-    tracks
-      .map((track) => [track, parseLapDuration(draft.trackExpectedLaps?.[track])])
-      .filter(([, lapMs]) => lapMs !== null)
-  )
-  return {
-    tracks,
-    track_images: Object.fromEntries(Object.entries(draft.trackImages || {}).filter(([track, url]) => knownTracks.has(track) && url)),
-    expected_average_lap_ms,
-    classes: draft.classes
-      .map((item) => ({
-        name: item.name.trim(),
-        cars: item.carsText.split('\n').map((car) => car.trim()).filter(Boolean)
-      }))
-      .filter((item) => item.name)
-  }
-}
-
-function setError(err) {
-  emit('error', err?.message || String(err || ''))
-}
-
-async function loadRaceAssets() {
+async function load() {
   try {
-    emit('error', '')
-    const config = await api('/race-assets')
-    raceAssetsByGame.value = normalizeRaceAssetsDraft(config)
-    accCarModelMappings.value = carModelMappingsFromConfig(config)
+    fill(await api('/race-assets'))
   } catch (err) {
-    setError(err)
+    emit('error', err.message)
+  } finally {
+    loading.value = false
   }
 }
 
-function addCarModelMapping() {
-  accCarModelMappings.value = [...accCarModelMappings.value, { id: 0, name: '' }]
+function reset() {
+  fill(lastConfig)
+  emit('error', '')
 }
 
-function removeCarModelMapping(index) {
-  accCarModelMappings.value = accCarModelMappings.value.filter((_, itemIndex) => itemIndex !== index)
+async function focusField(key, field = 'name') {
+  await nextTick()
+  root.value?.querySelector(`[data-field="${key}-${field}"]`)?.focus()
 }
 
-function addRaceAssetClass() {
-  activeRaceAssetsDraft.value.classes = [...activeRaceAssetsDraft.value.classes, { name: '', carsText: '' }]
+function addTrack() {
+  search.value = ''
+  const row = newTrack()
+  current.value.tracks.push(row)
+  focusField(row.key)
 }
 
-function removeRaceAssetClass(index) {
-  activeRaceAssetsDraft.value.classes = activeRaceAssetsDraft.value.classes.filter((_, itemIndex) => itemIndex !== index)
+function addClass() {
+  const item = newClass()
+  current.value.classes.push(item)
+  chosenClass.value[game.value] = item.key
+  focusField(item.key, 'class')
 }
 
-async function saveRaceAssets() {
-  raceAssetsSaving.value = true
-  raceAssetsSaved.value = false
+function addCar() {
+  const row = newCar()
+  activeClass.value.cars.push(row)
+  focusField(row.key)
+}
+
+function addModel() {
+  search.value = ''
+  const row = newModel()
+  draft.value.models.push(row)
+  focusField(row.key, 'id')
+}
+
+function remove(list, row) {
+  list.splice(list.indexOf(row), 1)
+}
+
+function removeClass() {
+  const list = current.value.classes
+  const index = classIndex.value
+  list.splice(index, 1)
+  chosenClass.value[game.value] = (list[index] || list[index - 1])?.key ?? null
+}
+
+function moveClass(by) {
+  chosenClass.value[game.value] = activeClass.value.key
+  current.value.classes = moveItem(current.value.classes, classIndex.value, classIndex.value + by)
+}
+
+/** A list pasted into a name field becomes a row per line. */
+function pasteNames(event, list, row, create) {
+  const names = splitNames(event.clipboardData?.getData('text'))
+  if (names.length < 2) return
+  event.preventDefault()
+  search.value = ''
+  const index = list.indexOf(row)
+  const rows = names.map((name) => create(name))
+  if (!row.name.trim() && !row.savedName) list.splice(index, 1, ...rows)
+  else list.splice(index + 1, 0, ...rows)
+  focusField(rows.at(-1).key)
+}
+
+function isWrong(key, field) {
+  return problem.value?.key === key && problem.value.field === field || undefined
+}
+
+async function showProblem(found) {
+  problem.value = found
+  isCollapsed.value = false
+  search.value = ''
+  game.value = found.game
+  view.value = found.view
+  if (found.classKey) chosenClass.value[found.game] = found.classKey
+  emit('error', t(`adminUsers.raceAssets.problems.${found.code}`, { game: found.game, name: found.name || '…', max: MAX_CAR_MODEL_ID }))
+  await focusField(found.key, found.field)
+}
+
+async function save() {
+  saved.value = false
+  const found = findProblem(draft.value)
+  if (found) return showProblem(found)
+  problem.value = null
+  saving.value = true
   emit('error', '')
   try {
-    const games = Object.fromEntries(raceAssetGames.map((game) => [game, configFromDraft(raceAssetsByGame.value[game])]))
-    const config = await api('/race-assets', {
-      method: 'PATCH',
-      body: {
-        ...games.ACC,
-        games,
-        car_model_ids: Object.fromEntries(
-          accCarModelMappings.value
-            .map((item) => [String(item.name || '').trim(), Number(item.id)])
-            .filter(([name, id]) => name && Number.isInteger(id) && id >= 0 && id <= 100)
-        )
-      }
-    })
-    raceAssetsByGame.value = normalizeRaceAssetsDraft(config)
-    accCarModelMappings.value = carModelMappingsFromConfig(config)
+    const body = payloadFromDraft(draft.value)
+    const renames = carRenames(draft.value)
+    if (renames.length) {
+      // The folders are saved by a block of their own, so the ones loaded here may be old.
+      const mods = modsAfterRenames(draft.value, (await api('/race-assets')).ac_car_mods)
+      if (mods) body.ac_car_mods = mods
+    }
+    const config = await api('/race-assets', { method: 'PATCH', body })
+    fill(config)
     updateRaceAssetsCache(config)
-    raceAssetsSaved.value = true
+    emit('saved', { config, renames })
+    saved.value = true
   } catch (err) {
-    setError(err)
+    emit('error', err.message)
   } finally {
-    raceAssetsSaving.value = false
+    saving.value = false
   }
 }
 
-onMounted(loadRaceAssets)
+async function pickImage(event, row) {
+  const file = event.target.files?.[0]
+  event.target.value = ''
+  if (!file) return
+  const track = row.savedName
+  const imageGame = game.value
+  uploading.value.add(row.key)
+  emit('error', '')
+  try {
+    const body = new FormData()
+    body.append('game', imageGame)
+    body.append('track', track)
+    body.append('file', file, file.name)
+    const config = await api('/race-assets/track-image', { method: 'POST', body })
+    updateRaceAssetsCache(config)
+    // The rest of the answer would undo what is being edited.
+    const image = config.games?.[imageGame]?.track_images?.[track] || ''
+    if (lastConfig.games?.[imageGame]) lastConfig.games[imageGame].track_images = { ...lastConfig.games[imageGame].track_images, [track]: image }
+    const live = draft.value.games[imageGame].tracks.find((item) => item.savedName === track)
+    if (live) live.image = image
+  } catch (err) {
+    emit('error', err.message)
+  } finally {
+    uploading.value.delete(row.key)
+  }
+}
+
+onMounted(load)
 </script>
 
 <template>
-  <AdminBlock tag="form" :title="t('adminUsers.raceAssetsTitle')" :hint="t('adminUsers.raceAssetsHint')" :collapsed="isCollapsed" @toggle="isCollapsed = !isCollapsed" @submit="saveRaceAssets">
-    <div><SegmentedControl v-model="raceAssetGame" :options="raceAssetGameOptions" size="sm" :aria-label="t('fields.game')" /></div>
+  <AdminBlock :class="{ 'race-assets--dirty': dirty }" tag="form" novalidate :title="t('adminUsers.raceAssetsTitle')" :hint="t('adminUsers.raceAssetsHint')" :collapsed="isCollapsed" @toggle="isCollapsed = !isCollapsed" @submit="save" @input="saved = false; problem = null">
+    <EmptyState v-if="loading" loading :title="t('ui.common.loading')" />
+    <EmptyState v-else-if="!draft" :title="t('adminUsers.raceAssets.loadFailed')"><button class="ui-btn" type="button" @click="load">{{ t('adminUsers.raceAssets.retry') }}</button></EmptyState>
+    <div v-else ref="root" class="race-assets">
+      <div class="race-assets__bar">
+        <SegmentedControl v-model="game" :options="gameOptions" size="sm" :aria-label="t('fields.game')" @update:model-value="search = ''" />
+        <SegmentedControl v-model="view" class="race-assets__views" :options="views" navigation-style :aria-label="t('adminUsers.raceAssets.viewsAria')" />
+      </div>
 
-    <div class="race-assets__tracks">
-      <label class="adm-field">
-        <span>{{ t('adminUsers.raceAssetsTracks') }}</span>
-        <textarea v-model="activeRaceAssetsDraft.tracksText" class="ui-textarea" rows="10" required></textarea>
-      </label>
-      <section class="adm-part" aria-labelledby="expected-average-lap-title">
-        <h3 id="expected-average-lap-title">{{ t('adminUsers.expectedAverageLap') }}</h3>
-        <div v-if="activeTrackNames.length" class="race-assets__laps">
-          <label v-for="track in activeTrackNames" :key="track" class="adm-setting">
-            <span>{{ track }}</span>
-            <input v-model="activeRaceAssetsDraft.trackExpectedLaps[track]" class="ui-input" type="text" inputmode="decimal" placeholder="1:48.500" :aria-label="`${t('adminUsers.expectedAverageLap')}: ${track}`" />
-          </label>
+      <template v-if="view === 'tracks'">
+        <div class="race-assets__tools">
+          <input v-if="current.tracks.length > 8" v-model="search" class="ui-input race-assets__search" type="search" :placeholder="t('adminUsers.raceAssets.searchTrack')" :aria-label="t('adminUsers.raceAssets.searchTrack')" @keydown.enter.prevent />
+          <button class="ui-btn ui-btn--sm" type="button" @click="addTrack"><Plus :size="15" />{{ t('adminUsers.raceAssets.addTrack') }}</button>
         </div>
-        <p v-else class="adm-note">{{ t('adminUsers.expectedAverageLapEmpty') }}</p>
-        <p class="adm-note">{{ t('adminUsers.expectedAverageLapHint') }}</p>
-      </section>
+        <EmptyState v-if="!current.tracks.length" :icon="Flag" :title="t('adminUsers.raceAssets.noTracks', { game })" :text="t('adminUsers.raceAssets.pasteHint')" />
+        <template v-else>
+          <div class="race-assets__track race-assets__names" aria-hidden="true">
+            <span></span><span></span><span>{{ t('adminUsers.raceAssets.trackName') }}</span><span class="race-assets__lap">{{ t('adminUsers.raceAssets.lap') }}</span><span></span>
+          </div>
+          <ul class="race-assets__rows" data-rows>
+            <li v-for="{ row, index } in shownTracks" :key="row.key" class="race-assets__track" :class="{ 'is-dragged': dragging === index }" :data-row="index">
+              <button class="race-assets__grip" type="button" :disabled="Boolean(query)" :title="t('adminUsers.raceAssets.move')" :aria-label="`${t('adminUsers.raceAssets.move')}: ${row.name}`" @pointerdown="startDrag($event, index)" @keydown="onHandleKey($event, index, current.tracks.length)"><GripVertical :size="16" /></button>
+              <label class="race-assets__photo" :class="{ 'is-empty': !row.image, 'is-off': !row.savedName }" :title="row.savedName ? t('adminUsers.raceAssets.changePhoto') : t('adminUsers.raceAssets.photoAfterSave')">
+                <input class="ui-sr" type="file" accept="image/png,image/jpeg,image/webp,image/gif" :disabled="!row.savedName || uploading.has(row.key)" :aria-label="`${t('adminUsers.raceAssets.changePhoto')}: ${row.name}`" @change="pickImage($event, row)" />
+                <img v-if="row.image" :src="row.image" alt="" loading="lazy" decoding="async" />
+                <span class="race-assets__photo-over" :class="{ 'is-on': uploading.has(row.key) }" aria-hidden="true"><LoaderCircle v-if="uploading.has(row.key)" class="race-assets__spin" :size="18" /><ImagePlus v-else :size="18" /></span>
+              </label>
+              <input v-model="row.name" class="ui-input adm-cell" maxlength="160" :data-field="`${row.key}-name`" :aria-label="t('adminUsers.raceAssets.trackName')" :aria-invalid="isWrong(row.key, 'name')" :placeholder="t('adminUsers.raceAssets.trackName')" @keydown.enter.prevent="addTrack" @paste="pasteNames($event, current.tracks, row, newTrack)" />
+              <input v-model="row.lap" class="ui-input ui-mono adm-cell race-assets__lap" inputmode="decimal" :data-field="`${row.key}-lap`" :aria-label="`${t('adminUsers.raceAssets.lap')}: ${row.name}`" :aria-invalid="isWrong(row.key, 'lap')" placeholder="0:00.000" />
+              <button class="ui-btn ui-btn--ghost ui-btn--icon" type="button" :title="t('common.delete')" :aria-label="`${t('common.delete')}: ${row.name}`" @click="remove(current.tracks, row)"><Trash2 :size="16" /></button>
+            </li>
+          </ul>
+          <p v-if="!shownTracks.length" class="adm-note">{{ t('adminUsers.raceAssets.nothingFound') }}</p>
+          <p class="adm-note">{{ t('adminUsers.raceAssets.tracksHint') }}</p>
+        </template>
+      </template>
+
+      <template v-else-if="view === 'cars'">
+        <EmptyState v-if="!activeClass" :icon="Car" :title="t('adminUsers.raceAssets.noClasses', { game })"><button class="ui-btn" type="button" @click="addClass"><Plus :size="16" />{{ t('adminUsers.raceAssets.addClass') }}</button></EmptyState>
+        <div v-else class="adm-split">
+          <ClassPicker :model-value="activeClass.key" :items="classItems" :label="t('adminUsers.raceAssets.classesAria')" @update:model-value="chosenClass[game] = $event">
+            <div><button class="ui-btn ui-btn--sm" type="button" @click="addClass"><Plus :size="15" />{{ t('adminUsers.raceAssets.addClass') }}</button></div>
+          </ClassPicker>
+          <section class="adm-part">
+            <div class="race-assets__class">
+              <label class="adm-field"><span>{{ t('adminUsers.raceAssets.className') }}</span><input v-model="activeClass.name" class="ui-input" maxlength="50" :data-field="`${activeClass.key}-class`" :aria-invalid="isWrong(activeClass.key, 'class')" @keydown.enter.prevent /></label>
+              <div class="adm-actions">
+                <button class="ui-btn ui-btn--ghost ui-btn--icon" type="button" :disabled="classIndex === 0" :title="t('adminUsers.raceAssets.classUp')" :aria-label="t('adminUsers.raceAssets.classUp')" @click="moveClass(-1)"><ArrowUp :size="16" /></button>
+                <button class="ui-btn ui-btn--ghost ui-btn--icon" type="button" :disabled="classIndex === current.classes.length - 1" :title="t('adminUsers.raceAssets.classDown')" :aria-label="t('adminUsers.raceAssets.classDown')" @click="moveClass(1)"><ArrowDown :size="16" /></button>
+                <button class="ui-btn ui-btn--ghost ui-btn--icon" type="button" :title="t('adminUsers.raceAssets.removeClass')" :aria-label="`${t('adminUsers.raceAssets.removeClass')}: ${activeClass.name}`" @click="removeClass"><Trash2 :size="16" /></button>
+              </div>
+            </div>
+            <ul v-if="activeClass.cars.length" class="race-assets__grid">
+              <li v-for="row in activeClass.cars" :key="row.key">
+                <input v-model="row.name" class="ui-input adm-cell" maxlength="160" :data-field="`${row.key}-name`" :aria-label="t('adminUsers.raceAssets.carName')" :aria-invalid="isWrong(row.key, 'name')" :placeholder="t('adminUsers.raceAssets.carName')" :title="row.name" @keydown.enter.prevent="addCar" @paste="pasteNames($event, activeClass.cars, row, newCar)" />
+                <button class="ui-btn ui-btn--ghost ui-btn--icon" type="button" :title="t('common.delete')" :aria-label="`${t('common.delete')}: ${row.name}`" @click="remove(activeClass.cars, row)"><Trash2 :size="16" /></button>
+              </li>
+            </ul>
+            <div class="race-assets__tools">
+              <button class="ui-btn ui-btn--sm" type="button" @click="addCar"><Plus :size="15" />{{ t('adminUsers.raceAssets.addCar') }}</button>
+              <p class="adm-note">{{ t('adminUsers.raceAssets.pasteHint') }}</p>
+            </div>
+          </section>
+        </div>
+      </template>
+
+      <template v-else>
+        <p class="adm-note race-assets__about">{{ t('adminUsers.raceAssets.modelsHint') }}</p>
+        <div class="race-assets__tools">
+          <input v-model="search" class="ui-input race-assets__search" type="search" :placeholder="t('adminUsers.raceAssets.searchModel')" :aria-label="t('adminUsers.raceAssets.searchModel')" @keydown.enter.prevent />
+          <button class="ui-btn ui-btn--sm" type="button" @click="addModel"><Plus :size="15" />{{ t('adminUsers.raceAssets.addModel') }}</button>
+        </div>
+        <ul class="race-assets__grid race-assets__grid--models">
+          <li v-for="row in shownModels" :key="row.key">
+            <input v-model="row.id" class="ui-input ui-mono adm-cell" inputmode="numeric" maxlength="3" :data-field="`${row.key}-id`" :aria-label="`ID: ${row.name}`" :aria-invalid="isWrong(row.key, 'id')" placeholder="ID" @keydown.enter.prevent />
+            <input v-model="row.name" class="ui-input adm-cell" maxlength="160" :data-field="`${row.key}-name`" :aria-label="t('adminUsers.raceAssets.carName')" :aria-invalid="isWrong(row.key, 'name')" :placeholder="t('adminUsers.raceAssets.carName')" :title="row.name" @keydown.enter.prevent="addModel" />
+            <button class="ui-btn ui-btn--ghost ui-btn--icon" type="button" :title="t('common.delete')" :aria-label="`${t('common.delete')}: ${row.name || row.id}`" @click="remove(draft.models, row)"><Trash2 :size="16" /></button>
+          </li>
+        </ul>
+        <p v-if="!shownModels.length" class="adm-note">{{ t('adminUsers.raceAssets.nothingFound') }}</p>
+      </template>
     </div>
-
-    <section class="adm-part">
-      <div class="adm-part__head">
-        <h3>{{ t('adminUsers.raceAssetsClasses') }}</h3>
-        <button class="ui-btn ui-btn--sm" type="button" @click="addRaceAssetClass"><Plus :size="15" />{{ t('adminUsers.addRaceClass') }}</button>
-      </div>
-      <div v-if="activeRaceAssetsDraft.classes.length" class="adm-list">
-        <div v-for="(item, index) in activeRaceAssetsDraft.classes" :key="index" class="race-assets__class">
-          <label class="adm-field"><span>{{ t('fields.class') }}</span><input v-model="item.name" class="ui-input" required /></label>
-          <label class="adm-field"><span>{{ t('fields.allowedCars') }}</span><textarea v-model="item.carsText" class="ui-textarea" rows="4" required></textarea></label>
-          <button class="ui-btn ui-btn--ghost ui-btn--icon" type="button" :title="t('common.delete')" :aria-label="`${t('common.delete')}: ${item.name || index + 1}`" @click="removeRaceAssetClass(index)"><Trash2 :size="16" /></button>
-        </div>
-      </div>
-    </section>
-
-    <section v-if="raceAssetGame === 'ACC'" class="adm-part">
-      <div class="adm-part__head">
-        <h3>{{ t('adminUsers.raceAssetsCarModelMap') }}</h3>
-        <button class="ui-btn ui-btn--sm" type="button" @click="addCarModelMapping"><Plus :size="15" />{{ t('adminUsers.addCarModel') }}</button>
-      </div>
-      <p class="adm-note">{{ t('adminUsers.raceAssetsCarModelMapHint') }}</p>
-      <div v-if="accCarModelMappings.length" class="race-assets__models">
-        <div v-for="(item, index) in accCarModelMappings" :key="index" class="race-assets__model">
-          <input v-model.number="item.id" class="ui-input ui-mono" type="number" min="0" max="100" required :aria-label="`${t('adminUsers.carModelId')}: ${item.name || index + 1}`" :title="t('adminUsers.carModelId')" />
-          <input v-model="item.name" class="ui-input" required :aria-label="t('adminUsers.carModelName')" :placeholder="t('adminUsers.carModelName')" />
-          <button class="ui-btn ui-btn--ghost ui-btn--icon" type="button" :title="t('common.delete')" :aria-label="`${t('common.delete')}: ${item.name || item.id}`" @click="removeCarModelMapping(index)"><Trash2 :size="16" /></button>
-        </div>
-      </div>
-    </section>
-    <template #actions><SaveActions :saving="raceAssetsSaving" :saved="raceAssetsSaved" /></template>
+    <template v-if="draft" #actions>
+      <SaveActions :saving="saving" :saved="saved && !dirty" :disabled="!dirty" />
+      <template v-if="dirty && !saving">
+        <button class="ui-btn ui-btn--ghost" type="button" @click="reset"><Undo2 :size="16" />{{ t('adminUsers.raceAssets.reset') }}</button>
+        <span class="adm-note race-assets__unsaved" role="status">{{ t('adminUsers.raceAssets.unsaved') }}</span>
+      </template>
+    </template>
   </AdminBlock>
 </template>
 
 <style scoped>
-.race-assets__tracks {
+.race-assets {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px 32px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
 }
 
-.race-assets__tracks .ui-textarea {
-  height: 100%;
-  min-height: 280px;
+.race-assets__bar,
+.race-assets__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
 }
 
-.race-assets__tracks > .adm-field {
-  align-content: stretch;
-  grid-template-rows: auto 1fr;
-}
-
-.race-assets__laps {
-  max-height: 340px;
-  padding-right: 12px;
-  overflow: auto;
-  scrollbar-width: thin;
-}
-
-.race-assets__laps .adm-setting {
-  padding: 4px 2px;
-}
-
-.race-assets__class {
-  display: grid;
-  grid-template-columns: minmax(0, 200px) minmax(0, 1fr) auto;
+.race-assets__tools {
   gap: 12px;
-  padding: 14px 0;
 }
 
-.race-assets__class > .ui-btn {
-  align-self: start;
-  margin-top: 24px;
+.race-assets__search {
+  flex: 0 1 280px;
 }
 
-.race-assets__class:first-child {
-  padding-top: 0;
+.race-assets__about {
+  max-width: 68ch;
 }
 
-.race-assets__models {
+.race-assets__rows,
+.race-assets__grid {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* ---------- Tracks ---------- */
+.race-assets__track {
+  display: grid;
+  grid-template-columns: 24px 80px minmax(0, 1fr) 132px 40px;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+}
+
+/* A lap stays within sight of its track. */
+.race-assets__rows,
+.race-assets__names {
+  max-width: 820px;
+}
+
+.race-assets__rows > .race-assets__track {
+  border-top: 1px solid var(--c-line);
+}
+
+.race-assets__track.is-dragged {
+  background: var(--c-blue-soft);
+}
+
+.race-assets__names {
+  margin-bottom: -16px;
+  color: var(--c-text-2);
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.race-assets__names > span:nth-child(n + 3) {
+  padding-inline: 12px;
+}
+
+.race-assets__lap {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.race-assets__grip {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: var(--c-text-3);
+  cursor: grab;
+  touch-action: none;
+}
+
+.race-assets__grip:hover {
+  color: var(--c-text);
+}
+
+.race-assets__grip:active {
+  cursor: grabbing;
+}
+
+.race-assets__grip:disabled {
+  color: var(--c-line-strong);
+  cursor: default;
+}
+
+.race-assets__grip:focus-visible,
+.race-assets__photo:focus-within {
+  outline: 2px solid var(--bm-blue-bright);
+  outline-offset: 2px;
+}
+
+.race-assets__photo {
+  position: relative;
+  display: block;
+  width: 80px;
+  height: 46px;
+  overflow: hidden;
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-xs);
+  background: var(--c-sunken);
+  cursor: pointer;
+}
+
+.race-assets__photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.race-assets__photo-over {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(2, 4, 9, 0.6);
+  color: #fff;
+  opacity: 0;
+  transition: opacity var(--dur-1);
+}
+
+.race-assets__photo.is-empty .race-assets__photo-over {
+  background: transparent;
+  color: var(--c-text-3);
+}
+
+.race-assets__photo:hover .race-assets__photo-over,
+.race-assets__photo:focus-within .race-assets__photo-over,
+.race-assets__photo.is-empty .race-assets__photo-over,
+.race-assets__photo-over.is-on {
+  opacity: 1;
+}
+
+.race-assets__photo.is-off {
+  border-style: dashed;
+  cursor: not-allowed;
+}
+
+.race-assets__spin {
+  animation: race-assets-spin 900ms linear infinite;
+}
+
+@keyframes race-assets-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* ---------- Cars and models ---------- */
+.race-assets__class {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.race-assets__class .adm-field {
+  flex: 0 1 320px;
+}
+
+.race-assets__class .adm-actions {
+  flex-wrap: nowrap;
+  gap: 0;
+}
+
+.race-assets__grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-  gap: 8px 24px;
+  gap: 0 28px;
 }
 
-.race-assets__model {
+.race-assets__grid > li {
   display: grid;
-  grid-template-columns: 72px minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) 40px;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--c-line);
 }
 
-@container adm-feed (max-width: 700px) {
-  .race-assets__tracks {
-    grid-template-columns: minmax(0, 1fr);
+.race-assets__grid--models > li {
+  grid-template-columns: 60px minmax(0, 1fr) 40px;
+}
+
+/* ---------- Unsaved work keeps its buttons on screen ---------- */
+.race-assets--dirty :deep(.adm-block__actions) {
+  position: sticky;
+  bottom: 12px;
+  z-index: 10;
+  margin-inline: -12px;
+  padding: 10px 12px;
+  border: 1px solid var(--c-line-strong);
+  border-radius: var(--r-md);
+  background: var(--c-surface-solid);
+}
+
+@media (max-width: 860px) {
+  /* Above the site's tab bar. */
+  .race-assets--dirty :deep(.adm-block__actions) {
+    bottom: calc(92px + env(safe-area-inset-bottom));
+  }
+}
+
+@container adm-feed (max-width: 560px) {
+  /* The bar itself says so; it stays one line high. */
+  .race-assets__unsaved {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
-  .race-assets__class {
-    grid-template-columns: minmax(0, 1fr) auto;
+  .race-assets__views {
+    overflow-x: auto;
   }
 
-  .race-assets__class > :nth-child(2) {
+  .race-assets__views :deep(.segmented__option) {
+    padding-inline: 11px;
+  }
+
+  .race-assets__names {
+    display: none;
+  }
+
+  .race-assets__track {
+    grid-template-columns: 24px 72px minmax(0, 1fr) 44px;
+    gap: 2px 8px;
+  }
+
+  .race-assets__grip {
+    grid-row: 1 / 3;
+  }
+
+  .race-assets__photo {
+    grid-row: 1 / 3;
+    width: 72px;
+    height: 56px;
+  }
+
+  .race-assets__track > .adm-cell {
+    grid-column: 3;
+  }
+
+  .race-assets__track > .race-assets__lap {
     grid-row: 2;
-    grid-column: 1 / -1;
+    text-align: left;
+  }
+
+  .race-assets__track > .ui-btn {
+    grid-row: 1 / 3;
+    grid-column: 4;
+  }
+
+  .race-assets__search {
+    flex: 1 1 100%;
+  }
+}
+
+@media (pointer: coarse) {
+  .race-assets__grid > li {
+    grid-template-columns: minmax(0, 1fr) 44px;
+  }
+
+  .race-assets__grid--models > li {
+    grid-template-columns: 60px minmax(0, 1fr) 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .race-assets__spin {
+    animation-duration: 3s;
   }
 }
 </style>

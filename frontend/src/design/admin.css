@@ -116,6 +116,41 @@
   line-height: 1.5;
 }
 
+/* ---------- A list of names beside what belongs to the chosen one ---------- */
+.adm-split {
+  display: grid;
+  grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px 32px;
+  min-width: 0;
+}
+
+@container adm-feed (max-width: 760px) {
+  .adm-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- A field in a row of a list: plain text until it is touched ---------- */
+.adm .adm-cell {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+.adm .adm-cell:hover {
+  border-color: var(--c-line-strong);
+}
+
+.adm .adm-cell:focus {
+  border-color: var(--bm-blue-bright);
+  background: var(--c-sunken);
+}
+
+.adm .ui-input[aria-invalid] {
+  border-color: var(--bm-red);
+}
+
 /* ---------- Fields ---------- */
 .adm-field {
   display: grid;

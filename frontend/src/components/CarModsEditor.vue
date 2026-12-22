@@ -1,43 +1,66 @@
 <script setup>
 // The Assetto Corsa mod behind each car: its content folder. entry_list.ini is
-// built from this; an admin keeps it up to date.
-import { computed, onMounted, ref } from 'vue'
+// built from this. The cars and their classes come from the race catalogue, so
+// a car without a folder is seen here before the export stops on it.
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { AlertTriangle, Car, Plus, Trash2 } from 'lucide-vue-next'
+import { AlertTriangle, Car, Trash2 } from 'lucide-vue-next'
 import { api } from '../api'
+import { foldName, isOwnFolder, modGroups } from '../raceAssetsDraft'
 import { updateRaceAssetsCache } from '../raceDisplay'
 import EmptyState from '../ui/EmptyState.vue'
 import AdminBlock from './admin/AdminBlock.vue'
+import ClassPicker from './admin/ClassPicker.vue'
 import SaveActions from './admin/SaveActions.vue'
 
+const OTHERS = 'others'
+
+const props = defineProps({
+  /** The catalogue as it was last saved in the block above: { config, renames }. */
+  catalogue: { type: Object, default: null }
+})
+
 const { t } = useI18n()
-const rows = ref([])
-const knownCars = ref([])
+const groups = ref({ classes: [], others: [] })
+/** Folders by the car's name in lower case: a car in two classes has one folder. */
+const folders = ref({})
+const savedFolders = ref({})
+const chosen = ref('')
 const loading = ref(true)
 const loaded = ref(false)
 const saving = ref(false)
-const error = ref('')
 const saved = ref(false)
+const error = ref('')
 const isCollapsed = ref(false)
-let nextKey = 0
 
-const duplicate = computed(() => {
-  const seen = new Set()
-  for (const row of rows.value) {
-    const name = row.name.trim().toLowerCase()
-    if (name && seen.has(name)) return row.name.trim()
-    seen.add(name)
-  }
-  return ''
-})
-const complete = computed(() => rows.value.every((row) => row.name.trim() && row.folder.trim()))
+const folderOf = (name) => (folders.value[foldName(name)] || '').trim()
+const isReady = (name) => Boolean(folderOf(name)) || isOwnFolder(name)
 
-function fill(config) {
-  rows.value = Object.entries(config.ac_car_mods || {}).map(([name, mod]) => ({ key: nextKey++, name, folder: mod.folder || '' }))
-  knownCars.value = [...new Set((config.games?.AC?.classes || []).flatMap((item) => item.cars || []))]
+const items = computed(() => [
+  ...groups.value.classes.map((item) => {
+    const ready = item.cars.filter(isReady).length
+    return { key: `class:${foldName(item.name)}`, name: item.name, cars: item.cars, meta: `${ready}/${item.cars.length}`, metaLabel: t('adminUsers.carMods.ready', { count: ready, total: item.cars.length }), warn: ready < item.cars.length }
+  }),
+  ...(groups.value.others.length ? [{ key: OTHERS, name: t('adminUsers.carMods.others'), cars: groups.value.others, meta: groups.value.others.length }] : [])
+])
+const active = computed(() => items.value.find((item) => item.key === chosen.value) || items.value[0] || null)
+const cars = computed(() => [...new Map(groups.value.classes.flatMap((item) => item.cars).map((name) => [foldName(name), name])).values()])
+const missing = computed(() => cars.value.filter((name) => !isReady(name)).length)
+const dirty = computed(() => [...new Set([...Object.keys(folders.value), ...Object.keys(savedFolders.value)])]
+  .some((key) => (folders.value[key] || '').trim() !== (savedFolders.value[key] || '')))
+
+function fill(config, keepEdits = false) {
+  const next = Object.fromEntries(Object.entries(config.ac_car_mods || {}).map(([name, mod]) => [foldName(name), mod.folder || '']))
+  const edits = keepEdits
+    ? Object.fromEntries(Object.entries(folders.value).filter(([key, folder]) => folder.trim() !== (savedFolders.value[key] || '')))
+    : {}
+  groups.value = modGroups(config)
+  folders.value = { ...next, ...edits }
+  savedFolders.value = next
 }
 
 async function load() {
+  error.value = ''
   try {
     fill(await api('/race-assets'))
     loaded.value = true
@@ -48,25 +71,16 @@ async function load() {
   }
 }
 
-function add() {
-  saved.value = false
-  rows.value = [...rows.value, { key: nextKey++, name: '', folder: '' }]
-}
-
-function remove(key) {
-  saved.value = false
-  rows.value = rows.value.filter((row) => row.key !== key)
-}
-
 async function save() {
-  if (!complete.value || duplicate.value) return
+  if (!dirty.value) return
   saving.value = true
   saved.value = false
   error.value = ''
   try {
+    const names = [...cars.value, ...groups.value.others].filter(folderOf)
     const config = await api('/race-assets/ac-car-mods', {
       method: 'PUT',
-      body: { ac_car_mods: Object.fromEntries(rows.value.map((row) => [row.name.trim(), { folder: row.folder.trim() }])) }
+      body: { ac_car_mods: Object.fromEntries(names.map((name) => [name, { folder: folderOf(name) }])) }
     })
     fill(config)
     updateRaceAssetsCache(config)
@@ -78,6 +92,24 @@ async function save() {
   }
 }
 
+function removeOther(name) {
+  saved.value = false
+  delete folders.value[foldName(name)]
+  groups.value.others = groups.value.others.filter((item) => item !== name)
+}
+
+watch(() => props.catalogue, (update) => {
+  if (!update || !loaded.value) return
+  // A folder typed in but not saved yet follows its car too.
+  for (const { from, to } of update.renames) {
+    const folder = folderOf(from)
+    if (folder && folder !== (savedFolders.value[foldName(from)] || '')) {
+      folders.value[foldName(to)] = folder
+      folders.value[foldName(from)] = savedFolders.value[foldName(from)] || ''
+    }
+  }
+  fill(update.config, true)
+})
 onMounted(load)
 </script>
 
@@ -86,39 +118,62 @@ onMounted(load)
     <p v-if="error" class="ui-alert" role="alert"><AlertTriangle :size="18" />{{ error }}</p>
     <EmptyState v-if="loading" loading :title="t('ui.common.loading')" />
     <template v-else-if="loaded">
-      <EmptyState v-if="!rows.length" :icon="Car" :title="t('adminUsers.carMods.empty')" />
-      <div v-else class="car-mods">
-        <div class="car-mods__row car-mods__names" aria-hidden="true">
-          <span>{{ t('adminUsers.carMods.name') }}</span>
-          <span>{{ t('adminUsers.carMods.folder') }}</span>
+      <EmptyState v-if="!active" :icon="Car" :title="t('adminUsers.carMods.empty')" :text="t('adminUsers.carMods.emptyHint')" />
+      <template v-else>
+        <p v-if="cars.length" class="adm-note" role="status">{{ missing ? t('adminUsers.carMods.missing', { count: missing, total: cars.length }) : t('adminUsers.carMods.complete') }}</p>
+        <div class="adm-split">
+          <ClassPicker :model-value="active.key" :items="items" :label="t('adminUsers.raceAssets.classesAria')" @update:model-value="chosen = $event" />
+          <section class="car-mods">
+            <p v-if="active.key === OTHERS" class="adm-note car-mods__about">{{ t('adminUsers.carMods.othersHint') }}</p>
+            <div class="car-mods__row car-mods__names" aria-hidden="true">
+              <span>{{ t('adminUsers.carMods.name') }}</span>
+              <span>{{ t('adminUsers.carMods.folder') }}</span>
+            </div>
+            <ul class="car-mods__rows">
+              <li v-for="name in active.cars" :key="name" class="car-mods__row" :class="{ 'has-action': active.key === OTHERS }">
+                <span class="car-mods__name">{{ name }}</span>
+                <input v-model="folders[foldName(name)]" class="ui-input ui-mono" :class="{ 'is-missing': !isReady(name) }" maxlength="160" spellcheck="false" autocapitalize="off" :aria-label="`${t('adminUsers.carMods.folder')}: ${name}`" :placeholder="isOwnFolder(name) ? name : t('adminUsers.carMods.none')" :title="isOwnFolder(name) ? t('adminUsers.carMods.ownFolder') : undefined" />
+                <button v-if="active.key === OTHERS" class="ui-btn ui-btn--ghost ui-btn--icon" type="button" :title="t('common.delete')" :aria-label="`${t('common.delete')}: ${name}`" @click="removeOther(name)"><Trash2 :size="16" /></button>
+              </li>
+            </ul>
+          </section>
         </div>
-        <div v-for="row in rows" :key="row.key" class="car-mods__row">
-          <input v-model="row.name" class="ui-input" list="car-mods-known" maxlength="160" required :aria-label="t('adminUsers.carMods.name')" />
-          <input v-model="row.folder" class="ui-input ui-mono" maxlength="160" required placeholder="lmgt3_bmw_m4_gt3" :aria-label="`${t('adminUsers.carMods.folder')}: ${row.name}`" />
-          <button class="ui-btn ui-btn--ghost ui-btn--icon" type="button" :title="t('common.delete')" :aria-label="`${t('common.delete')}: ${row.name}`" @click="remove(row.key)"><Trash2 :size="16" /></button>
-        </div>
-      </div>
-      <datalist id="car-mods-known">
-        <option v-for="car in knownCars" :key="car" :value="car" />
-      </datalist>
-      <p v-if="duplicate" class="ui-alert" role="alert"><AlertTriangle :size="18" />{{ t('adminUsers.carMods.duplicate', { name: duplicate }) }}</p>
-      <div class="adm-actions"><button class="ui-btn ui-btn--sm" type="button" @click="add"><Plus :size="15" />{{ t('adminUsers.carMods.add') }}</button></div>
+      </template>
     </template>
-    <template v-if="loaded" #actions><SaveActions :saving="saving" :saved="saved" :disabled="Boolean(duplicate)" /></template>
+    <template v-if="loaded" #actions><SaveActions :saving="saving" :saved="saved && !dirty" :disabled="!dirty" /></template>
   </AdminBlock>
 </template>
 
 <style scoped>
 .car-mods {
-  display: grid;
-  gap: 8px;
+  min-width: 0;
+}
+
+.car-mods__about {
+  max-width: 68ch;
+  margin-bottom: 12px;
+}
+
+.car-mods__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .car-mods__row {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) 44px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center;
-  gap: 8px;
+  gap: 16px;
+  padding: 6px 0;
+}
+
+.car-mods__row.has-action {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) 40px;
+}
+
+.car-mods__rows > .car-mods__row {
+  border-top: 1px solid var(--c-line);
 }
 
 .car-mods__names {
@@ -127,25 +182,30 @@ onMounted(load)
   font-weight: 550;
 }
 
-@container adm-feed (max-width: 560px) {
-  .car-mods {
-    gap: 0;
-  }
+.car-mods__name {
+  color: var(--c-text);
+  font-size: 14px;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
 
+.car-mods__row .is-missing {
+  border-color: color-mix(in srgb, var(--bm-amber) 45%, transparent);
+}
+
+@container adm-feed (max-width: 560px) {
   .car-mods__names {
     display: none;
   }
 
-  .car-mods__row {
-    grid-template-columns: minmax(0, 1fr) 44px;
+  .car-mods__row,
+  .car-mods__row.has-action {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 8px;
     padding: 12px 0;
   }
 
-  .car-mods__row + .car-mods__row:not(:nth-child(2)) {
-    border-top: 1px solid var(--c-line);
-  }
-
-  .car-mods__row > :nth-child(2) {
+  .car-mods__row > .ui-input {
     grid-row: 2;
     grid-column: 1 / -1;
   }
