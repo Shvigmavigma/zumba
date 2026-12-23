@@ -137,6 +137,12 @@ export default {
         manualTitle: 'Результаты вручную',
         timeFormat: 'Время: mm:ss.mmm или hh:mm:ss.mmm.',
         manualEmptyLmu: 'Найдите пилотов поиском выше и добавьте их в таблицу.',
+        acsm: {
+          hint: 'JSON результатов из Assetto Corsa Server Manager. Пилоты находятся по Steam ID, номер и машина берутся из заявки. Повторная загрузка заменит результаты.',
+          teamHint: 'JSON результатов из Assetto Corsa Server Manager. Команда находится по Steam ID её пилотов, в результат идёт пилот с наибольшим числом кругов. Повторная загрузка заменит результаты.',
+          unmatched: 'Не найдены на сайте по Steam ID: {names}. Они есть в таблице, но рейтинг им не начислен.',
+          unmatchedTeams: 'Машины без команды в заявках: {names}.'
+        },
         acImport: {
           title: 'Заполнить из файла Assetto Corsa',
           hint: 'Файл сессии из Content Manager (папка Progress → Sessions). Из него берутся круги, итоговое время, лучший круг и лучшие секторы каждого гонщика.',
@@ -291,6 +297,12 @@ export default {
         manualTitle: 'Manual results',
         timeFormat: 'Time: mm:ss.mmm or hh:mm:ss.mmm.',
         manualEmptyLmu: 'Find drivers with the search above and add them to the table.',
+        acsm: {
+          hint: 'Assetto Corsa Server Manager results JSON. Drivers are found by Steam ID, the number and car come from the entry. Uploading again replaces the results.',
+          teamHint: 'Assetto Corsa Server Manager results JSON. A team is found by its drivers’ Steam IDs, and the driver with the most laps stands for it in the results. Uploading again replaces the results.',
+          unmatched: 'Not found on the site by Steam ID: {names}. They are in the table but get no rating.',
+          unmatchedTeams: 'Cars without an entered team: {names}.'
+        },
         acImport: {
           title: 'Fill in from an Assetto Corsa file',
           hint: 'A session file from Content Manager (Progress → Sessions folder). It gives each driver’s laps, total time, best lap and best sectors.',

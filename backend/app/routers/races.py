@@ -32,6 +32,7 @@ from app.crew_results import (
     build_acc_crew_results_payload,
     build_acsm_crew_results_payload,
     build_acsm_results_payload,
+    build_acsm_team_results_payload,
     build_manual_crew_results_payload,
     normalize_steam_id,
 )
@@ -371,6 +372,7 @@ def registration_to_json(registration: RaceRegistration, user: User | None = Non
     data = {
         "user_id": registration.user_id,
         "car_model": registration.car_model,
+        "livery": registration.livery,
         "pilot_number": registration.pilot_number,
         "registered_at": registration.registered_at.isoformat(),
     }
@@ -417,6 +419,7 @@ def team_registration_to_json(
         "team_avatar_color": team.avatar_color if team else None,
         "team_avatar_url": team.avatar_url if team else None,
         "car_model": registration.car_model,
+        "livery": registration.livery,
         "race_number": registration.race_number,
         "drivers": drivers,
         "registered_by": registration.registered_by,
@@ -673,6 +676,20 @@ async def registration_car_resolver(session: AsyncSession, race: Race | None):
     return resolved_car
 
 
+async def championship_liveries(session: AsyncSession, race: Race) -> dict[int, str]:
+    """A stage takes the livery from the pilot's championship registration."""
+    if race.championship_id is None:
+        return {}
+    rows = await session.execute(
+        select(ChampionshipRegistration.user_id, ChampionshipRegistration.livery).where(
+            ChampionshipRegistration.championship_id == race.championship_id,
+            ChampionshipRegistration.status == TeamApplicationStatus.approved,
+            ChampionshipRegistration.livery.is_not(None),
+        )
+    )
+    return dict(rows.all())
+
+
 async def build_ac_entry_list(session: AsyncSession, race: Race) -> str:
     """entry_list.ini of an Assetto Corsa race."""
     if race.is_crew_event:
@@ -683,18 +700,20 @@ async def build_ac_entry_list(session: AsyncSession, race: Race) -> str:
                 "name": crew.name,
                 "number": crew.race_number,
                 "car": crew.car_model,
+                "livery": crew.livery,
                 "drivers": [crew_driver_payload(member.user) for member in accepted_members(crew) if member.user is not None],
             }
             for crew in crews
         ]
     elif race.is_team_event:
         entries = [
-            {"name": team.name, "number": registration.race_number, "car": registration.car_model, "drivers": registration.drivers or []}
+            {"name": team.name, "number": registration.race_number, "car": registration.car_model, "livery": registration.livery, "drivers": registration.drivers or []}
             for registration, team in await get_team_registration_rows(session, race.id)
         ]
     else:
         rows = await get_registration_rows(session, race.id)
         resolved_car = await registration_car_resolver(session, race)
+        liveries = await championship_liveries(session, race)
         team_ids = {user.team_id for _, user in rows if user.team_id is not None}
         team_names = dict((await session.execute(select(Team.id, Team.name).where(Team.id.in_(team_ids)))).all()) if team_ids else {}
         entries = [
@@ -702,6 +721,7 @@ async def build_ac_entry_list(session: AsyncSession, race: Race) -> str:
                 "name": team_names.get(user.team_id),
                 "number": registration.pilot_number,
                 "car": resolved_car(registration, user),
+                "livery": registration.livery or liveries.get(user.id),
                 "drivers": [crew_driver_payload(user)],
             }
             for registration, user in rows
@@ -2030,6 +2050,8 @@ async def register_for_race(
             race_id=race.id,
             user_id=user.id,
             car_model=registration_car,
+            # A stage's livery is the one named in the championship registration.
+            livery=payload.livery if race.game == "AC" and race.championship_id is None else None,
             pilot_number=registration_number,
             registered_at=datetime.now(timezone.utc),
         )
@@ -2143,6 +2165,7 @@ async def register_team_for_race(
     car_model = payload.car_model.strip()
     if race.allowed_cars and car_model not in race.allowed_cars:
         raise HTTPException(status_code=400, detail="Car is not allowed")
+    livery = payload.livery if race.game == "AC" else None
     driver_ids = [driver.user_id for driver in payload.drivers]
     drivers = await build_team_driver_payloads(session, team, driver_ids)
     existing = await session.scalar(
@@ -2161,6 +2184,7 @@ async def register_team_for_race(
                 race_id=race.id,
                 team_id=team.id,
                 car_model=car_model,
+                livery=livery,
                 race_number=payload.race_number,
                 drivers=drivers,
                 registered_by=user.id,
@@ -2169,6 +2193,7 @@ async def register_team_for_race(
         )
     else:
         existing.car_model = car_model
+        existing.livery = livery
         existing.race_number = payload.race_number
         existing.drivers = drivers
         existing.registered_by = user.id
@@ -2498,8 +2523,6 @@ async def upload_acsm_results(
     ensure_can_manage_race(user, race, "upload simulator results to")
     if race.game != "AC":
         raise HTTPException(status_code=400, detail="ACSM results can only be uploaded for Assetto Corsa races")
-    if race.is_team_event:
-        raise HTTPException(status_code=400, detail="ACSM results are not supported for team races")
     users_by_steam = await users_by_steam_ids(session, acsm_steam_ids(payload.qualification_results, payload.race_results))
     if race.is_crew_event:
         crews = await load_race_crews(session, race)
@@ -2515,7 +2538,34 @@ async def upload_acsm_results(
             team = teams.get(pilot.team_id)
             return manual_result_pilot_data(pilot, team.name if team else None, team.abbreviation if team else None)
 
-        results = build_acsm_results_payload(race, payload.qualification_results, payload.race_results, users_by_steam, pilot_data)
+        if race.is_team_event:
+            team_entries = [
+                {
+                    "entry": {
+                        "team_id": team.id,
+                        "team_name": team.name,
+                        "team_abbreviation": team.abbreviation,
+                        "race_number": registration.race_number,
+                        "car_model": registration.car_model if registration.car_model.upper() != "TBD" else None,
+                    },
+                    # The drivers as registered; a Steam ID changed since is found by the account.
+                    "guids": {guid for driver in registration.drivers or [] if (guid := normalize_steam_id(driver.get("steam_id")))}
+                    | {guid for guid, item in users_by_steam.items() if item.id in {driver.get("user_id") for driver in registration.drivers or []}},
+                }
+                for registration, team in await get_team_registration_rows(session, race.id)
+            ]
+            results = build_acsm_team_results_payload(race, payload.qualification_results, payload.race_results, users_by_steam, pilot_data, team_entries)
+        else:
+            resolved_car = await registration_car_resolver(session, race)
+            entries = {
+                user.id: {
+                    "pilot_number": registration.pilot_number,
+                    "race_number": registration.pilot_number,
+                    "car_model": car if (car := resolved_car(registration, user)) and car.upper() != "TBD" else None,
+                }
+                for registration, user in await get_registration_rows(session, race.id)
+            }
+            results = build_acsm_results_payload(race, payload.qualification_results, payload.race_results, users_by_steam, pilot_data, entries)
     if not results["rows"]:
         raise HTTPException(status_code=400, detail="The ACSM result has no laps")
     return await finish_with_results(session, race, results)

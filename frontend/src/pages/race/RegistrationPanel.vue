@@ -3,7 +3,8 @@
 // number is checked as you type (format, 000, already taken in this race).
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Car, CheckCircle2, ChevronDown, ChevronUp, Hash, Info, Send, UserX } from 'lucide-vue-next'
+import { Car, CheckCircle2, ChevronDown, ChevronUp, Hash, Info, Paintbrush, Send, UserX } from 'lucide-vue-next'
+import LiveryField from '../../components/LiveryField.vue'
 import PilotRoles from '../../components/PilotRoles.vue'
 import UserAvatar from '../../components/UserAvatar.vue'
 import FormField from '../../ui/FormField.vue'
@@ -32,12 +33,14 @@ const props = defineProps({
 const emit = defineEmits(['register', 'unregister', 'toggle-driver', 'move-driver'])
 const car = defineModel('car', { type: String, default: '' })
 const pilotNumber = defineModel('pilotNumber', { type: String, default: '' })
+const livery = defineModel('livery', { type: String, default: '' })
 const teamRaceNumber = defineModel('teamRaceNumber', { type: String, default: '' })
 const { t } = useI18n()
 const { mods, seen: modsSeen, showMods } = useRaceMods(() => props.race)
 
 const cars = computed(() => props.race.allowed_cars || [])
 const isTeam = computed(() => Boolean(props.race.is_team_event))
+const isAc = computed(() => props.race.game === 'AC')
 const isEntered = computed(() => (isTeam.value ? props.teamRegistered : props.registered))
 const selectedDrivers = computed(() => {
   const members = new Map((props.myTeam?.members || []).map((member) => [member.id, member]))
@@ -99,6 +102,7 @@ const title = computed(() => {
         <div class="reg__ticket-main">
           <strong>{{ myTeamRegistration.team_name || t('raceDetails.teams') }}</strong>
           <span><Car :size="14" />{{ myTeamRegistration.car_model }}</span>
+          <span v-if="myTeamRegistration.livery" class="reg__livery" :title="t('liveryField.label')"><Paintbrush :size="14" />{{ myTeamRegistration.livery }}</span>
           <ol class="reg__chain">
             <li v-for="(driver, index) in myTeamRegistration.drivers || []" :key="driver.user_id || index">
               <b class="ui-num">{{ index + 1 }}</b>{{ driverName(driver) }}
@@ -138,6 +142,8 @@ const title = computed(() => {
               />
             </FormField>
           </div>
+
+          <LiveryField v-if="isAc" v-model="livery" />
 
           <div class="reg__drivers">
             <div class="reg__drivers-head">
@@ -183,6 +189,7 @@ const title = computed(() => {
         <div class="reg__ticket-main">
           <strong><CheckCircle2 :size="16" />{{ isChampionshipStage ? t('raceDetails.championshipStageRegistered') : t('raceDetails.alreadyRegistered') }}</strong>
           <span v-if="myEntry?.car_model"><Car :size="14" />{{ myEntry.car_model }}</span>
+          <span v-if="myEntry?.livery" class="reg__livery" :title="t('liveryField.label')"><Paintbrush :size="14" />{{ myEntry.livery }}</span>
           <span class="ui-faint">{{ t('racePage.form.enteredHint') }}</span>
         </div>
         <button class="ui-btn ui-btn--danger" type="button" :disabled="busy" @click="emit('unregister')">
@@ -224,6 +231,7 @@ const title = computed(() => {
             />
           </FormField>
         </div>
+        <LiveryField v-if="isAc && !isChampionshipStage" v-model="livery" />
         <p v-if="full" class="ui-alert ui-alert--info"><Info :size="18" />{{ t('racePage.form.fullNote') }}</p>
         <p v-if="mods.length" class="reg__mods">
           <WarningPulse :size="17" :calm="modsSeen" />{{ t('racePage.form.modsReminder') }}
@@ -417,6 +425,15 @@ const title = computed(() => {
   gap: 7px;
   color: var(--c-text-2);
   font-size: 13.5px;
+}
+
+.reg__ticket-main > .reg__livery {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.reg__livery svg {
+  flex: none;
 }
 
 .reg__chain {

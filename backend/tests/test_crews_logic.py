@@ -6,8 +6,8 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
-from app.crew_results import build_acc_crew_results_payload, build_acsm_crew_results_payload, build_acsm_results_payload
-from app.ac_entrylist import EntryListError, render_entry_list
+from app.crew_results import build_acc_crew_results_payload, build_acsm_crew_results_payload, build_acsm_results_payload, build_acsm_team_results_payload
+from app.ac_entrylist import EntryListError, clean_livery, livery_after_change, render_entry_list
 from app.crews import CrewNameError, crew_competes, crew_display_names, crew_name_key, normalize_crew_name
 from app.models import CrewMemberStatus, RaceStatus, TeamApplicationStatus, default_game_ratings
 from app.routers.championships import build_crew_standings
@@ -212,11 +212,82 @@ class AcsmImportTests(unittest.TestCase):
         self.assertEqual(rows[3]["valid_laps"], 9)
         self.assertEqual(result["format"], "acsm")
 
+    def test_a_solo_row_takes_the_number_and_car_of_the_registration(self):
+        entries = {3: {"race_number": 77, "pilot_number": 77, "car_model": "BMW M4 GT3"}, 1: {"race_number": 5, "pilot_number": 5, "car_model": None}}
+        result = build_acsm_results_payload(self.race, None, self.payload, self.users, lambda user: {"user_id": user.id, "race_number": 900}, entries)
+        rows = {row["user_id"]: row for row in result["rows"]}
+        self.assertEqual((rows[3]["race_number"], rows[3]["car_model"]), (77, "BMW M4 GT3"))
+        # Without a car in the registration the file's one stays.
+        self.assertEqual((rows[1]["race_number"], rows[1]["car_model"]), (5, "ks_ferrari"))
+
+    def test_a_solo_race_is_counted_by_driver_not_by_slot(self):
+        payload = dict(self.payload, Laps=[*self.payload["Laps"], acsm_lap(1, "111", 90_000)], Result=[{"CarId": 0, "DriverGuid": "222", "Disqualified": True}])
+        result = build_acsm_results_payload(self.race, None, payload, self.users, lambda user: {"user_id": user.id})
+        rows = {row["user_id"]: row for row in result["rows"]}
+        self.assertEqual(len(result["rows"]), 3)
+        self.assertEqual({user_id: row["lap_count"] for user_id, row in rows.items()}, {1: 7, 2: 4, 3: 10})
+        self.assertIsNone(rows[2]["finish_ms"])
+        self.assertEqual(rows[1]["finish_ms"], 7 * 90_000)
+        by_slot = dict(self.payload, Result=[{"CarId": 1, "Disqualified": True}])
+        rows = {row["user_id"]: row for row in build_acsm_results_payload(self.race, None, by_slot, self.users, lambda user: {"user_id": user.id})["rows"]}
+        self.assertIsNone(rows[3]["finish_ms"])
+        self.assertIsNotNone(rows[1]["finish_ms"])
+
+    def test_a_team_race_gets_one_row_per_team_car(self):
+        def team(team_id, number, guids):
+            return {"entry": {"team_id": team_id, "team_name": f"Team {team_id}", "race_number": number, "car_model": "BMW M4 GT3"}, "guids": guids}
+
+        qualification = dict(self.payload, Type="QUALIFY", Laps=[acsm_lap(0, "222", 88_000), acsm_lap(1, "333", 87_000)])
+        stranger = [acsm_lap(2, "999", 95_000)]
+        payload = dict(self.payload, Laps=[*self.payload["Laps"], *stranger])
+        teams = [team(10, 7, {"111", "222"}), team(20, 8, {"333"})]
+        result = build_acsm_team_results_payload(self.race, qualification, payload, self.users, lambda user: {"user_id": user.id, "team_id": 99, "race_number": 900}, teams)
+        rows = {row.get("team_id"): row for row in result["rows"]}
+        self.assertEqual(set(rows), {10, 20, None})
+        self.assertEqual((rows[10]["lap_count"], rows[10]["user_id"], rows[10]["race_number"], rows[10]["team_name"]), (10, 1, 7, "Team 10"))
+        self.assertEqual((rows[10]["qualification_position"], rows[20]["qualification_position"]), (2, 1))
+        self.assertIsNone(rows[None]["user_id"])
+        self.assertNotIn("crew_id", rows[10])
+
+    def test_a_team_result_goes_to_a_driver_of_its_entry(self):
+        team = {"entry": {"team_id": 10, "team_name": "Team 10", "race_number": 7}, "guids": {"222"}}
+        # 111 drove more laps: first with an account but outside the entry, then unknown to the site.
+        for users in (self.users, {"222": self.users["222"]}):
+            result = build_acsm_team_results_payload(self.race, None, self.payload, users, lambda user: {"user_id": user.id}, [team])
+            [row] = [row for row in result["rows"] if row.get("team_id") == 10]
+            self.assertEqual((row["user_id"], row["player_id"], row["lap_count"]), (2, "222", 10))
+
     def test_a_qualifying_file_is_not_a_race(self):
         from fastapi import HTTPException
 
         with self.assertRaises(HTTPException):
             build_acsm_results_payload(self.race, None, dict(self.payload, Type="QUALIFY"), self.users, lambda user: {})
+
+
+class LiveryTests(unittest.TestCase):
+    def test_the_folder_name_is_kept_letter_for_letter(self):
+        self.assertEqual(clean_livery("  00_My  Skin #46 "), "00_My  Skin #46")
+        self.assertEqual(clean_livery("Красная линия"), "Красная линия")
+        for empty in (None, "", "   "):
+            self.assertIsNone(clean_livery(empty))
+
+    def test_a_path_or_a_broken_name_is_refused(self):
+        for value in ("skins\\my", "a/b", "a;b", "a\nb", 'a"b', "..", "x" * 161):
+            with self.assertRaises(ValueError):
+                clean_livery(value)
+
+    def test_another_car_drops_the_old_livery(self):
+        entry = SimpleNamespace(livery="old")
+        self.assertEqual(livery_after_change(entry, {}, False), "old")
+        self.assertIsNone(livery_after_change(entry, {}, True))
+        self.assertEqual(livery_after_change(entry, {"livery": "new"}, True), "new")
+        self.assertIsNone(livery_after_change(entry, {"livery": None}, False))
+
+    def test_the_export_writes_it_as_the_skin(self):
+        drivers = [{"steam_id": "1", "nickname": "A"}]
+        text = render_entry_list([{"number": 1, "car": "ks_bmw", "livery": "My  Skin", "drivers": drivers}, {"number": 2, "car": "ks_bmw", "drivers": drivers}], {})
+        self.assertIn("SKIN=My  Skin\n", text)
+        self.assertIn("SKIN=\n", text)
 
 
 class CrewStandingsTests(unittest.IsolatedAsyncioTestCase):

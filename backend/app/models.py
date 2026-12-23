@@ -491,6 +491,8 @@ class ChampionshipRegistration(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     status: Mapped[TeamApplicationStatus] = enum_column(TeamApplicationStatus)
     car_model: Mapped[str | None] = mapped_column(String(80))
+    # Assetto Corsa: the skin folder the pilot named, for SKIN of entry_list.ini.
+    livery: Mapped[str | None] = mapped_column(String(160))
     pilot_number: Mapped[int] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
@@ -579,6 +581,8 @@ class TeamRaceRegistration(Base):
     race_id: Mapped[int] = mapped_column(ForeignKey("races.id", ondelete="CASCADE"), index=True)
     team_id: Mapped[int] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"), index=True)
     car_model: Mapped[str] = mapped_column(String(80))
+    # Assetto Corsa: the skin folder the pilot named, for SKIN of entry_list.ini.
+    livery: Mapped[str | None] = mapped_column(String(160))
     race_number: Mapped[int] = mapped_column(Integer)
     drivers: Mapped[list[dict]] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
     registered_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
@@ -617,6 +621,8 @@ class RaceRegistration(Base):
     race_id: Mapped[int] = mapped_column(ForeignKey("races.id", ondelete="CASCADE"), index=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     car_model: Mapped[str] = mapped_column(String(80))
+    # Assetto Corsa: the skin folder the pilot named, for SKIN of entry_list.ini.
+    livery: Mapped[str | None] = mapped_column(String(160))
     pilot_number: Mapped[int] = mapped_column(Integer)
     registered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
@@ -645,6 +651,8 @@ class Crew(Base):
     name: Mapped[str] = mapped_column(String(24))
     name_key: Mapped[str] = mapped_column(String(24), index=True)
     car_model: Mapped[str | None] = mapped_column(String(80))
+    # Assetto Corsa: the skin folder the pilot named, for SKIN of entry_list.ini.
+    livery: Mapped[str | None] = mapped_column(String(160))
     race_number: Mapped[int | None] = mapped_column(Integer)
     status: Mapped[TeamApplicationStatus] = enum_column(TeamApplicationStatus)
     ever_approved: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)

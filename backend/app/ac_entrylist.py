@@ -1,8 +1,36 @@
 """``entry_list.ini`` of an Assetto Corsa server, in the shape ACSM uses: one
 ``[CAR_n]`` section per car, the drivers of a crew joined by ``;``."""
 
+LIVERY_MAX_LENGTH = 160
+# Windows does not allow the first ones in a folder name; ";" separates values in the ini.
+LIVERY_FORBIDDEN = set('\\/:*?"<>|;')
+
+
 class EntryListError(ValueError):
     pass
+
+
+def clean_livery(value: str | None) -> str | None:
+    """The skin folder a pilot named, or None when the field is empty.
+
+    It has to match the folder letter for letter, so nothing is corrected
+    but the spaces around it."""
+    livery = str(value or "").strip()
+    if not livery:
+        return None
+    if len(livery) > LIVERY_MAX_LENGTH:
+        raise ValueError(f"Livery name must be at most {LIVERY_MAX_LENGTH} characters")
+    if livery in {".", ".."} or any(char in LIVERY_FORBIDDEN or not char.isprintable() for char in livery):
+        raise ValueError("Livery must be the name of a skin folder")
+    return livery
+
+
+def livery_after_change(item, data: dict, car_changed: bool) -> str | None:
+    """The livery of an entry after a change of it (``data``: the fields sent).
+    A skin belongs to one car: with another car the old one is dropped."""
+    if "livery" in data:
+        return data["livery"]
+    return None if car_changed else item.livery
 
 
 def ini_value(value) -> str:
@@ -19,7 +47,8 @@ def render_entry_list(entries: list[dict], car_mods: dict) -> str:
     """``entries``: name (team or crew, may be empty), number, car, drivers.
 
     A car's mod folder comes from the site's settings; a car that is already
-    named like a folder needs no setting. The skin is left empty for ACSM."""
+    named like a folder needs no setting. The skin is the one the pilot named
+    when registering; without it the field is empty and ACSM assigns one."""
     if not entries:
         raise EntryListError("There are no participants to export")
     mods = {name.casefold(): mod for name, mod in car_mods.items()}
@@ -41,7 +70,7 @@ def render_entry_list(entries: list[dict], car_mods: dict) -> str:
             "TEAM": team,
             "GUID": ";".join(ini_value(driver.get("steam_id")) for driver in entry["drivers"]),
             "MODEL": folder,
-            "SKIN": "",
+            "SKIN": entry.get("livery") or "",
             "BALLAST": 0,
             "SPECTATOR_MODE": 0,
             "RESTRICTOR": 0,

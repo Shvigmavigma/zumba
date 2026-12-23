@@ -2,11 +2,13 @@
 // The registration "ticket": where registration stands, a countdown to the
 // next deadline, and the one thing the pilot can do now — apply, wait for a
 // decision, change the car, or sign in.
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { AlertCircle, ArrowRight, CheckCircle2, Clock3, LogIn, Lock, Send, Users, XCircle } from 'lucide-vue-next'
 import Countdown from '../../ui/fx/Countdown.vue'
 import FormField from '../../ui/FormField.vue'
+import LiveryField from '../../components/LiveryField.vue'
+import { liveryForCar } from '../../livery'
 import { formatPilotNumber } from '../../pilotDisplay'
 import { state } from '../../store'
 import { formatInTimeZone } from '../../timezone'
@@ -22,8 +24,16 @@ const emit = defineEmits(['apply', 'change-car'])
 const pilotNumber = defineModel('pilotNumber', { type: String, default: '' })
 const car = defineModel('car', { type: String, default: '' })
 const myCar = defineModel('myCar', { type: String, default: '' })
+const livery = defineModel('livery', { type: String, default: '' })
+const myLivery = defineModel('myLivery', { type: String, default: '' })
 
 const { t } = useI18n()
+
+const isAc = computed(() => props.championship.game === 'AC')
+watch(myCar, (value) => {
+  const saved = props.myRegistration
+  myLivery.value = liveryForCar(myLivery.value, saved?.livery, value === (saved?.car_model || ''))
+})
 
 const phase = computed(() => registrationPhase(props.championship))
 const status = computed(() => props.championship.my_registration_status || '')
@@ -46,7 +56,7 @@ const countdown = computed(() => {
 const notice = computed(() => {
   const mine = props.myRegistration
   if (status.value === 'approved') {
-    const details = mine ? t('champPage.reg.approvedText', { number: formatPilotNumber(mine.pilot_number), car: mine.car_model || '—' }) : ''
+    const details = mine ? t('champPage.reg.approvedText', { number: formatPilotNumber(mine.pilot_number), car: mine.car_model || '—' }) + (mine.livery ? ` · ${t('liveryField.mine', { livery: mine.livery })}` : '') : ''
     return { tone: 'green', icon: CheckCircle2, title: t('championships.requestApproved'), text: details }
   }
   if (status.value === 'pending') return { tone: 'amber', icon: Clock3, title: t('championships.requestPending'), text: t('champPage.reg.pendingText') }
@@ -144,6 +154,8 @@ function shortDate(value) {
         </template>
       </FormField>
 
+      <LiveryField v-if="isAc" v-model="livery" />
+
       <button v-magnet v-spark class="ui-btn ui-btn--primary ui-btn--lg ui-btn--block" type="submit">
         <Send :size="17" />{{ t('championships.submitRequest') }}
       </button>
@@ -160,6 +172,7 @@ function shortDate(value) {
           <input v-else :id="id" v-model="myCar" class="ui-input" maxlength="80" required :aria-describedby="describedBy" />
         </template>
       </FormField>
+      <LiveryField v-if="isAc" v-model="myLivery" />
       <button class="ui-btn ui-btn--outline ui-btn--block" type="submit">{{ t('championships.change') }}</button>
     </form>
   </section>

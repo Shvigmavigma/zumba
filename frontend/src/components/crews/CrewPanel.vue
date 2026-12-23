@@ -8,9 +8,11 @@ import { useI18n } from 'vue-i18n'
 import { AlertTriangle, Car, Check, Hash, Info, Mail, Pencil, Send, ShieldCheck, Trash2, UserPlus, Users, X } from 'lucide-vue-next'
 import FormField from '../../ui/FormField.vue'
 import EmptyState from '../../ui/EmptyState.vue'
+import LiveryField from '../LiveryField.vue'
 import CrewCard from './CrewCard.vue'
 import PilotPicker from './PilotPicker.vue'
 import { formatPilotNumber } from '../../pilotDisplay'
+import { liveryForCar, liveryIssue, liveryValue } from '../../livery'
 import { state } from '../../store'
 import { CREW_NAME_MAX_LENGTH, crewApi, crewNameIssue, crewPilotName, normalizeCrewName } from '../../crews'
 
@@ -41,6 +43,7 @@ const renameValue = ref('')
 const detailsOpen = ref(false)
 const detailsCar = ref('')
 const detailsNumber = ref('')
+const detailsLivery = ref('')
 // Staff.
 const staffOpen = ref(false)
 const staffForm = ref(emptyForm())
@@ -51,7 +54,7 @@ const staffRenameValue = ref('')
 const staffAddId = ref(null)
 
 function emptyForm() {
-  return { name: '', car: props.allowedCars[0] || '', number: '' }
+  return { name: '', car: props.allowedCars[0] || '', number: '', livery: '' }
 }
 
 const maxPilots = computed(() => Number(data.value?.event?.crew_max_pilots) || 0)
@@ -64,6 +67,7 @@ const approvedCount = computed(() => crews.value.filter((crew) => crew.status ==
 const registrationOpen = computed(() => Boolean(data.value?.registration_open))
 const changesOpen = computed(() => Boolean(data.value?.changes_open))
 const cars = computed(() => props.allowedCars || [])
+const isAc = computed(() => props.game === 'AC')
 
 function activeSeats(crew) {
   return crew.members.filter((member) => ['accepted', 'invited', 'queued'].includes(member.status))
@@ -96,7 +100,7 @@ const formNumberError = computed(() => numberError(form.value.number))
 const renameError = computed(() => nameError(renameValue.value))
 const staffNameError = computed(() => nameError(staffForm.value.name, false))
 const staffRenameError = computed(() => nameError(staffRenameValue.value))
-const formValid = computed(() => !crewNameIssue(form.value.name) && form.value.number && !formNumberError.value && (form.value.car || !cars.value.length))
+const formValid = computed(() => !crewNameIssue(form.value.name) && form.value.number && !formNumberError.value && !liveryIssue(form.value.livery) && (form.value.car || !cars.value.length))
 
 async function load() {
   loadError.value = ''
@@ -143,6 +147,7 @@ async function registerCrew() {
     name: normalizeCrewName(form.value.name),
     car_model: form.value.car || cars.value[0] || 'TBD',
     race_number: Number(form.value.number),
+    ...(isAc.value ? { livery: liveryValue(form.value.livery) } : {}),
     invite_user_ids: invitees.value.map((pilot) => pilot.id)
   }), t('crews.notice.registered'))
   if (ok) {
@@ -170,14 +175,19 @@ async function saveRename() {
 function startDetails() {
   detailsCar.value = myCrew.value.car_model || cars.value[0] || ''
   detailsNumber.value = myCrew.value.race_number ? String(myCrew.value.race_number) : ''
+  detailsLivery.value = myCrew.value.livery || ''
   detailsOpen.value = true
 }
 
 const detailsNumberError = computed(() => (myCrew.value ? numberError(detailsNumber.value, myCrew.value.id) : ''))
 
+watch(detailsCar, (value) => {
+  if (detailsOpen.value) detailsLivery.value = liveryForCar(detailsLivery.value, myCrew.value?.livery, value === myCrew.value?.car_model)
+})
+
 async function saveDetails() {
   if (!detailsNumber.value || detailsNumberError.value) return
-  if (await run(() => crewApi.update(myCrew.value.id, { car_model: detailsCar.value, race_number: Number(detailsNumber.value) }), t('crews.notice.saved'))) detailsOpen.value = false
+  if (await run(() => crewApi.update(myCrew.value.id, { car_model: detailsCar.value, race_number: Number(detailsNumber.value), ...(isAc.value ? { livery: liveryValue(detailsLivery.value) } : {}) }), t('crews.notice.saved'))) detailsOpen.value = false
 }
 
 async function invite(pilot) {
@@ -342,6 +352,7 @@ defineExpose({ reload: load })
                   <input :id="id" v-model="detailsNumber" class="ui-input crews__number" inputmode="numeric" maxlength="3" required :aria-invalid="invalid" />
                 </FormField>
               </div>
+              <LiveryField v-if="isAc" v-model="detailsLivery" />
               <div class="crews__actions">
                 <button class="ui-btn ui-btn--primary ui-btn--sm" type="submit" :disabled="busy || Boolean(detailsNumberError)">{{ t('common.save') }}</button>
                 <button class="ui-btn ui-btn--ghost ui-btn--sm" type="button" @click="detailsOpen = false">{{ t('common.cancel') }}</button>
@@ -394,6 +405,7 @@ defineExpose({ reload: load })
               <input :id="id" v-model="form.number" class="ui-input crews__number" inputmode="numeric" maxlength="3" placeholder="001" required :aria-describedby="describedBy" :aria-invalid="invalid" />
             </FormField>
           </div>
+          <LiveryField v-if="isAc" v-model="form.livery" />
 
           <div v-if="maxPilots > 1" class="crews__invite">
             <PilotPicker v-if="formSeatsLeft > 0" :label="t('crews.form.invite')" :game="game" :exclude-ids="[...invitees.map((pilot) => pilot.id), state.user.id]" :disabled="busy" @pick="addInvitee" />

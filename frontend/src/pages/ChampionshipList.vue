@@ -30,6 +30,7 @@ import {
   pilotNumberDraft,
   serializeFormDates
 } from './championships/helpers'
+import { liveryValue } from '../livery'
 import { activeTimeZone, dateTimeToIso, toDateTimeInput } from '../timezone'
 
 const { t } = useI18n()
@@ -47,6 +48,8 @@ const editOpen = ref(false)
 const applyPilotNumber = ref(pilotNumberDraft(state.user?.pilot_number))
 const applyCar = ref('')
 const myCarDraft = ref('')
+const applyLivery = ref('')
+const myLiveryDraft = ref('')
 const standingsPage = ref(1)
 // The standings open folded on every championship: the top three, then the stages.
 const standingsExpanded = ref(false)
@@ -221,7 +224,8 @@ async function applyToChampionship() {
       method: 'POST',
       body: {
         pilot_number: parsePilotNumber(applyPilotNumber.value, t('championships.invalidPilotNumber')),
-        car_model: parseCar(applyCar.value, t('championships.chooseCar'))
+        car_model: parseCar(applyCar.value, t('championships.chooseCar')),
+        ...(selected.value.game === 'AC' ? { livery: liveryValue(applyLivery.value) } : {})
       }
     })
     replaceChampionship(updated)
@@ -247,7 +251,7 @@ async function updateMyCar() {
     const car = parseCar(myCarDraft.value, t('championships.chooseCar'))
     const updated = await api(`/championships/${selected.value.id}/me/car`, {
       method: 'PATCH',
-      body: { car_model: car }
+      body: { car_model: car, ...(selected.value.game === 'AC' ? { livery: liveryValue(myLiveryDraft.value) } : {}) }
     })
     replaceChampionship(updated)
   } catch (err) {
@@ -279,8 +283,10 @@ watch(() => form.value.is_team_event, (value) => {
 watch(selected, () => {
   standingsPage.value = 1
   myCarDraft.value = myRegistration.value?.car_model || ''
+  myLiveryDraft.value = myRegistration.value?.livery || ''
   applyPilotNumber.value = pilotNumberDraft(state.user?.pilot_number)
   applyCar.value = ''
+  applyLivery.value = ''
   editOpen.value = false
 })
 </script>
@@ -322,6 +328,8 @@ watch(selected, () => {
               v-model:pilot-number="applyPilotNumber"
               v-model:car="applyCar"
               v-model:my-car="myCarDraft"
+              v-model:livery="applyLivery"
+              v-model:my-livery="myLiveryDraft"
               :championship="selected"
               :allowed-cars="selectedAllowedCars"
               :my-registration="myRegistration"

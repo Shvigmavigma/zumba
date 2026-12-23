@@ -38,6 +38,11 @@ from app.deps import require_admin
 from app.routers import championships, crews, notifications, race_assets, races
 from app.schemas import (
     AcCarModsUpdate,
+    AcsmResultsUpload,
+    ChampionshipApplyRequest,
+    ChampionshipCarUpdate,
+    ChampionshipRegistrationModeration,
+    ChampionshipRegistrationRead,
     CrewCreate,
     CrewManualCreate,
     CrewPilotRequest,
@@ -530,6 +535,123 @@ class CrewFlowTest(unittest.IsolatedAsyncioTestCase):
         pilots = {item["user_id"]: item["points"] for item in data["standings"]}
         # a2 did not drive this stage: no points for it.
         self.assertEqual(pilots, {b1.id: 25, a1.id: 18})
+
+    async def make_ac(self, race: Race) -> Race:
+        async with self.Session() as session:
+            stored = await session.get(Race, race.id)
+            stored.game = "AC"
+            stored.allowed_cars = ["ks_bmw", "ks_audi"]
+            await session.commit()
+            return stored
+
+    async def entry_list(self, race: Race) -> str:
+        async with self.Session() as session:
+            return await races.build_ac_entry_list(session, await session.get(Race, race.id))
+
+    async def test_an_older_database_gets_the_livery_columns(self):
+        tables = ("race_registrations", "championship_registrations", "team_race_registrations", "crews")
+        async with self.engine.begin() as conn:
+            for table in tables:
+                await conn.execute(text(f"ALTER TABLE {table} DROP COLUMN livery"))
+        await db.init_db()
+        await db.init_db()
+        async with self.engine.connect() as conn:
+            found = (await conn.execute(text("SELECT table_name FROM information_schema.columns WHERE column_name = 'livery'"))).scalars().all()
+        self.assertEqual(set(found), set(tables))
+
+    async def test_a_solo_livery_goes_into_the_entry_list_and_results_come_from_acsm(self):
+        race = await self.make_ac(await self.create_race(crew_max=None))
+        first, second, third = self.pilots[:3]
+        for user, livery in ((first, " 00_My  Skin "), (second, "")):
+            await self.call(races.register_for_race, race_id=race.id, payload=RaceRegisterRequest(car_model="ks_bmw", pilot_number=500 + user.id, livery=livery), user=user)
+        # Staff do not name a livery for a pilot.
+        shown = await self.call(races.force_register_pilot_for_race, race_id=race.id, user_id=third.id, payload=RaceRegisterRequest(car_model="ks_audi", livery="x"), _=self.admin)
+        self.assertEqual([item["livery"] for item in shown.registered_pilots], ["00_My  Skin", None, None])
+        exported = await self.entry_list(race)
+        self.assertEqual([line for line in exported.splitlines() if line.startswith("SKIN=")], ["SKIN=00_My  Skin", "SKIN=", "SKIN="])
+
+        laps = [{"CarId": index, "DriverGuid": user.steam_id, "LapTime": 90_000 + index * 1000, "Sectors": [30_000, 30_000, 30_000 + index * 1000], "Cuts": 0} for index, user in enumerate((first, second)) for _ in range(5)]
+        session_file = {"Type": "RACE", "TrackName": "monza", "Cars": [{"CarId": 0, "Model": "mod_a", "Driver": {}}, {"CarId": 1, "Model": "mod_a", "Driver": {}}], "Laps": laps, "Result": []}
+        for _ in range(2):  # A second upload replaces the first.
+            finished = await self.call(races.upload_acsm_results, race_id=race.id, payload=AcsmResultsUpload(race_results=session_file), user=self.moder)
+        rows = finished.results["rows"]
+        self.assertEqual([(row["position"], row["user_id"], row["race_number"], row["car_model"]) for row in rows], [(1, first.id, 500 + first.id, "ks_bmw"), (2, second.id, 500 + second.id, "ks_bmw")])
+        async with self.Session() as session:
+            self.assertEqual((await session.get(User, first.id)).game_ratings["AC"]["race_count"], 1)
+
+    async def test_a_livery_is_kept_for_assetto_corsa_only(self):
+        race = await self.create_race(crew_max=None)
+        shown = await self.call(races.register_for_race, race_id=race.id, payload=RaceRegisterRequest(car_model=CAR, pilot_number=5, livery="skin"), user=self.pilots[0])
+        self.assertIsNone(shown.registered_pilots[0]["livery"])
+        with self.assertRaises(ValidationError):
+            RaceRegisterRequest(car_model=CAR, pilot_number=5, livery="skins/one")
+
+    async def test_a_team_race_exports_its_livery_and_takes_acsm_results(self):
+        race = await self.make_ac(await self.create_race(crew_max=None, team=True))
+        owner, mate = self.pilots[:2]
+        async with self.Session() as session:
+            team = Team(name="Alpha", abbreviation="ALP", description="", owner_id=owner.id)
+            session.add(team)
+            await session.flush()
+            for user in (owner, mate):
+                (await session.get(User, user.id)).team_id = team.id
+            await session.commit()
+        async with self.Session() as session:
+            owner = await session.get(User, owner.id)
+
+        def entry(livery):
+            return TeamRaceRegisterRequest(car_model="ks_bmw", race_number=44, livery=livery, drivers=[{"user_id": owner.id}, {"user_id": mate.id}])
+
+        await self.call(races.register_team_for_race, race_id=race.id, payload=entry("first"), user=owner)
+        shown = await self.call(races.register_team_for_race, race_id=race.id, payload=entry("team_skin"), user=owner)
+        self.assertEqual(shown.team_registrations[0]["livery"], "team_skin")
+        self.assertIn("SKIN=team_skin\n", await self.entry_list(race))
+        laps = [{"CarId": 0, "DriverGuid": guid, "LapTime": 90_000, "Sectors": [30_000] * 3, "Cuts": 0} for guid in [owner.steam_id] * 2 + [mate.steam_id] * 3]
+        session_file = {"Type": "RACE", "TrackName": "monza", "Cars": [{"CarId": 0, "Model": "ks_bmw", "Driver": {}}], "Laps": laps, "Result": []}
+        finished = await self.call(races.upload_acsm_results, race_id=race.id, payload=AcsmResultsUpload(race_results=session_file), user=self.moder)
+        [row] = finished.results["rows"]
+        self.assertEqual((row["team_name"], row["race_number"], row["user_id"], row["lap_count"]), ("Alpha", 44, mate.id, 5))
+
+    async def test_a_crew_livery_can_be_changed_and_goes_with_the_car(self):
+        race = await self.make_ac(await self.create_race(crew_max=2))
+        creator = self.pilots[0]
+        await self.call(crews.register_race_crew, race_id=race.id, payload=CrewCreate(name="Alpha", car_model="ks_bmw", race_number=9, livery="one"), user=creator)
+        crew = await self.crew_of(creator)
+        await self.call(crews.approve_crew, crew_id=crew.id, staff=self.moder)
+        self.assertIn("SKIN=one\n", await self.entry_list(race))
+        listing = await self.call(crews.update_crew, crew_id=crew.id, payload=CrewUpdate(livery="two"), user=creator)
+        self.assertEqual((listing["crews"][0]["livery"], listing["crews"][0]["status"]), ("two", TeamApplicationStatus.approved))
+        await self.call(crews.staff_update_crew, crew_id=crew.id, payload=CrewUpdate(name="Beta"), staff=self.moder)
+        self.assertEqual((await self.crew_of(creator)).livery, "two")
+        await self.call(crews.staff_update_crew, crew_id=crew.id, payload=CrewUpdate(car_model="ks_audi"), staff=self.moder)
+        self.assertIsNone((await self.crew_of(creator)).livery)
+
+    async def test_a_championship_livery_reaches_its_stages(self):
+        pilot = self.pilots[0]
+        async with self.Session() as session:
+            championship = Championship(
+                name="AC Cup", description="", game="AC", classes=[], is_published=True, car_change_allowed=True, creator_id=self.admin.id,
+                registration_start=now() - timedelta(days=1), registration_end=now() + timedelta(days=1),
+                championship_start=now() + timedelta(days=2), championship_end=now() + timedelta(days=9),
+            )
+            session.add(championship)
+            await session.commit()
+        stage = await self.make_ac(await self.create_race(crew_max=None))
+        async with self.Session() as session:
+            stored = await session.get(Race, stage.id)
+            stored.championship_id, stored.championship_round = championship.id, 1
+            await session.commit()
+        with mock.patch.object(championships, "cars_for_championship", return_value=["ks_bmw", "ks_audi"]):
+            shown = await self.call(championships.apply_to_championship, championship_id=championship.id, payload=ChampionshipApplyRequest(pilot_number=12, car_model="ks_bmw", livery="cup"), user=pilot)
+            [mine] = shown["registrations"]
+            self.assertEqual(ChampionshipRegistrationRead.model_validate(mine).livery, "cup")
+            await self.call(championships.moderate_championship_registration, championship_id=championship.id, registration_id=mine["id"], payload=ChampionshipRegistrationModeration(status="approved", car_model="ks_bmw"), user=self.moder)
+            self.assertIn("SKIN=cup\n", await self.entry_list(stage))
+            change = lambda **data: self.call(championships.update_my_championship_car, championship_id=championship.id, payload=ChampionshipCarUpdate(**data), user=pilot)
+            await change(car_model="ks_audi", livery="audi_skin")
+            self.assertIn("SKIN=audi_skin\n", await self.entry_list(stage))
+            await self.call(championships.update_championship_participant_car, championship_id=championship.id, user_id=pilot.id, payload=ChampionshipCarUpdate(car_model="ks_bmw"), user=self.moder)
+            self.assertIn("SKIN=\n", await self.entry_list(stage))
 
     async def test_team_races_work_as_before_and_registrations_do_not_mix(self):
         crew_race = await self.create_race(crew_max=2)

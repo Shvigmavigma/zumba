@@ -29,6 +29,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.ac_entrylist import livery_after_change
 from app.crews import (
     ACTIVE_SEAT_STATUSES,
     CrewNameError,
@@ -259,6 +260,14 @@ def send_to_moderation(crew: Crew) -> None:
         crew.rejection_reason = None
 
 
+def crew_changes(event: CrewEvent, payload: CrewUpdate) -> dict:
+    """The fields sent; only Assetto Corsa entries have a livery."""
+    data = payload.model_dump(exclude_unset=True)
+    if event.source.game != "AC":
+        data.pop("livery", None)
+    return data
+
+
 async def event_names(session: AsyncSession, event: CrewEvent) -> dict[int, str]:
     return crew_display_names(await load_event_crews(session, event.race_id, event.championship_id))
 
@@ -301,6 +310,7 @@ def crew_payload(crew: Crew, names: dict[int, str], viewer: User | None, event: 
         "name": crew.name,
         "display_name": names.get(crew.id, crew.name),
         "car_model": crew.car_model,
+        "livery": crew.livery,
         "race_number": crew.race_number,
         "status": crew.status,
         "ever_approved": crew.ever_approved,
@@ -509,6 +519,7 @@ async def create_crew_for_event(session: AsyncSession, event: CrewEvent, payload
         name=name,
         name_key=crew_name_key(name),
         car_model=car,
+        livery=payload.livery if event.source.game == "AC" else None,
         race_number=payload.race_number,
         status=TeamApplicationStatus.pending,
         ever_approved=False,
@@ -570,8 +581,9 @@ async def update_crew(
     event = await crew_event(session, crew)
     if not event.changes_open:
         raise HTTPException(status_code=400, detail=ERR_CHANGES_CLOSED)
-    data = payload.model_dump(exclude_unset=True)
+    data = crew_changes(event, payload)
     changed = False
+    old_car = crew.car_model
     if data.get("name") is not None:
         name = validated_name(data["name"])
         if name != crew.name:
@@ -591,6 +603,10 @@ async def update_crew(
         await ensure_race_number_free(session, event, data["race_number"], crew.id)
         add_crew_history(crew, "number_changed", user, race_number=data["race_number"])
         crew.race_number = data["race_number"]
+        changed = True
+    livery = livery_after_change(crew, data, crew.car_model != old_car)
+    if livery != crew.livery:
+        crew.livery = livery
         changed = True
     if changed and crew.status == TeamApplicationStatus.rejected:
         send_to_moderation(crew)
@@ -909,7 +925,7 @@ async def staff_update_crew(
 ):
     crew = await get_crew_for_update(session, crew_id)
     event = await crew_event(session, crew)
-    data = payload.model_dump(exclude_unset=True)
+    data = crew_changes(event, payload)
     if data.get("name") is not None:
         name = validated_name(data["name"])
         if name != crew.name:
@@ -917,7 +933,11 @@ async def staff_update_crew(
             crew.name = name
             crew.name_key = crew_name_key(name)
     if data.get("car_model") is not None:
-        crew.car_model = await validated_car(session, event, data["car_model"])
+        car = await validated_car(session, event, data["car_model"])
+        crew.livery = livery_after_change(crew, data, car != crew.car_model)
+        crew.car_model = car
+    elif "livery" in data:
+        crew.livery = data["livery"]
     if data.get("race_number") is not None and data["race_number"] != crew.race_number:
         await ensure_race_number_free(session, event, data["race_number"], crew.id)
         crew.race_number = data["race_number"]

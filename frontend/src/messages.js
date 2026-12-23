@@ -1,5 +1,14 @@
 export const messages = {
   ru: {
+    liveryField: {
+      label: 'Ливрея',
+      optional: 'необязательно',
+      hint: 'Название папки со скином, точно как в проводнике: content/cars/машина/skins. Нет своей ливреи — оставьте пустым.',
+      placeholder: '00_my_livery',
+      mine: 'Ливрея: {livery}',
+      invalid: 'Нужно только имя папки: без пути и символов \\ / : * ? " > < ;',
+      tooLong: 'Не длиннее {max} символов.'
+    },
     crews: {
       chip: 'Экипажи',
       badge: 'Экипажи до {max}',
@@ -230,7 +239,8 @@ export const messages = {
         crewNotInRace: 'Один из экипажей не зарегистрирован в этой гонке.',
         duplicateCrew: 'Экипаж встречается в результатах дважды.',
         acsmNotAc: 'Результаты ACSM загружаются только для гонок Assetto Corsa.',
-        acsmTeam: 'Для командных гонок результаты ACSM не поддерживаются.',
+        livery: 'В поле ливреи нужно одно имя папки, без пути и символов \\ / : * ? " > < ;',
+        liveryLong: 'Название ливреи — не длиннее 160 символов.',
         acsmInvalid: 'Это не файл результатов ACSM: в нём нет машин и кругов.',
         acsmNoLaps: 'В файле ACSM нет ни одного круга.',
         acMissingMods: 'Администратору нужно указать папку мода в «Админ-панель → Моды машин» для: {cars}',
@@ -690,7 +700,7 @@ export const messages = {
       },
       carMods: {
         title: 'Моды машин',
-        lead: 'Папки модов AC из content/cars для entry_list.ini. Машины и классы берутся из справочника выше, скины назначает ACSM.',
+        lead: 'Папки модов AC из content/cars для entry_list.ini. Машины и классы берутся из справочника выше, ливрею пилот указывает при регистрации; без неё скин назначает ACSM.',
         name: 'Машина',
         folder: 'Папка мода',
         none: 'Папка не указана',
@@ -1420,6 +1430,15 @@ export const messages = {
     }
   },
   en: {
+    liveryField: {
+      label: 'Livery',
+      optional: 'optional',
+      hint: 'The skin folder name, exactly as in Explorer: content/cars/car/skins. No livery of your own? Leave it empty.',
+      placeholder: '00_my_livery',
+      mine: 'Livery: {livery}',
+      invalid: 'Only the folder name: no path and none of \\ / : * ? " > < ;',
+      tooLong: 'At most {max} characters.'
+    },
     crews: {
       chip: 'Crews',
       badge: 'Crews of up to {max}',
@@ -1650,7 +1669,8 @@ export const messages = {
         crewNotInRace: 'One of the crews is not registered for this race.',
         duplicateCrew: 'A crew appears twice in the results.',
         acsmNotAc: 'ACSM results can only be uploaded for Assetto Corsa races.',
-        acsmTeam: 'ACSM results are not supported for team races.',
+        livery: 'The livery is one folder name, without a path or the characters \\ / : * ? " > < ;',
+        liveryLong: 'A livery name is at most 160 characters.',
         acsmInvalid: 'This is not an ACSM results file: it has no cars or laps.',
         acsmNoLaps: 'The ACSM file has no laps.',
         acMissingMods: 'An admin needs to set the mod folder in Admin panel → Car mods for: {cars}',
@@ -2110,7 +2130,7 @@ export const messages = {
       },
       carMods: {
         title: 'Car mods',
-        lead: 'AC mod folders from content/cars for entry_list.ini. Cars and classes come from the catalogue above, ACSM assigns the skins.',
+        lead: 'AC mod folders from content/cars for entry_list.ini. Cars and classes come from the catalogue above, the pilot names the livery when registering; without one ACSM assigns the skin.',
         name: 'Car',
         folder: 'Mod folder',
         none: 'No folder set',

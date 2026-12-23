@@ -6,6 +6,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import AfterValidator, BaseModel, EmailStr, Field, HttpUrl, field_validator, model_validator
 
+from app.ac_entrylist import clean_livery
 from app.models import (
     MAX_RATING,
     MAX_SR,
@@ -39,6 +40,8 @@ def _as_utc(value: datetime) -> datetime:
 
 
 UtcDateTime = Annotated[datetime, AfterValidator(_as_utc)]
+# The skin folder of an Assetto Corsa entry; empty means the pilot named none.
+Livery = Annotated[str | None, AfterValidator(clean_livery)]
 
 GameCode = Literal["ACC", "AC", "iRacing", "LMU"]
 AssetGameCode = Literal["ACC", "AC", "iRacing", "LMU"]
@@ -880,6 +883,7 @@ class TeamRaceRegistrationRead(BaseModel):
     team_avatar_color: str | None = None
     team_avatar_url: str | None = None
     car_model: str
+    livery: str | None = None
     race_number: int
     drivers: list[dict] = Field(default_factory=list)
     registered_by: int | None = None
@@ -1022,6 +1026,7 @@ class FanVoteCast(BaseModel):
 
 class RaceRegisterRequest(BaseModel):
     car_model: str = Field(min_length=1, max_length=80)
+    livery: Livery = None
     pilot_number: int | None = Field(default=None, ge=1, le=999)
 
 
@@ -1031,6 +1036,7 @@ class TeamRaceDriverInput(BaseModel):
 
 class TeamRaceRegisterRequest(BaseModel):
     car_model: str = Field(min_length=1, max_length=80)
+    livery: Livery = None
     race_number: int = Field(ge=1, le=999)
     drivers: list[TeamRaceDriverInput] = Field(min_length=1, max_length=6)
 
@@ -1187,6 +1193,7 @@ class ChampionshipStageUpdate(BaseModel):
 class ChampionshipApplyRequest(BaseModel):
     pilot_number: int = Field(ge=0, le=999)
     car_model: str = Field(min_length=1, max_length=80)
+    livery: Livery = None
 
 
 class ChampionshipRegistrationModeration(BaseModel):
@@ -1210,6 +1217,7 @@ class ChampionshipParticipantAdd(BaseModel):
 
 class ChampionshipCarUpdate(BaseModel):
     car_model: str = Field(min_length=1, max_length=80)
+    livery: Livery = None
 
 
 class ChampionshipRegistrationRead(BaseModel):
@@ -1218,6 +1226,7 @@ class ChampionshipRegistrationRead(BaseModel):
     user_id: int
     status: TeamApplicationStatus
     car_model: str | None = None
+    livery: str | None = None
     pilot_number: int
     created_at: UtcDateTime
     updated_at: UtcDateTime
@@ -1711,6 +1720,7 @@ class CrewRead(BaseModel):
     name: str
     display_name: str
     car_model: str | None = None
+    livery: str | None = None
     race_number: int | None = None
     status: TeamApplicationStatus
     ever_approved: bool
@@ -1743,6 +1753,7 @@ class CrewListRead(BaseModel):
 class CrewCreate(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     car_model: str = Field(min_length=1, max_length=80)
+    livery: Livery = None
     race_number: int = Field(ge=1, le=999)
     invite_user_ids: list[int] = Field(default_factory=list, max_length=CREW_MAX_PILOTS_LIMIT)
 
@@ -1772,6 +1783,7 @@ class CrewManualCreate(BaseModel):
 class CrewUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=80)
     car_model: str | None = Field(default=None, min_length=1, max_length=80)
+    livery: Livery = None
     race_number: int | None = Field(default=None, ge=1, le=999)
 
 

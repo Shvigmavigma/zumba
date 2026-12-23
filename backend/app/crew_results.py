@@ -341,48 +341,132 @@ def acsm_qualification_by_driver(qualification_results: dict | None) -> dict[str
     return {guid: {"position": position, "best_lap_ms": lap, "best_sectors_ms": sectors.get(guid)} for position, (guid, lap) in enumerate(ordered, start=1)}
 
 
+def acsm_drivers(payload: dict) -> list[dict]:
+    """A solo race driver by driver, in the file's order: a pilot who came back
+    in another slot is one result, two pilots who shared a slot are two."""
+    drivers: dict[str, dict] = {}
+    for car_id, car in parse_acsm_session(payload, race_session=True).items():
+        owner = next(iter(car["names"]), "")
+        for lap in car["laps"]:
+            guid = normalize_steam_id(lap.get("DriverGuid")) or owner
+            driver = drivers.setdefault(
+                guid or f"car-{car_id}",
+                {"guid": guid, "name": car["names"].get(guid) or lap.get("DriverName"), "model": car["model"], "laps": [], "cars": set()},
+            )
+            driver["cars"].add(car_id)
+            driver["laps"].append(lap)
+    disqualified: set[str] = set()
+    for entry in payload.get("Result") or []:
+        if not isinstance(entry, dict) or not entry.get("Disqualified"):
+            continue
+        guid = normalize_steam_id(entry.get("DriverGuid"))
+        # An entry without a Steam ID names its slot only: everybody who drove it.
+        disqualified.update([guid] if guid else [key for key, driver in drivers.items() if entry.get("CarId") in driver["cars"]])
+    return [{**driver, "disqualified": key in disqualified, "summary": summarize_acsm_laps(driver["laps"], True)} for key, driver in drivers.items()]
+
+
+def acsm_result_row(car: dict, guid: str, name: str | None, pilot: dict, entry: dict, quali: dict, source: str) -> dict:
+    """``entry``: what the registration says (number, car, team); it wins over
+    the pilot's profile and over the file, which names cars by their folders."""
+    summary = car["summary"]
+    row = {
+        **pilot,
+        "driver_name": name or pilot.get("driver_name"),
+        "player_id": guid,
+        "car_model": car["model"],
+        "finish_ms": None if car["disqualified"] else summary["total_ms"],
+        "lap_count": summary["laps"],
+        "best_lap_ms": summary["best_lap_ms"],
+        "best_sectors_ms": summary["best_sectors_ms"],
+        "valid_laps": summary["valid_laps"],
+        "qualification_position": quali.get("position"),
+        "qualification_best_lap_ms": quali.get("best_lap_ms"),
+        "qualification_best_sectors_ms": quali.get("best_sectors_ms"),
+        "disqualified": car["disqualified"] or None,
+        "source": source,
+        **{key: value for key, value in entry.items() if value is not None},
+    }
+    return {key: value for key, value in row.items() if value is not None or key in {"finish_ms", "user_id"}}
+
+
 def build_acsm_results_payload(
     race: Race,
     qualification_results: dict | None,
     race_results: dict,
     users_by_steam: dict[str, User],
     pilot_data,
+    entries: dict[int, dict] | None = None,
 ) -> dict:
-    """Solo race: one row per car's driver. ``pilot_data(user)`` gives the
-    pilot fields a result row carries (the races router's manual row data)."""
+    """Solo race: one row per driver. ``pilot_data(user)`` gives the pilot
+    fields a result row carries (the races router's manual row data),
+    ``entries`` the number and car each user registered with."""
     if qualification_results is not None:
         validate_acsm_session(qualification_results, ACSM_QUALIFY_TYPES)
     validate_acsm_session(race_results, ACSM_RACE_TYPES)
     qualification = acsm_qualification_by_driver(qualification_results)
     rows: list[dict] = []
-    for car_id, car in parse_acsm_session(race_results, race_session=True).items():
-        if not car["laps"]:
-            continue
-        guid = max(car["drivers"], key=lambda key: len(car["drivers"][key])) if car["drivers"] else next(iter(car["names"]), "")
-        user = users_by_steam.get(guid)
-        summary = car["summary"]
-        quali = qualification.get(guid, {})
-        row = pilot_data(user) if user is not None else {"user_id": None}
-        row.update(
-            {
-                "driver_name": car["names"].get(guid) or row.get("driver_name"),
-                "player_id": guid,
-                "car_model": car["model"],
-                "finish_ms": None if car["disqualified"] else summary["total_ms"],
-                "lap_count": summary["laps"],
-                "best_lap_ms": summary["best_lap_ms"],
-                "best_sectors_ms": summary["best_sectors_ms"],
-                "valid_laps": summary["valid_laps"],
-                "qualification_position": quali.get("position"),
-                "qualification_best_lap_ms": quali.get("best_lap_ms"),
-                "qualification_best_sectors_ms": quali.get("best_sectors_ms"),
-                "disqualified": car["disqualified"] or None,
-                "source": "acsm",
-            }
-        )
-        rows.append({key: value for key, value in row.items() if value is not None or key in {"finish_ms", "user_id"}})
+    for driver in acsm_drivers(race_results):
+        user = users_by_steam.get(driver["guid"])
+        pilot = pilot_data(user) if user is not None else {"user_id": None}
+        entry = (entries or {}).get(user.id, {}) if user is not None else {}
+        rows.append(acsm_result_row(driver, driver["guid"], driver["name"], pilot, entry, qualification.get(driver["guid"], {}), "acsm"))
     return {
         "format": "acsm",
+        "track": race_results.get("TrackName") or race.track,
+        "qualification_enabled": qualification_results is not None,
+        "qualification": acsm_session_meta(qualification_results),
+        "race": acsm_session_meta(race_results),
+        "rows": rows,
+    }
+
+
+def build_acsm_team_results_payload(
+    race: Race,
+    qualification_results: dict | None,
+    race_results: dict,
+    users_by_steam: dict[str, User],
+    pilot_data,
+    teams: list[dict],
+) -> dict:
+    """Team race: one row per car, as in an ACC team race. The row is the
+    team's and names its entered driver who drove the most laps. ``teams``: what each
+    team registered with (``entry``) and its drivers' Steam IDs (``guids``)."""
+    if qualification_results is not None:
+        validate_acsm_session(qualification_results, ACSM_QUALIFY_TYPES)
+    validate_acsm_session(race_results, ACSM_RACE_TYPES)
+
+    def team_of(guids: Iterable[str]) -> dict | None:
+        guids = list(guids)
+        best = max(teams, key=lambda team: sum(guid in team["guids"] for guid in guids), default=None)
+        return best if best is not None and any(guid in best["guids"] for guid in guids) else None
+
+    qualification: dict[int, dict] = {}
+    if qualification_results is not None:
+        for car in parse_acsm_session(qualification_results, race_session=False).values():
+            team = team_of(car["drivers"])
+            summary = car["summary"]
+            if team is None or summary["best_lap_ms"] is None:
+                continue
+            known = qualification.get(team["entry"]["team_id"])
+            if known is None or summary["best_lap_ms"] < known["best_lap_ms"]:
+                qualification[team["entry"]["team_id"]] = {"best_lap_ms": summary["best_lap_ms"], "best_sectors_ms": summary["best_sectors_ms"]}
+        for position, quali in enumerate(sorted(qualification.values(), key=lambda item: item["best_lap_ms"]), start=1):
+            quali["position"] = position
+
+    rows: list[dict] = []
+    for car in parse_acsm_session(race_results, race_session=True).values():
+        if not car["laps"]:
+            continue
+        team = team_of([*car["drivers"], *car["names"]])
+        # Somebody outside the entry does not get the team's result, whatever they drove.
+        drivers = {key: laps for key, laps in car["drivers"].items() if team is None or key in team["guids"]}
+        guid = max(drivers, key=lambda key: len(drivers[key])) if drivers else next((key for key in car["names"] if team is None or key in team["guids"]), "")
+        entry = team["entry"] if team is not None else {}
+        user = users_by_steam.get(guid)
+        pilot = pilot_data(user) if user is not None else {"user_id": None}
+        rows.append(acsm_result_row(car, guid, car["names"].get(guid), pilot, entry, qualification.get(entry.get("team_id"), {}), "acsm_team"))
+    return {
+        "format": "acsm_team",
         "track": race_results.get("TrackName") or race.track,
         "qualification_enabled": qualification_results is not None,
         "qualification": acsm_session_meta(qualification_results),

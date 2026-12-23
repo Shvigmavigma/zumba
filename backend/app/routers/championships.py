@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from sqlalchemy.orm.attributes import set_committed_value
 
+from app.ac_entrylist import livery_after_change
 from app.db import get_session
 from app.deps import get_optional_user, require_moder_plus, require_pilot_plus
 from app.models import (
@@ -411,6 +412,11 @@ def validate_championship_car(car_model: str | None, allowed_cars: list[str]) ->
     return car
 
 
+def set_registration_car(registration: ChampionshipRegistration, car_model: str, data: dict | None = None) -> None:
+    registration.livery = livery_after_change(registration, data or {}, car_model != registration.car_model)
+    registration.car_model = car_model
+
+
 async def auto_register_to_stage(
     session: AsyncSession,
     stage: Race,
@@ -594,6 +600,7 @@ async def serialize_championship(session: AsyncSession, championship: Championsh
             "user_id": registration.user_id,
             "status": registration.status,
             "car_model": registration.car_model,
+            "livery": registration.livery,
             "pilot_number": registration.pilot_number,
             "created_at": registration.created_at,
             "updated_at": registration.updated_at,
@@ -982,6 +989,7 @@ async def apply_to_championship(
     race_assets = await get_race_assets(session)
     allowed_cars = cars_for_championship(championship, race_assets)
     car_model = validate_championship_car(payload.car_model, allowed_cars)
+    livery = payload.livery if championship.game == "AC" else None
     existing = await session.scalar(
         select(ChampionshipRegistration).where(
             ChampionshipRegistration.championship_id == championship.id,
@@ -996,12 +1004,14 @@ async def apply_to_championship(
                 user_id=user.id,
                 status=TeamApplicationStatus.pending,
                 car_model=car_model,
+                livery=livery,
                 pilot_number=payload.pilot_number,
             )
         )
     elif existing.status == TeamApplicationStatus.rejected:
         existing.status = TeamApplicationStatus.pending
         existing.car_model = car_model
+        existing.livery = livery
         existing.pilot_number = payload.pilot_number
         existing.resolved_at = None
         existing.resolved_by = None
@@ -1036,7 +1046,7 @@ async def moderate_championship_registration(
     race_assets = await get_race_assets(session)
     allowed_cars = cars_for_championship(championship, race_assets)
     registration.status = payload.status
-    registration.car_model = validate_championship_car(payload.car_model or registration.car_model, allowed_cars)
+    set_registration_car(registration, validate_championship_car(payload.car_model or registration.car_model, allowed_cars))
     registration.resolved_at = now_utc()
     registration.resolved_by = user.id
     if payload.status == TeamApplicationStatus.approved:
@@ -1088,7 +1098,7 @@ async def add_championship_participant(
         session.add(registration)
     else:
         registration.status = TeamApplicationStatus.approved
-        registration.car_model = car_model
+        set_registration_car(registration, car_model)
         registration.pilot_number = payload.pilot_number
         registration.resolved_at = now_utc()
         registration.resolved_by = user.id
@@ -1124,7 +1134,7 @@ async def update_championship_participant_car(
         raise HTTPException(status_code=404, detail="Championship participant not found")
     race_assets = await get_race_assets(session)
     allowed_cars = cars_for_championship(championship, race_assets)
-    registration.car_model = validate_championship_car(payload.car_model, allowed_cars)
+    set_registration_car(registration, validate_championship_car(payload.car_model, allowed_cars))
     await sync_approved_participant(session, championship, registration)
     await session.commit()
     await session.refresh(championship)
@@ -1154,7 +1164,8 @@ async def update_my_championship_car(
         raise HTTPException(status_code=404, detail="Championship participant not found")
     race_assets = await get_race_assets(session)
     allowed_cars = cars_for_championship(championship, race_assets)
-    registration.car_model = validate_championship_car(payload.car_model, allowed_cars)
+    data = payload.model_dump(exclude_unset=True) if championship.game == "AC" else {}
+    set_registration_car(registration, validate_championship_car(payload.car_model, allowed_cars), data)
     await sync_approved_participant(session, championship, registration)
     await session.commit()
     await session.refresh(championship)

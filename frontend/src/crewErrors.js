@@ -36,7 +36,8 @@ const CREW_ERROR_KEYS = {
   'This race is not a crew race': 'notCrewRace',
   'Use crew results for this race': 'useCrewResults',
   'ACSM results can only be uploaded for Assetto Corsa races': 'acsmNotAc',
-  'ACSM results are not supported for team races': 'acsmTeam',
+  'Livery must be the name of a skin folder': 'livery',
+  'Livery name must be at most 160 characters': 'liveryLong',
   'Invalid ACSM result JSON: Cars and Laps are required': 'acsmInvalid',
   'The ACSM result has no laps': 'acsmNoLaps'
 }

@@ -36,6 +36,7 @@ import StaffResults from './race/StaffResults.vue'
 import StaffCrewResults from './race/StaffCrewResults.vue'
 import StaffVideo from './race/StaffVideo.vue'
 import TrackLightbox from './race/TrackLightbox.vue'
+import { liveryValue } from '../livery'
 import { parseDurationMs, parsePilotNumberValue, pilotNumberDraft } from './race/raceFormat'
 import { useFanVote } from './race/useFanVote'
 import { useForceRegistration } from './race/useForceRegistration'
@@ -67,6 +68,7 @@ const penaltyCreateOpen = ref(false)
 const resultsTab = ref('race')
 const resultsExpanded = ref(false)
 const myTeam = ref(null)
+const livery = ref('')
 const teamRaceNumber = ref(pilotNumberDraft(state.user?.pilot_number))
 const teamDriverIds = ref([])
 
@@ -340,6 +342,7 @@ async function register() {
     const body = { car_model: car.value || 'TBD' }
     if (!isChampionshipStage.value) {
       body.pilot_number = parsePilotNumber(pilotNumber.value)
+      if (race.value.game === 'AC') body.livery = liveryValue(livery.value)
     }
     race.value = await api(`/races/${race.value.id}/register`, { method: 'POST', body })
   } catch (err) {
@@ -374,6 +377,7 @@ async function registerTeam() {
     body: {
       car_model: car.value || 'TBD',
       race_number: parsePilotNumber(teamRaceNumber.value),
+      ...(race.value.game === 'AC' ? { livery: liveryValue(livery.value) } : {}),
       drivers: selectedDrivers.map((user_id) => ({ user_id }))
     }
   })
@@ -455,6 +459,17 @@ async function uploadAccResults() {
     const qualification_results = race.value.has_qualification ? await readJsonFile(accQualificationFile.value) : null
     const race_results = await readJsonFile(accRaceFile.value)
     race.value = await api(`/races/${race.value.id}/results/acc`, { method: 'POST', body: { qualification_results, race_results } })
+    fillManualRows()
+    await refreshFanVote()
+  })
+}
+
+async function uploadAcsmResults(files) {
+  if (!race.value) return
+  await runAction(async () => {
+    const qualification_results = files.qualification ? await readJsonFile(files.qualification) : null
+    const race_results = await readJsonFile(files.race)
+    race.value = await api(`/races/${race.value.id}/results/acsm`, { method: 'POST', body: { qualification_results, race_results } })
     fillManualRows()
     await refreshFanVote()
   })
@@ -579,6 +594,7 @@ onBeforeUnmount(() => {
             v-model:car="car"
             v-model:pilotNumber="pilotNumber"
             v-model:teamRaceNumber="teamRaceNumber"
+            v-model:livery="livery"
             v-reveal
             class="race-page__registration"
             :race="race"
@@ -700,11 +716,13 @@ onBeforeUnmount(() => {
             :pilot-results="manualPilotResults"
             :pilot-loading="manualPilotLoading"
             :ac-import="race.game === 'AC' ? acImport : null"
-            :show-ac-import="race.game === 'AC'"
+            :show-acsm-upload="race.game === 'AC'"
+            :show-ac-import="race.game === 'AC' && !race.is_team_event"
             @ac-file="readAcFile"
             @ac-link="linkAcDriver"
             @acc-file="setAccFile"
             @upload-acc="uploadAccResults"
+            @upload-acsm="uploadAcsmResults"
             @upload-manual="uploadManualResults"
             @add-pilot="addManualPilot"
             @remove-row="removeManualRow"

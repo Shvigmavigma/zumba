@@ -1,5 +1,5 @@
 <script setup>
-// Staff: upload the ACC JSON files or enter / replace results by hand. LMU
+// Staff: upload the ACC or ACSM JSON files or enter / replace results by hand. LMU
 // races pick their drivers by search; other races list the registered grid.
 // An Assetto Corsa race can fill its rows from the game's session file: each
 // driver of the file is tied to a pilot of the grid, by name or by hand.
@@ -8,6 +8,7 @@ import { FileJson, Plus, Save, Search, Trash2 } from 'lucide-vue-next'
 import LicenseBadge from '../../components/LicenseBadge.vue'
 import PilotRoles from '../../components/PilotRoles.vue'
 import UserAvatar from '../../components/UserAvatar.vue'
+import StaffAcsmUpload from './StaffAcsmUpload.vue'
 import { formatPilotNumber, formatRating, ratingForGame } from '../../pilotDisplay'
 import { looseNumber, personName } from './raceFormat'
 
@@ -23,11 +24,12 @@ defineProps({
   rows: { type: Array, default: () => [] },
   pilotResults: { type: Array, default: () => [] },
   pilotLoading: { type: Boolean, default: false },
+  showAcsmUpload: { type: Boolean, default: false },
   showAcImport: { type: Boolean, default: false },
   /** The session file once it is read: its drivers with the pilots they are tied to (see useAcImport). */
   acImport: { type: Object, default: null }
 })
-const emit = defineEmits(['acc-file', 'upload-acc', 'upload-manual', 'add-pilot', 'remove-row', 'update-row', 'ac-file', 'ac-link'])
+const emit = defineEmits(['acc-file', 'upload-acc', 'upload-acsm', 'upload-manual', 'add-pilot', 'remove-row', 'update-row', 'ac-file', 'ac-link'])
 const pilotSearch = defineModel('pilotSearch', { type: String, default: '' })
 const { t } = useI18n()
 
@@ -66,6 +68,8 @@ function hasSectors(row) {
       </button>
     </div>
   </form>
+
+  <StaffAcsmUpload v-if="showAcsmUpload" :race="race" :pending="pending" @upload="emit('upload-acsm', $event)" />
 
   <section v-if="showAcImport" class="staff-block ac-import">
     <div class="staff-block__head">

@@ -5,7 +5,7 @@
 // whoever looks at it come in through the default slot.
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Car, Crown, UserMinus } from 'lucide-vue-next'
+import { Car, Crown, Paintbrush, UserMinus } from 'lucide-vue-next'
 import UserAvatar from '../UserAvatar.vue'
 import { formatPilotNumber } from '../../pilotDisplay'
 import { crewPilotName } from '../../crews'
@@ -38,6 +38,7 @@ const members = computed(() => props.crew.members.filter((member) => member.stat
         <span v-if="maxPilots" class="ui-faint ui-num crew__seats" :title="t('crews.card.seatsTitle')">{{ t('crews.card.seats', { used: seats, max: maxPilots }) }}</span>
       </div>
       <span v-if="crew.car_model" class="crew__car"><Car :size="14" />{{ crew.car_model }}</span>
+      <span v-if="mine && crew.livery" class="crew__car crew__livery" :title="t('liveryField.label')"><Paintbrush :size="14" />{{ crew.livery }}</span>
       <TransitionGroup tag="ul" name="ui-list" class="crew__members">
         <li v-for="member in members" :key="member.id" class="crew__member">
           <UserAvatar mini :src="member.user?.avatar_url" :color="member.user?.avatar_color" :label="crewPilotName(member.user, `#${member.user_id}`)" />
@@ -122,6 +123,15 @@ const members = computed(() => props.crew.members.filter((member) => member.stat
   gap: 8px;
   color: var(--c-text-2);
   font-size: 13px;
+}
+
+.crew__livery {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.crew__livery svg {
+  flex: none;
 }
 
 .crew__members {

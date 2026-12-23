@@ -690,6 +690,8 @@ async def init_db() -> None:
                 """
             )
         )
+        for table in ("race_registrations", "championship_registrations", "team_race_registrations", "crews"):
+            await conn.execute(text(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS livery VARCHAR(160)"))
         await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_championship_registrations_status ON championship_registrations (championship_id, status)"))
         await conn.execute(
             text(
