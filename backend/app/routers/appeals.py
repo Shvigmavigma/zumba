@@ -15,7 +15,7 @@ router = APIRouter()
 
 
 @router.get("", response_model=list[AppealRead])
-@limiter.limit("3/minute")
+@limiter.limit("600/minute")
 async def list_appeals(
     request: Request,
     status_filter: AppealStatus | None = None,
