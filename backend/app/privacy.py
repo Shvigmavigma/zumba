@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import UserConsent
 
 
-PRIVACY_POLICY_VERSION = "2026-09-18"
+PRIVACY_POLICY_VERSION = "2026-12-25"
 TERMS_VERSION = "2026-09-18"
 MODERATION_HISTORY_RETENTION_DAYS = 180
 
