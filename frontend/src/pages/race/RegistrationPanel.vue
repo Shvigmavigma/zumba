@@ -4,12 +4,14 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Car, CheckCircle2, ChevronDown, ChevronUp, Hash, Info, Paintbrush, Send, UserX } from 'lucide-vue-next'
+import IracingGate from '../../components/IracingGate.vue'
 import LiveryField from '../../components/LiveryField.vue'
 import PilotRoles from '../../components/PilotRoles.vue'
 import UserAvatar from '../../components/UserAvatar.vue'
 import FormField from '../../ui/FormField.vue'
 import SwitchToggle from '../../ui/SwitchToggle.vue'
 import WarningPulse from '../../ui/fx/WarningPulse.vue'
+import { iracingEntryBlock } from '../../iracing'
 import { formatPilotNumber } from '../../pilotDisplay'
 import { state } from '../../store'
 import { personName, pilotNumberIssue } from './raceFormat'
@@ -40,6 +42,7 @@ const { mods, seen: modsSeen, showMods } = useRaceMods(() => props.race)
 
 const cars = computed(() => props.race.allowed_cars || [])
 const isTeam = computed(() => Boolean(props.race.is_team_event))
+const iracingBlock = computed(() => iracingEntryBlock(props.race, state.user))
 const isAc = computed(() => props.race.game === 'AC')
 const isEntered = computed(() => (isTeam.value ? props.teamRegistered : props.registered))
 const selectedDrivers = computed(() => {
@@ -196,6 +199,8 @@ const title = computed(() => {
           <UserX :size="16" />{{ t('common.unregister') }}
         </button>
       </div>
+
+      <IracingGate v-else-if="iracingBlock" key="iracing-gate" :reason="iracingBlock" />
 
       <!-- Solo entry form -->
       <form v-else key="solo-form" class="reg__form" @submit.prevent="emit('register')">

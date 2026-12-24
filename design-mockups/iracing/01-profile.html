@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Макет 1: iRacing ID в профиле</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Onest:wght@400;500;600;700;800&family=Unbounded:wght@300;500;600;700;800;900&display=swap">
+<link rel="stylesheet" href="../../frontend/src/design/index.css">
+<style>
+*{box-sizing:border-box}
+/* панель макета, не часть сайта */
+.mk{position:sticky;top:0;z-index:100;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:10px 16px;background:var(--c-surface-solid);border-bottom:1px solid var(--c-line-strong);font-size:13px}
+.mk label{display:flex;gap:8px;align-items:center;color:var(--c-text-2)}
+.mk select{min-height:36px;padding:0 10px;border-radius:10px;border:1px solid var(--c-line-strong);background:var(--c-elevated);color:var(--c-text);font:inherit;max-width:100%}
+/* перенесено из PageHeader / ProfileEdit / FormField / GameCheckboxGroup */
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:20px}
+.head>div{display:grid;gap:12px;min-width:0}
+.head h1{font-size:var(--fs-h1)}
+@media(max-width:480px){.head h1{font-size:min(var(--fs-h1),7.2vw)}}
+.edit__layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,380px);gap:clamp(16px,2vw,24px);align-items:start}
+.edit__main{display:grid;gap:clamp(14px,1.8vw,20px);min-width:0}
+.edit__side{position:sticky;top:76px;display:grid;gap:12px}
+.edit__save{padding:14px;border-radius:var(--r-xl)}
+@media(max-width:980px){.edit__layout{grid-template-columns:minmax(0,1fr)}.edit__side{position:static}}
+.field{display:grid;gap:8px;min-width:0;align-content:start}
+.field__top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.field__label{font-size:13.5px;font-weight:600}
+.field__opt{color:var(--c-text-3);font-size:12px;font-weight:500;margin-left:6px}
+.field__hint{margin:0;color:var(--c-text-3);font-size:12.5px;line-height:1.45}
+.field__msg{display:flex;gap:6px;align-items:center;margin:0;font-size:12.5px;font-weight:550;color:color-mix(in srgb,var(--bm-red) 85%,var(--c-text))}
+.games{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.game{display:grid;gap:4px;min-height:76px;padding:12px 14px;border:1px solid var(--c-line-strong);border-radius:var(--r-md);background:var(--c-sunken)}
+.game b{font-family:var(--font-display);font-size:17px;font-weight:800}
+.game small{color:var(--c-text-2);font-size:12px}
+.game.on{border-color:var(--bm-blue);background:color-mix(in srgb,var(--bm-blue) 14%,var(--c-sunken))}
+.lic{min-height:200px;border-radius:var(--r-lg);border:1px solid var(--c-line);display:grid;align-content:space-between;padding:18px}
+.lic b{font-family:var(--font-display);font-size:20px}
+/* новое */
+.ir{scroll-margin-top:80px}
+.ir__head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
+.ir__head h2{margin:0;font-family:var(--font-display);font-size:18px;font-weight:700;line-height:1.15;text-transform:uppercase}
+.ir__p{margin:0;color:var(--c-text-2);font-size:13.5px;max-width:68ch}
+.ir__cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+@media(max-width:720px){.ir__cols{grid-template-columns:minmax(0,1fr)}}
+.ir__where{display:grid;gap:8px;align-content:start;font-size:13.5px;color:var(--c-text-2)}
+.ir__where b{color:var(--c-text);font-weight:600}
+.ir__where p{margin:0}
+.ir__id{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px}
+.ir__num{font-family:var(--font-mono);font-size:24px;font-weight:700;letter-spacing:.02em}
+.ir__cap{display:block;color:var(--c-text-3);font-size:12.5px}
+.ui-alert div{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.ir__row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px 20px}
+.ir__row>div:not(.ir__row){display:grid;gap:4px;min-width:0}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
+.modal-demo{display:grid;place-items:center;padding:28px 16px;border-radius:var(--r-xl);background:var(--c-overlay)}
+svg.i{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+</style>
+</head>
+<body>
+<nav class="mk" aria-label="Управление макетом">
+  <b>Макет</b>
+  <label>Вариант <select id="v">
+    <option value="a">A. Поле в «Симуляторах»</option>
+    <option value="b">B. Отдельная карточка</option>
+    <option value="c">C. Строка в профиле + окно</option></select></label>
+  <label>Состояние <select id="s">
+    <option value="empty">Пусто</option>
+    <option value="invalid">Ошибка ввода</option>
+    <option value="pending">На проверке</option>
+    <option value="ok">Подтверждён</option>
+    <option value="rejected">Отклонён</option>
+    <option value="ok-pending">Подтверждён, замена на проверке</option>
+    <option value="ok-rejected">Подтверждён, замена отклонена</option></select></label>
+  <label>Тема <select id="t"><option value="dark">Тёмная</option><option value="light">Светлая</option></select></label>
+</nav>
+<main id="app"></main>
+<script>
+const OLD='1234567', NEW='7654321'
+const REASON='Номер не совпадает с именем в iRacing: по нему открывается другой гонщик. Проверьте цифры и пришлите заявку ещё раз.'
+const ico={clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',ok:'<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',bad:'<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>',pen:'<path d="M17 3a2.8 2.8 0 0 1 4 4L7.5 20.5 2 22l1.500-5.500Z"/>',save:'<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8M7 3v5h8"/>'}
+const i=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ico[n]}</svg>`
+const ST={
+  empty:{chip:'',label:'Не указан',val:''},
+  invalid:{chip:'',label:'Не указан',val:'Mark 12a'},
+  pending:{chip:'amber',label:'На проверке',val:NEW},
+  ok:{chip:'green',label:'Подтверждён',val:OLD,live:OLD},
+  rejected:{chip:'red',label:'Отклонён',val:NEW},
+  'ok-pending':{chip:'green',label:'Подтверждён',val:NEW,live:OLD},
+  'ok-rejected':{chip:'green',label:'Подтверждён',val:NEW,live:OLD}}
+const chip=s=>`<span class="ui-chip ${ST[s].chip?'ui-chip--'+ST[s].chip:''}">${ST[s].label}</span>`
+const note=s=>({
+  pending:`<p class="ui-alert ui-alert--info">${i('clock')}<span>Модератор проверяет номер. До подтверждения записаться на гонку iRacing нельзя.</span></p>`,
+  rejected:`<div class="ui-alert" role="alert">${i('bad')}<div><b>Модератор отклонил заявку</b><span>${REASON}</span></div></div>`,
+  'ok-pending':`<p class="ui-alert ui-alert--info">${i('clock')}<span>Новый номер ${NEW} на проверке. Пока действует ${OLD}, записываться на гонки можно.</span></p>`,
+  'ok-rejected':`<div class="ui-alert" role="alert">${i('bad')}<div><b>Замену на ${NEW} отклонили. Действует ${OLD}</b><span>${REASON}</span></div></div>`}[s]||'')
+const WHERE='В симуляторе: меню со шлемом, «Profile», номер вверху слева. На сайте iRacing: страница Account, под логотипом.'
+const input=(s,hint)=>`<input id="ir-id" class="ui-input ui-mono" inputmode="numeric" autocomplete="off" placeholder="Например, 1234567" value="${ST[s].val}" ${s==='invalid'?'aria-invalid="true"':''} aria-describedby="ir-hint">
+  ${s==='invalid'?`<p class="field__msg" role="alert">${i('bad')}Только цифры, без букв и пробелов</p>`:''}${hint?`<p class="field__hint" id="ir-hint">${hint}</p>`:''}`
+const label=`<label class="field__label" for="ir-id">iRacing Customer ID<span class="field__opt">необязательно</span></label>`
+const games=`<div class="field"><span class="field__label">Симуляторы</span><div class="games">${[['ACC','Assetto Corsa Competizione',1],['AC','Assetto Corsa',0],['iRacing','iRacing',1],['LMU','Le Mans Ultimate',0]].map(g=>`<div class="game ${g[2]?'on':''}"><b>${g[0]}</b><small>${g[1]}</small></div>`).join('')}</div><p class="field__hint">Где вы гоняете. По этому списку работает фильтр «Только мои игры».</p></div>`
+const fav=`<div class="field"><span class="field__label">Любимая машина<span class="field__opt">необязательно</span></span><select class="ui-select"><option>Porsche 911 GT3 R</option></select></div>`
+const racing=x=>`<section class="ui-card"><header class="ui-card__title"><h2>Симуляторы и машина</h2></header>${games}${x}${fav}</section>`
+const personal=`<section class="ui-card"><header class="ui-card__title"><h2>Личные данные</h2></header><div class="ui-form-row"><div class="field"><span class="field__label">Имя</span><input class="ui-input" value="Марк"></div><div class="field"><span class="field__label">Фамилия</span><input class="ui-input" value="Северин"></div></div></section>`
+const privacy='Видят только вы, модераторы и администраторы.'
+function A(s){return racing(`<div class="field ir" id="iracing"><div class="field__top">${label}${chip(s)}</div>${input(s,`Нужен для записи на гонки iRacing. ${WHERE} ${privacy}`)}${note(s)}</div>`)}
+let editing=false
+function B(s){
+  const live=ST[s].live
+  const cur=live||(s==='pending'?NEW:''), shown=editing?'':cur
+  const body=shown
+   ?`<div class="ui-sunken ir__id"><div><span class="ir__num">${shown}</span><span class="ir__cap">${privacy}</span></div><button class="ui-btn ui-btn--outline ui-btn--sm" type="button" onclick="editing=true;draw()">${i('pen')}Изменить</button></div>${note(s)}`
+   :`${note(s)}<div class="ir__cols"><div class="field">${label}${input(s,privacy)}${editing&&cur?`<button class="ui-btn ui-btn--ghost ui-btn--sm" style="justify-self:start" type="button" onclick="editing=false;draw()">Отмена</button>`:''}</div><div class="ir__where"><b>Где взять номер</b><p>В симуляторе: меню со шлемом, «Profile», номер вверху слева.</p><p>На сайте iRacing: страница Account, под логотипом.</p></div></div>`
+  return racing('')+`<section class="ui-card ir" id="iracing"><header class="ir__head"><h2>iRacing ID</h2>${chip(s)}</header>${shown?'':'<p class="ir__p">Без подтверждённого номера нельзя записаться на гонку iRacing и ехать в экипаже. Для остальных игр он не нужен.</p>'}${body}</section>`}
+function editPage(x){return `<div class="ui-page ui-shell ui-shell--wide"><header class="head"><div><p class="ui-eyebrow ui-eyebrow--accent">Мой профиль</p><h1 class="ui-display">Редактировать профиль</h1></div></header><div class="edit__layout"><div class="edit__main">${x}${personal}</div><aside class="edit__side"><p class="ui-eyebrow">Предпросмотр лицензии</p><div class="lic ui-carbon"><span class="ui-eyebrow">iRacing</span><b>Марк Северин</b></div><div class="edit__save ui-glass"><button class="ui-btn ui-btn--primary ui-btn--lg ui-btn--block" type="button">${i('save')}Сохранить изменения</button></div></aside></div></div>`}
+function C(s){
+  const num=ST[s].live||(s==='pending'?NEW:'')
+  const open=['empty','invalid','rejected','ok-rejected'].includes(s)
+  const row=`<section class="ui-card ir" id="iracing"><div class="ir__row"><div><span class="ui-eyebrow">iRacing Customer ID</span><span class="ir__num">${num||'—'}</span></div><div class="ir__row">${chip(s)}<button class="ui-btn ui-btn--outline ui-btn--sm" type="button">${i('pen')}${num?'Изменить':'Указать'}</button></div></div>${note(s)}</section>`
+  const modal=open?`<p class="ui-eyebrow">Окно по кнопке «${num?'Изменить':'Указать'}»</p><div class="modal-demo"><div class="ui-modal" role="dialog" aria-label="iRacing ID"><div class="ui-modal__head"><h2 class="ui-title">iRacing ID</h2></div><p class="ir__p">Нужен для записи на гонки iRacing. Номер проверит модератор.</p><div class="field">${label}${input(s,`${WHERE} ${privacy}`)}</div><button class="ui-btn ui-btn--primary" type="button">Отправить на проверку</button></div></div>`:''
+  return `<div class="ui-page ui-shell ui-shell--wide"><header class="head"><div><p class="ui-eyebrow ui-eyebrow--accent">Профиль</p><h1 class="ui-display">Марк Северин</h1><div class="tabs"><span class="ui-chip">Статистика</span><span class="ui-chip">Лицензии</span><span class="ui-chip ui-chip--solid">Аккаунт</span></div></div></header>${row}<section class="ui-card"><header class="ui-card__title"><h2>Данные аккаунта</h2></header><dl class="ui-kv"><div><dt>Логин</dt><dd>sever_demo</dd></div><div><dt>Ник</dt><dd>Sever</dd></div><div><dt>Номер</dt><dd>#042</dd></div><div><dt>Игры</dt><dd>ACC / iRacing</dd></div></dl></section>${modal}</div>`}
+const q=new URLSearchParams(location.hash.slice(1)), el=k=>document.getElementById(k)
+el('v').value=q.get('v')||'b'; el('s').value=q.get('s')||'empty'; el('t').value=q.get('t')||'dark'
+function draw(){const v=el('v').value,s=el('s').value,t=el('t').value
+  document.documentElement.dataset.theme=t
+  el('app').innerHTML=v==='c'?C(s):editPage(v==='a'?A(s):B(s))
+  history.replaceState(null,'',`#v=${v}&s=${s}&t=${t}`)}
+for(const k of 'vst')el(k).onchange=()=>{editing=false;draw()}
+draw()
+</script>
+</body>
+</html>

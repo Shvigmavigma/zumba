@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Макет 7: штраф в iRacing</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Onest:wght@400;500;600;700;800&family=Unbounded:wght@300;500;600;700;800;900&display=swap">
+<link rel="stylesheet" href="../../frontend/src/design/index.css">
+<link rel="stylesheet" href="site-penalty.css">
+<style>
+*{box-sizing:border-box}
+.mk{position:sticky;top:0;z-index:100;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:10px 16px;background:var(--c-surface-solid);border-bottom:1px solid var(--c-line-strong);font-size:13px}
+.mk label{display:flex;gap:8px;align-items:center;color:var(--c-text-2)}
+.mk select{min-height:36px;padding:0 10px;border-radius:10px;border:1px solid var(--c-line-strong);background:var(--c-elevated);color:var(--c-text);font:inherit;max-width:100%}
+.wrap{width:min(820px,100%);margin-inline:auto;padding:28px 16px 60px}
+.pm{position:static;width:100%;max-width:none;max-height:none!important}
+.pm__create-grid.time{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+.hint{margin:0;color:var(--c-text-2);font-size:13px;line-height:1.5}
+.quick{display:flex;flex-wrap:wrap;gap:6px}.quick .ui-btn{min-width:62px}
+@media(max-width:640px){.pm__create-grid.time{grid-template-columns:minmax(0,1fr)}.pm{border-radius:var(--r-xl)}}
+</style>
+</head>
+<body>
+<nav class="mk" aria-label="Управление макетом"><b>Макет</b>
+  <label>Вариант <select id="v"><option value="a">A. Как сейчас, без SR</option><option value="b">B. Ещё и готовые кнопки времени</option><option value="now">Другие игры, без изменений</option></select></label>
+  <label>Гонка <select id="s"><option value="solo">Личная</option><option value="crew">Экипажи</option></select></label>
+  <label>Тема <select id="t"><option value="dark">Тёмная</option><option value="light">Светлая</option></select></label></nav>
+<main class="wrap" id="app"></main>
+<script>
+const el=k=>document.getElementById(k);let sec=5
+const f=(l,c)=>`<div class="field"><label class="field__label">${l} <span class="field__required" aria-hidden="true">*</span></label>${c}</div>`
+function draw(){const v=el('v').value,crew=el('s').value==='crew',t=el('t').value,ir=v!=='now';document.documentElement.dataset.theme=t
+ const pilots=crew?['Марк Северин #7 · Полярный круг','Лина Озёрская #21 · Полярный круг','Глеб Камнев #14 · Сухой апекс']:['Марк Северин #7','Лина Озёрская #21','Глеб Камнев #14']
+ const hint=`<p class="hint">${crew&&ir?'Время добавится всей машине. ':''}${ir?'Место меняется только среди тех, кто проехал столько же кругов.':''}</p>`
+ el('app').innerHTML=`<article class="ui-modal ui-modal--wide pm"><header class="ui-modal__head pm__head"><div class="pm__title"><p class="ui-eyebrow ui-eyebrow--accent">Судейство</p><h2>Штрафы</h2><p class="pm__count">Штрафов: 1</p></div><div class="pm__tools"><button class="ui-btn ui-btn--sm ui-btn--outline" type="button">Закрыть</button></div></header>
+ <form class="pm__create" onsubmit="return false"><div class="pm__create-grid ${ir?'time':''}">${f('Пилот',`<select class="ui-select" aria-label="Пилот"><option>Выберите пилота</option>${pilots.map(p=>`<option>${p}</option>`).join('')}</select>`)}${f('Штраф времени, сек.',`<input class="ui-input ui-num" aria-label="Секунды" type="number" min="0.1" step="0.1" value="${sec}" onchange="sec=this.value;draw()">`)}${ir?'':f('Штраф SR','<input class="ui-input ui-num" aria-label="SR" type="number" value="0.3">')}</div>
+ ${v==='b'?`<div class="quick">${[5,10,15,30,60].map(n=>`<button type="button" class="ui-btn ui-btn--sm ${+sec===n?'ui-btn--primary':'ui-btn--outline'}" onclick="sec=${n};draw()">+${n} с</button>`).join('')}</div>`:''}${ir?hint:''}
+ ${f('Описание','<textarea class="ui-textarea" aria-label="Описание" placeholder="Что случилось, круг и поворот"></textarea>')}<div class="pm__create-actions"><button class="ui-btn ui-btn--danger" type="submit">Выписать штраф</button></div></form>
+ <div class="pm__list"><article class="pm__card"><header class="pm__card-head"><div class="pm__who"><div class="pm__who-main"><span class="pm__name"><strong>Илья Соколенко</strong></span><span class="pm__sub">#33 · RER 1540${crew?' · Синий гравий':''}</span></div></div><div class="pm__badges"><span class="ui-chip ui-chip--red">Активен</span></div></header><div class="pm__impact"><span class="pm__value ui-num">+5.0s${ir?'':' + -0.3 SR'}</span><div class="pm__impact-text"><strong>${ir?'Штраф времени':'Штраф времени и SR'}</strong><span>Ко времени: +5.0s</span></div><time class="pm__date ui-num">28.11.2026, 21:40</time></div><p class="pm__desc">Срезал шикану на 12-м круге и не вернул позицию.</p></article></div></article>`
+ history.replaceState(null,'',`#v=${v}&s=${el('s').value}&t=${t}`)}
+const q=new URLSearchParams(location.hash.slice(1));el('v').value=q.get('v')||'a';el('s').value=q.get('s')||'solo';el('t').value=q.get('t')||'dark'
+for(const k of 'vst')el(k).onchange=draw
+draw()
+</script>
+</body>
+</html>

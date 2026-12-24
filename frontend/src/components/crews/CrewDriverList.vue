@@ -1,7 +1,7 @@
 <script setup>
 // The drivers of a crew by name, each with the rating the crew's place gave them.
 defineProps({
-  /** From useRaceResults: { key, name, pilotId, delta, deltaTone }. */
+  /** From useRaceResults: { key, name, pilotId, delta, deltaTone, unrated? }. */
   drivers: { type: Array, default: () => [] }
 })
 </script>
@@ -11,7 +11,8 @@ defineProps({
     <span v-for="driver in drivers" :key="driver.key" class="crew-drivers__item">
       <RouterLink v-if="driver.pilotId" class="crew-drivers__name" :to="`/pilots/${driver.pilotId}`">{{ driver.name }}</RouterLink>
       <span v-else class="crew-drivers__name">{{ driver.name }}</span>
-      <span v-if="driver.delta" class="crew-drivers__delta ui-num" :class="`is-${driver.deltaTone}`">{{ driver.delta }}</span>
+      <span v-if="driver.unrated" class="crew-drivers__unrated">{{ driver.unrated }}</span>
+      <span v-else-if="driver.delta" class="crew-drivers__delta ui-num" :class="`is-${driver.deltaTone}`">{{ driver.delta }}</span>
     </span>
   </span>
 </template>
@@ -39,6 +40,16 @@ defineProps({
 
 a.crew-drivers__name:hover {
   color: var(--c-accent-text);
+}
+
+.crew-drivers__unrated {
+  color: color-mix(in srgb, var(--bm-amber) 80%, var(--c-text));
+  font-size: 0.95em;
+  font-weight: 600;
+}
+
+:root[data-theme='light'] .crew-drivers__unrated {
+  color: color-mix(in srgb, var(--bm-amber) 45%, var(--c-text));
 }
 
 /* The same greens and reds as a solo pilot's rating change. */

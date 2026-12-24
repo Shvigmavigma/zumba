@@ -1,5 +1,5 @@
 <script setup>
-import { nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { Gavel, Link2, Scale, Send, Trash2, X } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 import LicenseBadge from './LicenseBadge.vue'
@@ -7,6 +7,7 @@ import UserAvatar from './UserAvatar.vue'
 import EmptyState from '../ui/EmptyState.vue'
 import FormField from '../ui/FormField.vue'
 import { statusLabel } from '../i18nLabels'
+import { IRACING_GAME } from '../iracing'
 import { formatPilotNumber, formatRating, ratingForGame, teamShortName } from '../pilotDisplay'
 import { state } from '../store'
 import { formatDateTime } from '../timezone'
@@ -56,6 +57,8 @@ const props = defineProps({
 
 const emit = defineEmits(['close', 'create-appeal', 'create-penalty', 'delete-penalty', 'update:createOpen'])
 const { t } = useI18n()
+/** iRacing penalties only add time. */
+const timeOnly = computed(() => props.game === IRACING_GAME)
 const modalRoot = ref(null)
 const appealDrafts = ref({})
 const penaltyDraft = ref({
@@ -185,11 +188,10 @@ function toggleCreateForm() {
 
 function submitPenalty() {
   const timeSeconds = Number(penaltyDraft.value.time_seconds)
-  const srValue = Number(penaltyDraft.value.sr_penalty_value)
   emit('create-penalty', {
     target_id: Number(penaltyDraft.value.target_id),
     time_penalty_ms: Math.round(timeSeconds * 1000),
-    sr_penalty_value: srValue,
+    ...(timeOnly.value ? {} : { sr_penalty_value: Number(penaltyDraft.value.sr_penalty_value) }),
     description: penaltyDraft.value.description.trim()
   })
 }
@@ -247,10 +249,11 @@ watch(() => [props.open, props.focusPenaltyId, props.penalties.length], focusPen
                 <FormField v-slot="{ id }" :label="t('raceDetails.timePenaltySeconds')" required>
                   <input :id="id" v-model.number="penaltyDraft.time_seconds" class="ui-input ui-num" type="number" min="0.1" step="0.1" required />
                 </FormField>
-                <FormField v-slot="{ id }" :label="t('raceDetails.srPenaltyValue')" required>
+                <FormField v-slot="{ id }" v-if="!timeOnly" :label="t('raceDetails.srPenaltyValue')" required>
                   <input :id="id" v-model.number="penaltyDraft.sr_penalty_value" class="ui-input ui-num" type="number" min="0.1" step="0.1" required />
                 </FormField>
               </div>
+              <p v-if="timeOnly" class="pm__sub">{{ t('iracing.results.penaltyHint') }}</p>
               <FormField v-slot="{ id }" :label="t('fields.description')" required>
                 <textarea :id="id" v-model="penaltyDraft.description" class="ui-textarea" required :placeholder="t('raceDetails.penaltyDescriptionPlaceholder')"></textarea>
               </FormField>

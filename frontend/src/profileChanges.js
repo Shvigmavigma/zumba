@@ -1,8 +1,8 @@
 // Profile fields that wait for a moderator before they go live (backend:
 // users.update_me stores every submitted one in pending_profile_changes).
-export const MODERATED_FIELDS = ['email', 'first_name', 'last_name', 'nickname', 'country', 'discord', 'games', 'avatar_color']
+export const MODERATED_FIELDS = ['email', 'first_name', 'last_name', 'nickname', 'country', 'discord', 'games', 'avatar_color', 'iracing_id']
 
-const NULLABLE_FIELDS = new Set(['country', 'discord'])
+const NULLABLE_FIELDS = new Set(['country', 'discord', 'iracing_id'])
 
 function comparable(field, value) {
   if (field === 'games') return [...(value || [])].sort().join(',')

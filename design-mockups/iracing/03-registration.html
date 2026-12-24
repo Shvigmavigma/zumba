@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Макет 3: запись на гонку и экипажи</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Onest:wght@400;500;600;700;800&family=Unbounded:wght@300;500;600;700;800;900&display=swap">
+<link rel="stylesheet" href="../../frontend/src/design/index.css">
+<style>
+*{box-sizing:border-box}
+.mk{position:sticky;top:0;z-index:100;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:10px 16px;background:var(--c-surface-solid);border-bottom:1px solid var(--c-line-strong);font-size:13px}
+.mk label{display:flex;gap:8px;align-items:center;color:var(--c-text-2)}
+.mk select{min-height:36px;padding:0 10px;border-radius:10px;border:1px solid var(--c-line-strong);background:var(--c-elevated);color:var(--c-text);font:inherit;max-width:100%}
+.wrap{width:min(860px,100%);margin-inline:auto;padding:28px 16px 60px;display:grid;gap:20px}
+.wrap>*{min-width:0}
+/* из RegistrationPanel / CrewPanel / CrewCard / PilotPicker */
+.lead{margin:0;color:var(--c-text-2);font-size:14px;line-height:1.55}
+.form{display:grid;gap:18px}
+.row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px}
+@media(max-width:760px){.row{grid-template-columns:minmax(0,1fr)}}
+.fl{display:grid;gap:8px}.fl b{font-size:13.5px;font-weight:600}
+.right{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:14px}
+.crew{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;padding:16px;border:1px solid var(--c-blue-line);border-radius:var(--r-lg);background:var(--c-blue-soft)}
+@media(max-width:520px){.crew{grid-template-columns:minmax(0,1fr)}}
+.plate{display:grid;place-items:center;justify-self:start;min-width:64px;height:44px;padding:0 12px;border:2px solid #0a0f1a;border-radius:10px;background:linear-gradient(180deg,#fff,#e8edf6);color:#070c18;font:800 20px var(--font-mono)}
+.cm{display:grid;gap:10px;min-width:0}
+.chead{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.mem{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.mem li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-height:32px;font-size:14px}
+.mem b{font-weight:600}.mem .end{margin-left:auto;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+.ava{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;color:#fff;font-size:12px;font-weight:700}
+.pick{display:grid;gap:4px;margin:0;padding:4px;border:1px solid var(--c-line);border-radius:var(--r-md);background:var(--c-sunken);list-style:none}
+.pick li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 8px;font-size:14px}
+.pick li>:last-child{margin-left:auto}
+/* новое: блок вместо формы */
+.gate{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:18px;padding:18px;border:1px solid var(--c-blue-line);border-radius:var(--r-lg);background:var(--c-blue-soft)}
+.gate>div{display:grid;gap:4px}.gate strong{font-size:16px}.gate p{margin:0;color:var(--c-text-2);font-size:14px}
+.gate>.i{width:28px;height:28px;color:var(--c-accent-text)}
+@media(max-width:640px){.gate{grid-template-columns:auto minmax(0,1fr)}.gate .ui-btn{grid-column:1/-1}}
+.dim{opacity:.45;pointer-events:none}
+svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+</style>
+</head>
+<body>
+<nav class="mk" aria-label="Управление макетом">
+  <b>Макет</b>
+  <label>Экран <select id="v">
+    <option value="sa">Запись A. Форма серая + причина</option>
+    <option value="sb">Запись B. Причина вместо формы</option>
+    <option value="sc">Запись C. Ввод ID прямо здесь</option>
+    <option value="ca">Экипаж A. Метка у пилота</option>
+    <option value="cb">Экипаж B. Общее предупреждение</option>
+    <option value="inv">Приглашение в экипаж</option></select></label>
+  <label>Мой ID <select id="s"><option value="none">Не указан</option><option value="pending">На проверке</option></select></label>
+  <label>Тема <select id="t"><option value="dark">Тёмная</option><option value="light">Светлая</option></select></label>
+</nav>
+<main id="app" class="wrap"></main>
+<script>
+const ico={id:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 15h4M14 10h4M14 14h4"/><circle cx="8" cy="10.500" r="1.500"/>',clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',arr:'<path d="M5 12h14M13 6l6 6-6 6"/>'}
+const i=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ico[n]}</svg>`
+const head=(e,t)=>`<header class="ui-card__title"><p class="ui-eyebrow ui-eyebrow--accent">${e}</p><h2>${t}</h2></header>`
+const go=`<a class="ui-btn ui-btn--primary" href="01-profile.html#v=b&s=empty">Указать iRacing ID ${i('arr')}</a>`
+const see=`<a class="ui-btn ui-btn--outline" href="01-profile.html#v=b&s=pending">Открыть профиль</a>`
+const form=`<div class="row"><label class="fl"><b>Машина</b><select class="ui-select"><option>Ferrari 296 GT3</option></select></label><label class="fl"><b>Номер пилота</b><input class="ui-input ui-mono" value="042"></label></div><div class="right"><button class="ui-btn ui-btn--primary ui-btn--lg" type="button">Записаться</button></div>`
+const TXT={none:['Для записи нужен iRacing ID','Укажите его в профиле. После проверки модератором запись откроется.'],pending:['iRacing ID на проверке','Когда модератор его подтвердит, здесь появится форма записи.']}
+const gate=s=>`<div class="gate">${i(s==='none'?'id':'clock')}<div><strong>${TXT[s][0]}</strong><p>${TXT[s][1]}</p></div>${s==='none'?go:see}</div>`
+const solo=x=>`<section class="ui-card">${head('Запись','Участвовать в гонке')}${x}</section>`
+const SA=s=>solo(`<div class="ui-alert ui-alert--info">${i('info')}<span><b>${TXT[s][0]}.</b> ${TXT[s][1]} <a class="ui-link" href="01-profile.html#v=b">Открыть профиль</a></span></div><div class="form dim" inert>${form}</div>`)
+const SB=s=>solo(gate(s))
+const SC=s=>s==='pending'?SB(s):solo(`<p class="lead">Для записи нужен iRacing ID. Введите его здесь, модератор проверит номер, и запись откроется.</p><div class="row"><label class="fl"><b>iRacing Customer ID</b><input class="ui-input ui-mono" inputmode="numeric" placeholder="Например, 1234567"></label><div class="fl" style="align-content:end"><button class="ui-btn ui-btn--primary" type="button">Отправить на проверку</button></div></div><p class="lead">В симуляторе: меню со шлемом, «Profile», номер вверху слева.</p>`)
+const ava=(n,c)=>`<span class="ava" style="background:${c}">${n[0]}</span>`
+const M=[['Марк Северин','#1652d8','ok','Создатель'],['Лина Озёрская','#0f766e','ok','В составе'],['Глеб Журавский-Каменецкий','#9a3412','none','Приглашён'],['Тая Клён','#6d28d9','pending','Приглашён']]
+const idc={ok:'',none:'<span class="ui-chip ui-chip--amber">Нет iRacing ID</span>',pending:'<span class="ui-chip">iRacing ID на проверке</span>'}
+const crew=(marks,top)=>`<article class="crew"><span class="plate">021</span><div class="cm"><div class="chead"><strong>Northern Line</strong><span class="ui-chip ui-chip--green">Одобрен</span></div>${top}<ul class="mem">${M.map(m=>`<li>${ava(m[0],m[1])}<b>${m[0]}</b><span class="end">${marks?idc[m[2]]:''}<span class="ui-chip ${m[3]==='Приглашён'?'ui-chip--amber':'ui-chip--green'}">${m[3]}</span></span></li>`).join('')}</ul>PICK</div></article>`
+const picker=marks=>`<div class="fl"><b>Пригласить пилота</b><input class="ui-input" value="со"><ul class="pick"><li>${ava('Соня','#be185d')}<b>Соня Гранд</b><span class="ui-faint ui-num">#311</span><button class="ui-btn ui-btn--outline ui-btn--sm" type="button">Пригласить</button></li><li>${ava('Сокол','#334155')}<b>Илья Соколенко</b><span class="ui-faint ui-num">#077</span>${marks?idc.none:''}<button class="ui-btn ui-btn--outline ui-btn--sm" type="button">Пригласить</button></li></ul><span class="ui-faint" style="font-size:13px">Пилота без iRacing ID пригласить можно, но принять приглашение он сможет только после подтверждения ID.</span></div>`
+const crews=x=>`<section class="ui-card">${head('Экипажи до 4 пилотов','Мой экипаж')}${x}</section>`
+const CA=()=>crews(crew(true,'').replace('PICK',picker(true)))
+const CB=()=>crews(crew(false,`<div class="ui-alert ui-alert--info">${i('info')}<span>Не смогут принять приглашение без подтверждённого iRacing ID: Глеб Журавский-Каменецкий, Тая Клён.</span></div>`).replace('PICK',picker(false)))
+const INV=s=>`<section class="ui-card">${head('Экипажи до 4 пилотов','Вас зовут в экипаж')}<article class="crew"><span class="plate">021</span><div class="cm"><div class="chead"><strong>Northern Line</strong></div><p class="lead">Приглашает Марк Северин</p>${gate(s).replace('Для записи нужен','Чтобы принять, нужен').replace('запись откроется','сможете принять приглашение').replace('здесь появится форма записи','приглашение можно будет принять')}<div class="right" style="justify-content:flex-start"><button class="ui-btn ui-btn--primary ui-btn--sm" disabled>Принять</button><button class="ui-btn ui-btn--outline ui-btn--sm" type="button">Отказаться</button></div></div></article></section>`
+const q=new URLSearchParams(location.hash.slice(1)), el=k=>document.getElementById(k)
+el('v').value=q.get('v')||'sb'; el('s').value=q.get('s')||'none'; el('t').value=q.get('t')||'dark'
+function draw(){const v=el('v').value,s=el('s').value,t=el('t').value;document.documentElement.dataset.theme=t
+  el('app').innerHTML={sa:SA,sb:SB,sc:SC,ca:CA,cb:CB,inv:INV}[v](s);el('s').disabled=v[0]==='c'
+  history.replaceState(null,'',`#v=${v}&s=${s}&t=${t}`)}
+for(const k of 'vst')el(k).onchange=draw
+draw()
+</script>
+</body>
+</html>

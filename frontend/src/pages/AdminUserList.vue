@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vu
 import { useMediaQuery } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Archive, ArrowLeft, Award, Check, ChevronDown, Download, Edit3, Plus, Save, Timer, Trash2, Upload } from 'lucide-vue-next'
+import { Archive, ArrowLeft, Award, Check, ChevronDown, Download, Edit3, Plus, Save, Timer, Trash2, Upload, X } from 'lucide-vue-next'
 import '../design/admin.css'
 import { api, apiDownload } from '../api'
 import { brandingSettings, setBrandingSettings } from '../brandingSettings'
@@ -20,6 +20,7 @@ import SaveActions from '../components/admin/SaveActions.vue'
 import AdminNav from '../components/AdminNav.vue'
 import AuditLogPanel from '../components/AuditLogPanel.vue'
 import CarModsEditor from '../components/CarModsEditor.vue'
+import CopyIdButton from '../components/CopyIdButton.vue'
 import CountryCombobox from '../components/CountryCombobox.vue'
 import GameCheckboxGroup from '../components/GameCheckboxGroup.vue'
 import ImageCropper from '../components/ImageCropper.vue'
@@ -31,6 +32,7 @@ import { countryOptionsWithCurrent } from '../countries'
 import { gameOptions, roleLabel, statusLabel } from '../i18nLabels'
 import { titleGame } from '../pilotTitle'
 import { isGifFile } from '../media'
+import { IRACING_ID_PATTERN } from '../iracing'
 import { setLicenseTiers } from '../licenseSettings'
 import { DEFAULT_LICENSE_TIERS, formatPilotNumber, formatRating, licenseBadgeStyle, normalizeLicenseTiers, teamShortName } from '../pilotDisplay'
 import { fetchAllAdminUserMatches } from '../adminUserSearch'
@@ -1178,6 +1180,7 @@ function openEditDialog(user) {
   editForm.value = {
     login: user.login || '',
     steam_id: user.steam_id || '',
+    iracing_id: user.iracing_id || '',
     email: user.email || '',
     first_name: user.first_name || '',
     last_name: user.last_name || '',
@@ -1255,6 +1258,9 @@ async function saveUserProfile() {
       exclude_from_rer: editForm.value.exclude_from_rer,
       ...changedRatings(editForm.value, openedRatings)
     }
+    // Only when changed: the pilot's own request for an ID stays in moderation otherwise.
+    const iracingId = editForm.value.iracing_id.trim() || null
+    if (iracingId !== (editDialogUser.value.iracing_id || null)) body.iracing_id = iracingId
     if (canEditFullAccount.value) {
       Object.assign(body, {
         role: editForm.value.role,
@@ -1278,6 +1284,7 @@ async function saveUserProfile() {
     // updated editable fields.
     const mergedUser = { ...editDialogUser.value, ...updatedUser }
     if (canEditFullAccount.value) mergedUser.steam_id = editForm.value.steam_id
+    if ('iracing_id' in body) mergedUser.iracing_id = body.iracing_id
     updateUserInList(mergedUser)
     editDialogUser.value = mergedUser
     // A picture picked but not uploaded yet goes with the rest; if it fails, the
@@ -1547,6 +1554,7 @@ function detailRows(user) {
       rows: [
         { label: t('adminUsers.accountId'), value: user.id, searchBy: 'id', searchValue: user.id },
         { label: t('adminUsers.steamBlacklistSteamId'), value: user.steam_id, searchBy: 'steam_id', searchValue: user.steam_id },
+        { label: t('fields.iracingId'), value: user.iracing_id },
         { label: t('common.role'), value: roleLabel(t, user.role), searchBy: 'role', searchValue: user.role },
         { label: t('common.status'), value: statusLabel(t, user.status), searchBy: 'status', searchValue: user.status },
         { label: t('adminUsers.systemAdmin'), value: user.is_system_admin ? t('common.yes') : t('common.no') },
@@ -2350,6 +2358,17 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
           <label class="adm-field"><span>{{ t('fields.email') }}</span><input v-model="editForm.email" class="ui-input" type="email" required /></label>
           <label class="adm-field"><span>{{ t('fields.discord') }}</span><input v-model="editForm.discord" class="ui-input" maxlength="100" /></label>
           <label v-if="canEditFullAccount" class="adm-field"><span>{{ t('fields.steamId') }}</span><input v-model="editForm.steam_id" class="ui-input ui-mono" inputmode="numeric" pattern="[0-9]+" maxlength="50" required /></label>
+          <div class="adm-field">
+            <span>{{ t('fields.iracingId') }}</span>
+            <div class="adm-iracing">
+              <input v-model="editForm.iracing_id" class="ui-input ui-mono" inputmode="numeric" :pattern="IRACING_ID_PATTERN" :title="t('iracing.id.invalid')" :placeholder="t('iracing.admin.placeholder')" :aria-label="t('fields.iracingId')" />
+              <template v-if="editForm.iracing_id">
+                <CopyIdButton :id="editForm.iracing_id" />
+                <button class="ui-btn ui-btn--ghost ui-btn--icon ui-btn--sm" type="button" :title="t('iracing.admin.clear')" :aria-label="t('iracing.admin.clear')" @click="editForm.iracing_id = ''"><X :size="16" /></button>
+              </template>
+            </div>
+            <small class="adm-note">{{ t('iracing.admin.hint') }}</small>
+          </div>
           <label class="adm-field"><span>{{ t('profile.favoriteCar') }}</span><input v-model="editForm.favorite_car" class="ui-input" maxlength="80" /></label>
           <label class="adm-field"><span>{{ t('fields.avatarColor') }}</span><input v-model="editForm.avatar_color" type="color" /></label>
         </div>
@@ -2912,6 +2931,17 @@ form.adm-ban {
 }
 
 /* ---------- Dialog of the profile ---------- */
+.adm-iracing {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.adm-iracing .ui-input {
+  flex: 1;
+  min-width: 0;
+}
+
 .adm-edit-avatar > button {
   flex: 0 0 auto;
   padding: 0;

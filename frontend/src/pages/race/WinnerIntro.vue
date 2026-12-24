@@ -9,10 +9,11 @@ let introCount = 0
 // drawn in LED lines, rows sliding past each other. From the middle out the
 // blue goes black, block by block like pixels. The word in the middle is
 // hollow, only its first letter filled in gold. The rows flip over to the
-// winner's first name, then the screen clears and the header comes in under it
+// winner's first name (in a multiclass race to the winners of all classes, each
+// after the name of the class), then the screen clears and the header comes in under it
 // (RaceHero.vue). A click or tap skips it. Decorative: hidden from readers.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { INTRO_END_MS, INTRO_TIMING, PIXEL_BLOCK, WINNER_WORD, accentParts, pixelOrder, wallRows, wallScale } from './winnerIntro'
+import { INTRO_END_MS, INTRO_TIMING, PIXEL_BLOCK, WINNER_WORD, accentParts, classWall, pixelOrder, wallRows, wallScale } from './winnerIntro'
 
 // The black spreads in this many steps, not smoothly.
 const PIXEL_STEPS = 16
@@ -20,15 +21,18 @@ const BLACK = '#020409'
 
 const props = defineProps({
   /** The winner's first name. */
-  name: { type: String, required: true }
+  name: { type: String, default: '' },
+  /** Multiclass: the winner of every class, { className, firstName }. */
+  winners: { type: Array, default: () => [] }
 })
 const emit = defineEmits(['done', 'skip'])
 
 // Enough rows to fill a phone-tall header too; the rest is cut by its edges.
-const rows = wallRows({ rows: 17 })
+const ROWS = 17
+const oneWord = (word) => ({ scale: wallScale(word), rows: wallRows({ rows: ROWS }).map((row) => ({ ...row, word, tag: '' })) })
 const walls = computed(() => [
-  { key: 'winner', word: WINNER_WORD, scale: 1, accent: accentParts(WINNER_WORD) },
-  { key: 'name', word: props.name, scale: wallScale(props.name), accent: accentParts(props.name) }
+  { key: 'winner', ...oneWord(WINNER_WORD) },
+  { key: 'name', ...(props.winners.length ? classWall(props.winners, { rows: ROWS }) : oneWord(props.name)) }
 ])
 const hollowId = `winner-hollow-${++introCount}`
 const timing = {
@@ -104,11 +108,11 @@ onBeforeUnmount(() => {
     </svg>
     <canvas ref="pixels" class="intro__pixels"></canvas>
     <div v-for="wall in walls" :key="wall.key" class="intro__wall" :class="`intro__wall--${wall.key}`" :style="{ '--scale': wall.scale }">
-      <div v-for="row in rows" :key="row.id" class="intro__row" :style="{ '--dir': row.dir, '--far': row.far }">
+      <div v-for="row in wall.rows" :key="row.id" class="intro__row" :style="{ '--dir': row.dir, '--far': row.far }">
         <div class="intro__track">
           <span v-for="item in row.words" :key="item.id" class="intro__word" :class="`is-${item.look}`">
-            <template v-if="item.look === 'accent'"><b>{{ wall.accent.first }}</b><span class="intro__hollow" :style="{ filter: `url(#${hollowId}) drop-shadow(0 0 14px rgba(255, 255, 255, 0.3))` }">{{ wall.accent.rest }}</span></template>
-            <template v-else>{{ wall.word }}</template>
+            <template v-if="item.look === 'accent'"><span v-if="row.tag" class="intro__tag">{{ row.tag }}</span><b>{{ accentParts(row.word).first }}</b><span class="intro__hollow" :style="{ filter: `url(#${hollowId}) drop-shadow(0 0 14px rgba(255, 255, 255, 0.3))` }">{{ accentParts(row.word).rest }}</span></template>
+            <template v-else>{{ row.word }}</template>
           </span>
         </div>
       </div>
@@ -228,6 +232,11 @@ onBeforeUnmount(() => {
 .intro__word.is-accent {
   background: none;
   color: #fff;
+}
+
+/* The class before its winner, the same size, lit solid. */
+.intro__tag {
+  margin-right: 0.32em;
 }
 
 .intro__hollow {

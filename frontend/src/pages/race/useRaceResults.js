@@ -5,7 +5,8 @@
 import { computed, watch } from 'vue'
 import { formatPilotNumber, formatRating, pilotFirstName, pilotSurname, ratingForGame, teamShortName } from '../../pilotDisplay'
 import { state } from '../../store'
-import { accLineHasActivity, classifiedRows, lapsAnnulled, qualificationOrder } from './raceClassification'
+import { lapsText } from '../../iracing'
+import { accLineHasActivity, classifiedByClass, classifiedRows, iracingOutcome, isIracingFile, lapsAnnulled, qualificationOrder } from './raceClassification'
 import {
   accDriverName,
   accLineDriver,
@@ -29,9 +30,10 @@ import {
  * @param {import('vue').Ref<object[]>} options.penalties
  * @param {import('vue').Ref<object>} options.raceAssets
  * @param {import('vue').Ref<string>} options.resultsTab
+ * @param {import('vue').Ref<number|null>} options.resultsClass  the open class of a multiclass race
  * @param {Function} options.t
  */
-export function useRaceResults({ race, participants, penalties, raceAssets, resultsTab, t }) {
+export function useRaceResults({ race, participants, penalties, raceAssets, resultsTab, resultsClass, t }) {
   const raceRatingGame = computed(() => race.value?.game || 'ACC')
 
   function participantName(item) {
@@ -49,11 +51,33 @@ export function useRaceResults({ race, participants, penalties, raceAssets, resu
     return race.value?.results?.rows || []
   })
 
-  const resultRows = computed(() => classifiedRows(storedRows.value, participants.value))
+  const isIracing = computed(() => isIracingFile(race.value?.results))
+  const resultRows = computed(() => (isIracing.value ? classifiedByClass : classifiedRows)(storedRows.value, participants.value))
+
+  /** The classes of a multiclass race, each with its cars and strength of field; empty when there is one. */
+  const resultClasses = computed(() => {
+    if (!isIracing.value) return []
+    const classes = (race.value.results.classes || [])
+      .map((item) => ({ id: item.class_id, name: item.class_name, rows: resultRows.value.filter((row) => row.class_id === item.class_id) }))
+      .filter((item) => item.rows.length)
+    return classes.length > 1 ? classes : []
+  })
+  const classTabs = computed(() => resultClasses.value.map((item) => ({ value: item.id, label: item.name, count: item.rows.length })))
+  const classSof = computed(() => race.value?.results?.rating?.classes?.find((item) => item.class_id === resultsClass.value)?.sof ?? null)
+  watch(resultClasses, (classes) => {
+    if (!classes.some((item) => item.id === resultsClass.value)) resultsClass.value = classes[0]?.id ?? null
+  }, { immediate: true })
+
+  /** The rows of the open class. Pilots who did not take part have none and stand after the last one. */
+  function rowsOfClass(rows) {
+    if (!resultClasses.value.length) return rows
+    const isLast = resultClasses.value.at(-1).id === resultsClass.value
+    return rows.filter((row) => row.class_id === resultsClass.value || (isLast && row.status === 'missing'))
+  }
 
   /** A crew's row stands for its drivers wherever pilots are listed (penalties, fan vote). */
   const pilotRows = computed(() => resultRows.value.flatMap((row) => (isCrewRow(row)
-    ? row.drivers.filter((driver) => driver.user_id).map((driver) => ({ ...driver, race_number: row.race_number, car_model: row.car_model }))
+    ? (row.drivers || []).filter((driver) => driver.user_id).map((driver) => ({ ...driver, race_number: row.race_number, car_model: row.car_model }))
     : [row])))
 
   const resultParticipants = computed(() => {
@@ -105,8 +129,8 @@ export function useRaceResults({ race, participants, penalties, raceAssets, resu
     return rows
   })
 
-  function manualQualificationRows() {
-    const rows = qualificationOrder(resultRows.value)
+  function manualQualificationRows(results = resultRows.value) {
+    const rows = qualificationOrder(results)
       // Renumbered: a pilot outside the rating may have left a hole in the stored order.
       .map((row, index) => ({ ...row, position: index + 1, best_lap_ms: row.qualification_best_lap_ms, source: 'qualification' }))
     const leaderLap = rows[0]?.best_lap_ms
@@ -149,6 +173,7 @@ export function useRaceResults({ race, participants, penalties, raceAssets, resu
 
   const qualificationRows = computed(() => {
     const lines = race.value?.results?.qualification?.raw?.sessionResult?.leaderBoardLines
+    if (resultClasses.value.length) return resultClasses.value.flatMap((item) => manualQualificationRows(item.rows))
     if (!Array.isArray(lines)) return manualQualificationRows()
     const mapped = classifiedRows(lines.filter(accLineHasActivity).map(accQualificationRow), participants.value)
     const leaderLap = mapped.find((row) => Number.isFinite(Number(row.best_lap_ms)))?.best_lap_ms
@@ -158,7 +183,7 @@ export function useRaceResults({ race, participants, penalties, raceAssets, resu
     }))
   })
 
-  const activeResultRows = computed(() => (resultsTab.value === 'qualification' ? qualificationRows.value : resultRows.value))
+  const activeResultRows = computed(() => rowsOfClass(resultsTab.value === 'qualification' ? qualificationRows.value : resultRows.value))
 
   const resultTabOptions = computed(() => [
     { value: 'race', label: t('raceDetails.raceResultsTab'), count: resultRows.value.length },
@@ -188,6 +213,15 @@ export function useRaceResults({ race, participants, penalties, raceAssets, resu
     return [...candidates.values()]
   })
 
+  /** iRacing drivers who get no rating are no fan vote candidates either. */
+  const voteCandidates = computed(() => {
+    if (!isIracing.value) return knownPilots.value
+    const unrated = new Set(storedRows.value.flatMap((row) => [row, ...(row.drivers || [])]
+      .filter((item) => row.unrated_reason || item.unrated_reason)
+      .map((item) => Number(item.user_id))))
+    return knownPilots.value.filter((pilot) => !unrated.has(Number(pilot.user_id)))
+  })
+
   function participantById(userId) {
     return knownPilots.value.find((item) => item.user_id === userId)
   }
@@ -202,12 +236,14 @@ export function useRaceResults({ race, participants, penalties, raceAssets, resu
   }
 
   function isCrewRow(row) {
+    // A car of an iRacing crew race stays a crew even when the site does not know it.
+    if (race.value?.results?.format === 'iracing_crew') return true
     return row?.crew_id !== null && row?.crew_id !== undefined && Array.isArray(row?.drivers)
   }
 
   /** The drivers of a crew row with their face and the rating each got for the crew's place. */
   function crewDrivers(row) {
-    return row.drivers.map((driver, index) => {
+    return (row.drivers || []).map((driver, index) => {
       const participant = participantById(driver.user_id)
       const delta = driver.rating_delta === undefined || driver.rating_delta === null ? NaN : Number(driver.rating_delta)
       const rounded = Math.round(delta)
@@ -218,7 +254,12 @@ export function useRaceResults({ race, participants, penalties, raceAssets, resu
         avatar: participant?.avatar_url || driver.avatar_url || '',
         color: participant?.avatar_color || driver.avatar_color || '#2563eb',
         delta: Number.isFinite(delta) ? `${rounded > 0 ? '+' : ''}${rounded}` : '',
-        deltaTone: delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat'
+        deltaTone: delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat',
+        ...(isIracing.value ? {
+          laps: lapsText(t, state.locale, Number(driver.laps) || 0),
+          bestLap: timeLabel(driver.best_lap_ms),
+          unrated: unratedLabel(driver)
+        } : {})
       }
     })
   }
@@ -230,7 +271,17 @@ export function useRaceResults({ race, participants, penalties, raceAssets, resu
     return row.driver_name || row.nickname || row.login || `${t('roles.pilot')} ${row.user_id || ''}`.trim()
   }
 
+  function unratedLabel(item) {
+    return item.unrated_reason ? t('iracing.results.unrated', { reason: t(`iracing.results.reasons.${item.unrated_reason}`) }) : ''
+  }
+
   function resultPilotSubtitle(row) {
+    // iRacing files carry no numbers of the site: they come from the entry, if there is one.
+    if (isIracing.value) {
+      const entry = isCrewRow(row) ? race.value.crew_entries?.find((crew) => crew.id === row.crew_id) : participantById(row.user_id)
+      const number = row.race_number ?? entry?.race_number ?? entry?.pilot_number
+      return number === null || number === undefined ? '' : `#${formatPilotNumber(number)}`
+    }
     if (isCrewRow(row)) return `#${formatPilotNumber(row.race_number)}`
     const participant = participantById(row.user_id)
     if (participant) return participantSubtitle(participant)
@@ -262,6 +313,7 @@ export function useRaceResults({ race, participants, penalties, raceAssets, resu
   function ratingDelta(row) {
     // A crew's drivers each get their own change: it is shown by their names.
     if (isCrewRow(row)) return { label: '-', tone: 'flat' }
+    if (isIracing.value && (row.unrated_reason || iracingOutcome(row) !== 'classified') && !Number(row.rating_delta)) return { label: '-', tone: 'flat' }
     const delta = Number(row.rating_delta ?? 0)
     if (!Number.isFinite(delta)) return { label: '-', tone: 'flat' }
     const rounded = Math.round(delta)
@@ -281,6 +333,27 @@ export function useRaceResults({ race, participants, penalties, raceAssets, resu
       const lap = lapsAnnulled(row) ? null : validTimeMs(resultBestLapMs(row))
       return lap !== null && (best === null || lap < best) ? lap : best
     }, null)
+  }
+
+  /**
+   * What differs in a row of an iRacing file: a car that did not finish on the
+   * leader's lap shows laps instead of a time, and the car stands by the name.
+   */
+  function iracingView(row) {
+    if (!isIracing.value) return {}
+    const outcome = iracingOutcome(row)
+    const view = { carNote: row.car_model || '', unrated: unratedLabel(row), hasStints: isCrewRow(row) && Boolean(row.drivers?.length) }
+    if (resultsTab.value === 'qualification') return view
+    if (outcome !== 'classified') {
+      const label = outcome === 'dq' ? 'DQ' : t(`iracing.results.${outcome}`)
+      return { ...view, finish: '-', adjusted: label, mainTime: label, gap: '-', isDnf: true, offPodium: true }
+    }
+    if (row.laps_down > 0) {
+      const laps = lapsText(t, state.locale, row.lap_count)
+      return { ...view, finish: '-', adjusted: laps, mainTime: laps, gap: `+${lapsText(t, state.locale, row.laps_down)}` }
+    }
+    const about = (value) => (row.time_estimated && validTimeMs(value) ? `≈ ${timeLabel(value)}` : timeLabel(value))
+    return { ...view, finish: about(row.finish_ms), adjusted: about(resultFinishMs(row)), mainTime: about(resultFinishMs(row)) }
   }
 
   function viewRow(row, index, fastestMs) {
@@ -324,9 +397,10 @@ export function useRaceResults({ race, participants, penalties, raceAssets, resu
       deltaTone: delta.tone,
       gap: resultGap(row),
       isDnf: resultIsDidNotFinish(row, resultFinishMs(row)),
-      isMe: Boolean(state.user) && (Number(row.user_id) === Number(state.user.id) || (isCrewRow(row) && row.drivers.some((driver) => Number(driver.user_id) === Number(state.user.id)))),
+      isMe: Boolean(state.user) && (Number(row.user_id) === Number(state.user.id) || (isCrewRow(row) && row.drivers?.some((driver) => Number(driver.user_id) === Number(state.user.id)))),
       isCrew: isCrewRow(row),
-      drivers: isCrewRow(row) ? crewDrivers(row) : []
+      drivers: isCrewRow(row) ? crewDrivers(row) : [],
+      ...iracingView(row)
     }
   }
 
@@ -335,23 +409,32 @@ export function useRaceResults({ race, participants, penalties, raceAssets, resu
     return activeResultRows.value.map((row, index) => viewRow(row, index, fastestMs))
   })
 
+  function winnerOf(row) {
+    return {
+      name: resultPilotName(row),
+      firstName: pilotFirstName(resultPilotName(row), participantById(row.user_id), row),
+      surname: pilotSurname(resultPilotName(row), participantById(row.user_id), row),
+      time: resultTimeLabel(row, resultFinishMs(row)),
+      pilotId: resultPilotId(row)
+    }
+  }
+
   /** Winner and fastest lap of the race classification, for the hero. */
   const raceSummary = computed(() => {
     const rows = resultRows.value
-    if (!rows.length) return { winner: null, fastest: null, finishers: 0 }
+    if (!rows.length) return { winner: null, winners: [], fastest: null, finishers: 0 }
     const first = rows.find((row) => Number(row.position) === 1) || rows[0]
     const fastestMs = fastestLapOf(rows)
     const fastestRow = fastestMs === null ? null : rows.find((row) => !lapsAnnulled(row) && validTimeMs(resultBestLapMs(row)) === fastestMs)
     return {
-      winner: {
-        name: resultPilotName(first),
-        firstName: pilotFirstName(resultPilotName(first), participantById(first.user_id), first),
-        surname: pilotSurname(resultPilotName(first), participantById(first.user_id), first),
-        time: resultTimeLabel(first, resultFinishMs(first)),
-        pilotId: resultPilotId(first)
-      },
+      // A race where nobody of an iRacing file was classified has no winner.
+      winner: isIracing.value && iracingOutcome(first) !== 'classified' ? null : winnerOf(first),
+      /** The winner of every class of a multiclass race. */
+      winners: resultClasses.value
+        .filter((item) => iracingOutcome(item.rows[0]) === 'classified')
+        .map((item) => ({ className: item.name, ...winnerOf(item.rows[0]) })),
       fastest: fastestRow ? { name: resultPilotName(fastestRow), time: formatDuration(fastestMs), pilotId: resultPilotId(fastestRow) } : null,
-      finishers: rows.filter((row) => !resultIsDidNotFinish(row, resultFinishMs(row))).length
+      finishers: rows.filter((row) => (isIracing.value ? iracingOutcome(row) === 'classified' : !resultIsDidNotFinish(row, resultFinishMs(row)))).length
     }
   })
 
@@ -371,7 +454,9 @@ export function useRaceResults({ race, participants, penalties, raceAssets, resu
     qualificationRows,
     activeResultRows,
     resultTabOptions,
-    knownPilots,
+    voteCandidates,
+    classTabs,
+    classSof,
     resultView,
     raceSummary,
     resultPenaltyId

@@ -80,13 +80,25 @@ function penaltyNotes(row) {
                   <strong v-else class="timing__name">{{ row.name }}</strong>
                   <LicenseBadge v-if="!row.isCrew" :rating="row.ratingValue" />
                   <PilotRoles :roles="row.roles" />
+                  <span v-if="row.unrated" class="timing__unrated">{{ row.unrated }}</span>
                 </span>
                 <span class="timing__meta">
-                  <span>{{ row.subtitle }}</span>
-                  <CrewDriverList v-if="row.drivers.length" :drivers="row.drivers" />
+                  <span v-if="row.subtitle">{{ row.subtitle }}</span>
+                  <span v-if="row.carNote && !detailed">{{ row.carNote }}</span>
+                  <CrewDriverList v-if="row.drivers.length && !(detailed && row.hasStints)" :drivers="row.drivers" />
                   <span v-if="!row.isCrew" class="ui-num">RER {{ row.rating }}</span>
                   <RouterLink v-if="row.teamId" class="timing__team" :to="teamHref(row.teamId)">{{ row.team }}</RouterLink>
                   <span v-else-if="!row.isCrew" class="timing__team">{{ row.team }}</span>
+                </span>
+                <span v-if="detailed && row.hasStints" class="timing__stints">
+                  <template v-for="driver in row.drivers" :key="driver.key">
+                    <RouterLink v-if="driver.pilotId" class="timing__name" :to="`/pilots/${driver.pilotId}`">{{ driver.name }}</RouterLink>
+                    <span v-else>{{ driver.name }}</span>
+                    <span class="ui-num">{{ driver.laps }}</span>
+                    <span class="ui-num">{{ driver.bestLap }}</span>
+                    <span v-if="driver.unrated" class="timing__unrated">{{ driver.unrated }}</span>
+                    <span v-else class="timing__delta ui-num" :class="`is-${driver.deltaTone}`">{{ driver.delta }}</span>
+                  </template>
                 </span>
               </div>
             </div>
@@ -315,6 +327,34 @@ a.timing__name:hover {
   gap: 4px 10px;
   color: var(--c-text-3);
   font-size: 12px;
+}
+
+.timing__unrated {
+  padding: 1px 7px;
+  border: 1px solid color-mix(in srgb, var(--bm-amber) 40%, transparent);
+  border-radius: 6px;
+  color: color-mix(in srgb, var(--bm-amber) 80%, var(--c-text));
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+:root[data-theme='light'] .timing__unrated {
+  color: color-mix(in srgb, var(--bm-amber) 45%, var(--c-text));
+}
+
+/* Every driver of a crew: name, laps, best lap and the rating change. */
+.timing__stints {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  align-items: center;
+  justify-content: start;
+  gap: 3px 16px;
+  color: var(--c-text-2);
+  font-size: 12.5px;
+}
+
+.timing__stints .timing__name {
+  font-weight: 500;
 }
 
 .timing__team {

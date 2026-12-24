@@ -15,6 +15,10 @@ const props = defineProps({
   rows: { type: Array, default: () => [] },
   game: { type: String, default: 'ACC' },
   tabOptions: { type: Array, default: () => [] },
+  /** The classes of a multiclass race: `rows` are those of the open one. */
+  classOptions: { type: Array, default: () => [] },
+  /** Strength of field of the open class. */
+  sof: { type: Number, default: null },
   showTabs: { type: Boolean, default: false },
   showQualiColumn: { type: Boolean, default: false },
   canOpenPenalties: { type: Boolean, default: false },
@@ -22,6 +26,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['open-penalty'])
 const tab = defineModel('tab', { type: String, default: 'race' })
+const classId = defineModel('classId', { type: Number, default: null })
 /** The card has the whole width of the page and the table every column. */
 const expanded = defineModel('expanded', { type: Boolean, default: false })
 const { t } = useI18n()
@@ -29,7 +34,10 @@ const { t } = useI18n()
 /** On a wide screen the card first grows into the side panels' place (RaceLayout); the columns follow once it is nearly there. */
 const UNFOLD_AFTER_MS = 460
 const WIDE_LAYOUT = '(min-width: 1181px)'
-const hasTable = computed(() => props.rows.length > 3)
+// Cars that did not finish close the classification: they never stand on the podium.
+const podiumRows = computed(() => props.rows.slice(0, 3).filter((row) => !row.offPodium))
+const tableRows = computed(() => props.rows.slice(podiumRows.value.length))
+const hasTable = computed(() => tableRows.value.length > 0)
 const detailed = ref(expanded.value)
 let unfoldTimer = 0
 
@@ -58,7 +66,7 @@ const emptyTitle = computed(() => (props.status === 'finished' ? t('raceDetails.
       </div>
       <div class="results__tools">
         <SegmentedControl v-if="showTabs" v-model="tab" :options="tabOptions" size="sm" :aria-label="t('raceDetails.results')" />
-        <span v-else-if="rows.length" class="ui-chip ui-num">{{ rows.length }}</span>
+        <span v-else-if="rows.length && !classOptions.length" class="ui-chip ui-num">{{ rows.length }}</span>
         <button
           v-if="hasTable || expanded"
           class="ui-btn ui-btn--sm results__all"
@@ -74,17 +82,22 @@ const emptyTitle = computed(() => (props.status === 'finished' ? t('raceDetails.
       </div>
     </header>
 
+    <div v-if="classOptions.length" class="results__classes">
+      <SegmentedControl v-model="classId" :options="classOptions" size="sm" :aria-label="t('iracing.results.classes')" />
+      <span v-if="sof !== null" class="ui-faint ui-num">{{ t('iracing.results.sof', { value: Math.round(sof) }) }}</span>
+    </div>
+
     <Transition name="results-swap" mode="out-in">
-      <div v-if="rows.length" :key="tab" class="results__board">
+      <div v-if="rows.length" :key="`${tab}-${classId}`" class="results__board">
         <p v-if="fastest" class="results__legend">
           <span class="results__fastest"><Timer :size="13" />{{ t('racePage.results.fastestLap') }}</span>
           <strong class="ui-num">{{ fastest.bestLap }}</strong>
           <span class="ui-faint">{{ fastest.name }}</span>
         </p>
-        <ResultsPodium :rows="rows.slice(0, 3)" :game="game" :mode="tab" />
+        <ResultsPodium v-if="podiumRows.length" :rows="podiumRows" :game="game" :mode="tab" />
         <ResultsTable
-          v-if="rows.length > 3"
-          :rows="rows.slice(3)"
+          v-if="hasTable"
+          :rows="tableRows"
           :game="game"
           :mode="tab"
           :show-quali-column="showQualiColumn"
@@ -109,6 +122,19 @@ const emptyTitle = computed(() => (props.status === 'finished' ? t('raceDetails.
   align-items: center;
   justify-content: flex-end;
   gap: 10px;
+}
+
+.results__classes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  font-size: 13px;
+}
+
+.results__classes > * {
+  max-width: 100%;
 }
 
 .results__all {

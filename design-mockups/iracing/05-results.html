@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Макет 5: таблица результатов iRacing</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Onest:wght@400;500;600;700;800&family=Unbounded:wght@300;500;600;700;800;900&display=swap">
+<link rel="stylesheet" href="../../frontend/src/design/index.css">
+<link rel="stylesheet" href="site-results.css">
+<style>
+*{box-sizing:border-box}
+.mk{position:sticky;top:0;z-index:100;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:10px 16px;background:var(--c-surface-solid);border-bottom:1px solid var(--c-line-strong);font-size:13px}
+.mk label{display:flex;gap:8px;align-items:center;color:var(--c-text-2)}
+.mk select{min-height:36px;padding:0 10px;border-radius:10px;border:1px solid var(--c-line-strong);background:var(--c-elevated);color:var(--c-text);font:inherit;max-width:100%}
+.wrap{width:min(860px,100%);margin-inline:auto;padding:28px 16px 60px}
+.wrap.wide{width:min(1320px,100%)}
+.results{min-width:0}.results__board{min-width:0}.results__board>*{min-width:0}
+.classbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px}
+.classbar .segmented,.results__tools .segmented{min-width:0}
+.segmented__option.is-active{background:var(--bm-blue)}
+.sof{color:var(--c-text-3);font-size:13px}
+.sec{display:grid;gap:16px;min-width:0}.sec>*{min-width:0}
+.sec+.sec{padding-top:28px;border-top:1px solid var(--c-line)}
+.sec__h{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px}.sec__h h3{margin:0;font-size:20px}
+.why{padding:1px 7px;border:1px solid color-mix(in srgb,var(--bm-amber) 40%,transparent);border-radius:6px;color:color-mix(in srgb,var(--bm-amber) 80%,var(--c-text));font-size:11.5px;font-weight:600}
+:root[data-theme=light] .why{color:color-mix(in srgb,var(--bm-amber) 45%,var(--c-text))}
+.is-out .timing__name{color:var(--c-text-2)}
+.av{display:grid;place-items:center;border-radius:50%;color:#fff;font-weight:700;font-size:11px;flex:none}
+.timing .av{width:30px;height:30px}.podium .crew-avatars .av{font-size:15px}
+.podium .step__avatar.av{font-size:20px}
+.stints{display:grid;grid-template-columns:auto auto auto auto;justify-content:start;gap:3px 16px;color:var(--c-text-2);font-size:12.5px}
+.stints span:nth-child(4n+2),.stints span:nth-child(4n+3){font-family:var(--font-mono);color:var(--c-text-3)}
+.cls{padding:1px 7px;border-radius:6px;background:var(--c-blue-soft);color:var(--c-accent-text);font:700 11px var(--font-mono);white-space:nowrap}
+.wins{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.win{display:grid;gap:6px;padding:14px;border:1px solid color-mix(in srgb,var(--bm-gold) 38%,var(--c-line));border-radius:var(--r-lg);background:radial-gradient(120% 90% at 0 0,color-mix(in srgb,var(--bm-gold) 16%,transparent),transparent 70%),var(--c-surface-solid);min-width:0}
+.win strong{overflow-wrap:anywhere}.win small{color:var(--c-text-3);font-size:12.5px}
+svg.i{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:760px){.wins{grid-template-columns:minmax(0,1fr)}.podium .av.step__avatar{display:none}.results__tools{justify-content:flex-start}.stints{gap:3px 10px}}
+@media(max-width:760px){.timing__driver .crew-avatars{display:none}}
+.timing__row,.timing__in{animation:none!important}
+@media(max-width:760px){.ui-table.timing__table .timing__row td.is-num{text-align:left}.ui-table.timing__table .timing__row td.is-num .timing__result{justify-items:start}}
+</style>
+</head>
+<body>
+<nav class="mk" aria-label="Управление макетом">
+  <b>Макет</b>
+  <label>Вариант <select id="v"><option value="a">A. Вкладки по классам</option><option value="b">B. Классы друг под другом</option><option value="c">C. Общий зачёт + вкладки</option></select></label>
+  <label>Гонка <select id="s"><option value="crew">Экипажи, 3 класса</option><option value="solo">Личная, 3 класса</option><option value="one">Личная, 1 класс</option></select></label>
+  <label>Тема <select id="t"><option value="dark">Тёмная</option><option value="light">Светлая</option></select></label>
+</nav>
+<main class="wrap" id="app"></main>
+<script>
+const svg=p=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`
+const TIMER=svg('<path d="M10 2h4M12 14l3-3"/><circle cx="12" cy="14" r="8"/>'),UP=svg('<path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/>'),DN=svg('<path d="m3 7 6 6 4-4 8 8"/><path d="M15 17h6v-6"/>'),MAX=svg('<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>')
+const F=['Марк','Лина','Глеб','Тая','Илья','Соня','Рэй','Ника','Юстас','Вера','Оскар','Майя','Дан','Эльза','Клим','Ада'],L=['Северин','Озёрская','Камнев','Клён','Соколенко','Гранд','Мельн','Вереск','Дорн','Лисова','Тундра','Песков','Берг','Ольхова','Ярун','Стриж','Метель']
+const AD=['Полярный','Синий','Ночной','Сухой','Тихий','Красный','Северный','Быстрый'],NO=['круг','апекс','флаг','бокс','гравий','стинт']
+const crewName=i=>(k=>AD[k%8]+' '+NO[Math.floor(k/8)])(i*11%48)
+const CL=[{n:'GTP',cnt:10,lead:88,best:96000,cars:['Cadillac V-Series.R GTP','BMW M Hybrid V8','Acura ARX-06 GTP'],sof:2140},{n:'LMP2',cnt:12,lead:84,best:101000,cars:['Dallara P217'],sof:1760},{n:'GT3',cnt:24,lead:79,best:109000,cars:['Ferrari 296 GT3','Porsche 911 GT3 R (992)','BMW M4 GT3 EVO'],sof:1430}]
+const HUE=['#1652d8','#a83279','#0f766e','#b45309','#6d28d9','#be123c']
+const T=ms=>`${Math.floor(ms/60000)}:${String((ms%60000/1000).toFixed(3)).padStart(6,'0')}`
+const H=ms=>`${Math.floor(ms/3600000)}:${T(ms%3600000).padStart(9,'0')}`
+const plural=(k,a,b,c)=>k%10===1&&k%100!==11?a:k%10>1&&k%10<5&&(k%100<12||k%100>14)?b:c
+const laps=k=>`${k} ${plural(k,'круг','круга','кругов')}`
+const WHY={not_linked:'не привязан к аккаунту',not_registered:'не записан на гонку',no_laps:'нет кругов',no_crew:'нет экипажа на сайте'}
+const why=c=>`<span class="why">Вне рейтинга: ${WHY[c]}</span>`
+// Поля строк названы как в docs/iracing-api.md
+function make(kind){let k=0;const who=()=>{const j=k++;const name=F[j%16]+' '+L[(j*5+Math.floor(j/16))%17];return{name,hue:HUE[j%6],ini:name.split(' ').map(x=>x[0]).join('')}}
+  let team=0;const out=[]
+  const list=kind==='one'?[{...CL[2],lead:28}]:CL
+  list.forEach((c,ci)=>{for(let p=1;p<=c.cnt;p++){
+    const last=c.cnt-p,r={ci,cls:c.n,position:p,num:(ci*31+p*7)%99+1,car:c.cars[(p-1)%c.cars.length],best:c.best+((p*37)%11)*83+p*41,laps_down:p<=5?0:Math.floor((p-3)/2.5),rating:1900-ci*160-p*22}
+    r.drivers=[who()];if(kind==='crew'){r.drivers.push(who());if(ci<2)r.drivers.push(who());r.crew=crewName(team);team++}
+    if(p===4)r.pen='+5.000'
+    if(p===6){if(kind==='crew')r.drivers[1].why='not_linked';else r.why='not_registered'}
+    if(p===7)r.why=kind==='crew'?'no_crew':'not_linked'
+    if(last===1){r.why='no_laps';r.laps_down=null;r.lap_count=0}
+    if(last===0){r.dq=true;r.laps_down=null;r.lap_count=c.lead-11}
+    r.lap_count??=c.lead-r.laps_down
+    r.finish=(kind==='one'?3204618:7213482)+ci*2137+(p-1)*7318+(r.pen?5000:0)
+    r.gap=r.laps_down===0&&p>1?(p-1)*7318+(r.pen?5000:0):null
+    const d=r.why||r.dq?null:Math.round((c.cnt/2-p)*2.4)
+    r.delta=d;let per=r.drivers.length;r.drivers.forEach((x,j)=>{x.delta=x.why||d==null?null:d+j-1;x.laps=j<per-1?Math.floor(r.lap_count/per):r.lap_count-Math.floor(r.lap_count/per)*(per-1);x.best=r.best+j*317})
+    out.push(r)}
+    const cr=out.filter(r=>r.ci===ci&&r.lap_count);cr.reduce((a,b)=>a.best<b.best?a:b).fast=true})
+  out.push({missing:true,ci:list.length-1,cls:null,drivers:[who()],crew:kind==='crew'?'Запасной выход':null,num:77})
+  // общий зачёт: лидеры классов чередуются по числу кругов
+  out.filter(r=>!r.missing).sort((a,b)=>(!!a.dq-!!b.dq)||b.lap_count-a.lap_count||a.finish-b.finish).forEach((r,j)=>r.overall=j+1)
+  return out}
+const DATA={crew:make('crew'),solo:make('solo'),one:make('one')}
+let cls=0,wide=false,mode='race'
+const av=(d,c='')=>`<span class="user-avatar av ${c}" style="background:${d.hue}" title="${d.name}">${d.ini}</span>`
+const avs=(r,mini)=>`<span class="crew-avatars ${mini?'is-mini':''}">${r.drivers.map(d=>`<span class="crew-avatars__item">${av(d,'crew-avatars__face')}</span>`).join('')}</span>`
+const sgn=d=>d>0?'+'+d:String(d),tone=d=>d>0?'up':d<0?'down':'flat'
+const names=r=>`<span class="crew-drivers">${r.drivers.map(d=>`<span class="crew-drivers__item"><a class="crew-drivers__name" href="#" onclick="return false">${d.name}</a>${d.why?why(d.why):d.delta!=null?`<span class="crew-drivers__delta ui-num is-${tone(d.delta)}">${sgn(d.delta)}</span>`:''}</span>`).join('')}</span>`
+const stints=r=>`<span class="stints">${r.drivers.map(d=>`<span>${d.name}</span><span>${laps(d.laps)}</span><span>${d.laps?T(d.best):'-'}</span><span>${d.why?why(d.why):d.delta!=null?`<b class="crew-drivers__delta is-${tone(d.delta)}">${sgn(d.delta)}</b>`:''}</span>`).join('')}</span>`
+const time=r=>r.missing?'Не участвовал':r.dq?'DQ':!r.lap_count?'Нет кругов':r.laps_down?laps(r.lap_count):H(r.finish)
+const gap=r=>r.missing||r.dq||!r.lap_count?'-':r.laps_down?'+'+laps(r.laps_down):r.gap?'+'+T(r.gap).replace(/^0:0?/,''):'-'
+const step=(r,j)=>`<li class="podium__slot is-p${j+1}"><article class="step"><header class="step__head"><span class="step__pos">P${r.position}</span>${r.crew||r.delta==null?'':`<span class="step__delta ui-num is-${tone(r.delta)}">${sgn(r.delta)} <small>RER</small></span>`}</header>
+ ${r.crew?avs(r).replace('crew-avatars ','crew-avatars step__crew '):av(r.drivers[0],'step__avatar')}
+ <div class="step__id"><strong class="step__name">${r.crew||r.drivers[0].name}</strong><span class="step__sub">#${r.num} · ${r.car}</span>${r.crew?`<span class="step__drivers">${names(r)}</span>`:''}</div>
+ <strong class="step__time ui-num">${mode==='q'?T(r.best-900):time(r)}</strong>
+ ${mode==='q'?'':`<dl class="step__laps"><div class="${r.fast?'is-fastest':''}"><dt>${r.fast?TIMER:''}Лучший круг</dt><dd class="ui-num">${T(r.best)}</dd></div></dl>`}
+ <div class="step__plinth" aria-hidden="true"><span class="ui-num">${r.position}</span></div></article></li>`
+const podium=rs=>`<ol class="podium podium--3">${rs.slice(0,3).map(step).join('')}</ol>`
+function table(rs,overall){const crew=rs.some(r=>r.crew),q=mode==='q'
+ return `<div class="ui-table-wrap timing ${wide?'is-detailed':''}"><table class="ui-table timing__table ${wide?'is-detailed':''}"><thead><tr><th class="is-center">#</th><th>${crew?'Экипаж':'Пилот'}</th>${overall?'<th>Класс</th>':''}${wide?'<th>Машина</th><th class="is-num">Круги</th>':''}<th class="is-num">Лучший круг</th>${q?'':`<th class="is-num">Время</th>${crew?'':'<th class="is-num">Δ RER</th>'}`}<th class="is-num">Отставание</th></tr></thead><tbody>${rs.map((r,j)=>`<tr class="timing__row ${r.dq||r.missing||!r.lap_count?'is-dnf':''} ${r.why||r.missing?'is-out':''}" style="--i:${Math.min(j,14)}"><td class="is-center timing__pos"><span class="ui-pos">${r.missing?'-':overall?r.overall:r.position}</span></td>
+ <td class="timing__pilot"><div class="timing__driver">${r.crew?avs(r,1):av(r.drivers[0])}<div class="timing__driver-main"><span class="timing__name-line"><strong class="timing__name">${r.crew||r.drivers[0].name}</strong>${r.why?why(r.why):''}</span><span class="timing__meta"><span>#${r.num}${wide||!r.car?'':' · '+r.car}</span>${r.missing?'':r.crew?(wide?'':names(r)):r.why==='not_linked'?'':`<span class="ui-num">RER ${r.rating}</span>`}</span>${r.crew&&wide&&!r.missing?stints(r):''}</div></div></td>
+ ${overall?`<td data-label="Класс">${r.cls?`<span class="cls">${r.cls} P${r.position}</span>`:'-'}</td>`:''}
+ ${wide?`<td class="timing__car" data-label="Машина">${r.car||'-'}</td><td class="is-num" data-label="Круги">${r.lap_count??'-'}</td>`:''}
+ <td class="is-num" data-label="Лучший круг">${!r.lap_count?'-':r.fast&&!q?`<span class="timing__fastest">${TIMER}${T(r.best)}</span>`:T(r.best-(q?900:0))}</td>
+ ${q?'':`<td class="is-num timing__time" data-label="Время"><span class="timing__result">${time(r)}${r.pen?`<button type="button" class="timing__penalty timing__penalty--note">${r.pen}</button>`:''}</span></td>${crew?'':`<td class="is-num" data-label="Δ RER"><span class="timing__delta is-${r.delta==null?'flat':tone(r.delta)}">${r.delta==null?'-':(r.delta>0?UP:r.delta<0?DN:'')+sgn(r.delta)}</span></td>`}`}
+ <td class="is-num timing__gap" data-label="Отставание">${q?(r.position>1?'+'+((r.best-rs[0].best)/1000+.4).toFixed(3):'-'):overall?(r.overall===1?'-':r.laps_down==null?'-':(d=>d?'+'+laps(d):gap(r))(88-r.lap_count)):gap(r)}</td></tr>`).join('')}</tbody></table></div>`}
+const seg=(o,cur,fn)=>`<div class="segmented segmented--sm" role="tablist">${o.map(([v,l,c])=>`<button type="button" role="tab" aria-selected="${v===cur}" class="segmented__option ${v===cur?'is-active':''}" onclick="${fn}(${typeof v==='string'?`'${v}'`:v})"><span class="segmented__label">${l}${c!=null?`<span class="segmented__count">${c}</span>`:''}</span></button>`).join('')}</div>`
+const legend=rs=>{const f=rs.find(r=>r.fast);return mode==='q'||!f?'':`<p class="results__legend"><span class="results__fastest">${TIMER}Лучший круг</span><strong class="ui-num">${T(f.best)}</strong><span class="ui-faint">${f.crew||f.drivers[0].name}</span></p>`}
+const el=k=>document.getElementById(k)
+const setCls=v=>{cls=v;draw()},setMode=v=>{mode=v;draw()}
+function draw(){const v=el('v').value,s=el('s').value,t=el('t').value;document.documentElement.dataset.theme=t
+ let all=DATA[s];if(mode==='q')all=all.filter(r=>r.lap_count&&!r.missing)
+ const cs=s==='one'?[CL[2]]:CL,multi=cs.length>1;if(!multi)cls=0;if(cls==='all'&&v!=='c')cls=0;if(cls>=cs.length)cls=0
+ const of=c=>all.filter(r=>r.ci===c),cnt=c=>of(c).filter(r=>!r.missing).length
+ const sof=c=>`<span class="sof">SoF ${cs[c].sof}</span>`
+ const board=c=>legend(of(c))+podium(of(c))+table(of(c).slice(3))
+ let body
+ if(!multi)body=board(0)
+ else if(v==='b')body=cs.map((c,j)=>`<section class="sec"><div class="sec__h"><h3>${c.n}</h3><span class="ui-chip ui-num">${cnt(j)}</span>${sof(j)}</div>${board(j)}</section>`).join('')
+ else{const tabs=[...(v==='c'?[['all','Все']]:[]),...cs.map((c,j)=>[j,c.n,cnt(j)])]
+  body=`<div class="classbar">${seg(tabs,cls,'setCls')}${cls==='all'?'':sof(cls)}</div>`+(cls==='all'?`<div class="wins">${cs.map((c,j)=>{const w=of(j)[0];return`<div class="win"><span><span class="cls">${c.n}</span></span><strong>${w.crew||w.drivers[0].name}</strong><small>${w.car}</small></div>`}).join('')}</div>`+table([...all].sort((a,b)=>(a.overall||999)-(b.overall||999)),true):board(cls))}
+ el('app').className='wrap'+(wide?' wide':'')
+ el('app').innerHTML=`<section class="results ui-card"><header class="ui-card__head"><div class="ui-card__title"><p class="ui-eyebrow ui-eyebrow--accent">Классификация</p><h2>Результаты</h2></div><div class="results__tools">${seg([['race','Гонка'],['q','Квалификация']],mode,'setMode')}<button type="button" class="ui-btn ui-btn--sm ${wide?'ui-btn--outline':'ui-btn--primary'}" onclick="wide=!wide;draw()">${MAX}${wide?'Свернуть':'Вся информация'}</button></div></header><div class="results__board">${body}</div></section>`
+ history.replaceState(null,'',`#v=${v}&s=${s}&t=${t}`)}
+const q0=new URLSearchParams(location.hash.slice(1))
+el('v').value=q0.get('v')||'a';el('s').value=q0.get('s')||'crew';el('t').value=q0.get('t')||'dark'
+el('v').onchange=()=>{cls=el('v').value==='c'?'all':0;draw()};el('s').onchange=el('t').onchange=draw
+if(el('v').value==='c')cls='all'
+draw()
+</script>
+</body>
+</html>

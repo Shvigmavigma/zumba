@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { INTRO_END_MS, INTRO_TIMING, accentParts, pixelOrder, wallRows, wallScale } from '../src/pages/race/winnerIntro.js'
+import { INTRO_END_MS, INTRO_TIMING, accentParts, classWall, pixelOrder, wallRows, wallScale } from '../src/pages/race/winnerIntro.js'
 import { pilotFirstName } from '../src/pilotDisplay.js'
 
 test('the intro runs WINNER, then the name, then clears before the header comes in', () => {
@@ -82,4 +82,16 @@ test('the first name comes from the first record that knows it, else the name th
   assert.equal(pilotFirstName('Victor Rezov', null, { first_name: ' Victor ' }), 'Victor')
   assert.equal(pilotFirstName('Senna_88', { first_name: '' }), 'Senna_88')
   assert.equal(pilotFirstName(undefined), '')
+})
+
+test('the wall of a multiclass race has one accent per class, around the middle', () => {
+  const winners = [['GTP', 'Polar Lap'], ['LMP2', 'Ada'], ['GT3', 'Night Apex']].map(([className, firstName]) => ({ className, firstName }))
+  const wall = classWall(winners, { rows: 17 })
+  const accents = wall.rows.filter((row) => row.words.some((word) => word.look === 'accent'))
+  const middle = (wall.rows.length - 1) / 2
+  assert.deepEqual(accents.map((row) => [row.id - middle, row.tag, row.word]), [[-2, 'GTP', 'Polar Lap'], [0, 'LMP2', 'Ada'], [2, 'GT3', 'Night Apex']])
+  assert.ok(wall.rows.length * wall.scale >= 17, 'as tall as a wall at full size')
+  assert.equal(wall.rows[0].word, 'Polar Lap')
+  assert.equal(wall.rows.at(-1).word, 'Night Apex')
+  assert.deepEqual(classWall(winners.slice(0, 2)).rows.filter((row) => row.tag).map((row) => row.tag), ['GTP', 'LMP2'])
 })

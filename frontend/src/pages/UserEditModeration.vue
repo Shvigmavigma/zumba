@@ -3,10 +3,12 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Eye, Monitor, Trash2, X } from 'lucide-vue-next'
 import { api } from '../api'
+import CopyIdButton from '../components/CopyIdButton.vue'
 import LicenseBadge from '../components/LicenseBadge.vue'
 import PaginationControls from '../components/PaginationControls.vue'
 import PilotRoles from '../components/PilotRoles.vue'
 import UserAvatar from '../components/UserAvatar.vue'
+import { iracingIdState } from '../iracing'
 import { formatPilotNumber, formatRating, teamShortName } from '../pilotDisplay'
 import { state } from '../store'
 import { formatDateTime as formatDateTimeInZone } from '../timezone'
@@ -47,6 +49,7 @@ function profileFieldLabel(key) {
     country: t('fields.country'),
     discord: t('fields.discord'),
     games: t('fields.games'),
+    iracing_id: t('fields.iracingId'),
     favorite_car: t('profile.favoriteCar')
   }
   return labels[key] || key.replaceAll('_', ' ')
@@ -59,6 +62,15 @@ function pendingChangeRows(value) {
     .map(([key, item]) => ({ key, label: profileFieldLabel(key), value: formatProfileValue(item) }))
 }
 
+// The card shows the iRacing ID on a plate of its own, so the button counts the rest.
+function otherChangeCount(user) {
+  return pendingChangeRows(user.pending_profile_changes).filter((row) => row.key !== 'iracing_id').length
+}
+
+function asksForIracingId(user) {
+  return 'iracing_id' in (user.pending_profile_changes || {})
+}
+
 function moderationFields(user) {
   const fields = [
     { label: t('fields.login'), value: user.login },
@@ -69,6 +81,7 @@ function moderationFields(user) {
     { label: t('fields.country'), value: user.country },
     { label: t('fields.discord'), value: user.discord },
     { label: t('fields.games'), value: formatProfileValue(user.games) },
+    { label: t('fields.iracingId'), value: user.iracing_id },
     { label: t('profile.favoriteCar'), value: user.favorite_car },
     { label: t('fields.team'), value: user.team_name }
   ]
@@ -256,10 +269,19 @@ watch([users, history, viewMode], () => {
             <span v-if="user.same_ip_account_count > 1" class="moderation-device-match">{{ t('moderation.sameIpAccounts', { count: user.same_ip_account_count }) }}</span>
             <span v-if="user.ip_id" class="moderation-device-match" :title="user.same_ip_account_count > 1 ? t('moderation.sameIpTooltip', { logins: user.same_ip_logins?.join(', ') || t('common.none') }) : ''">{{ t('moderation.ipId') }}: {{ user.ip_id }}</span>
           </div>
-          <button v-if="user.pending_profile_changes" class="moderation-change-preview" type="button" @click="openUserCard(user)">
+          <div v-if="asksForIracingId(user)" class="moderation-iracing">
+            <span class="moderation-iracing__label">{{ t('fields.iracingId') }}</span>
+            <s v-if="iracingIdState(user).confirmed" class="moderation-iracing__old" :title="t('iracing.moderation.current')">{{ iracingIdState(user).confirmed }}</s>
+            <template v-if="iracingIdState(user).pending">
+              <b class="moderation-iracing__new">{{ iracingIdState(user).pending }}</b>
+              <CopyIdButton :id="iracingIdState(user).pending" />
+            </template>
+            <span v-else>{{ t('iracing.moderation.removal') }}</span>
+          </div>
+          <button v-if="user.pending_profile_changes && (otherChangeCount(user) || !asksForIracingId(user))" class="moderation-change-preview" type="button" @click="openUserCard(user)">
             <span>
               <strong>{{ t('moderation.pendingChangesCard') }}</strong>
-              <small>{{ t('moderation.pendingChangesCardHint', { count: pendingChangeRows(user.pending_profile_changes).length }) }}</small>
+              <small>{{ t('moderation.pendingChangesCardHint', { count: otherChangeCount(user) }) }}</small>
             </span>
             <Eye :size="17" />
           </button>
@@ -385,3 +407,32 @@ watch([users, history, viewMode], () => {
     </div>
   </section>
 </template>
+
+<style scoped>
+.moderation-iracing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--c-line-strong);
+  border-radius: var(--r-sm);
+  background: var(--c-sunken);
+}
+
+.moderation-iracing__label {
+  color: var(--c-text-2);
+  font-size: 13px;
+}
+
+.moderation-iracing__old {
+  color: var(--c-text-3);
+  font-family: var(--font-mono);
+}
+
+.moderation-iracing__new {
+  font-family: var(--font-mono);
+  font-size: 18px;
+}
+</style>

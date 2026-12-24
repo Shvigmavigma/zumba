@@ -38,6 +38,43 @@ export function classifiedRows(rows, participants = []) {
   })
 }
 
+/** Results read from an iRacing file: places are per class and lapped cars have a gap in laps (docs/iracing-api.md). */
+export function isIracingFile(results) {
+  return ['iracing', 'iracing_crew'].includes(results?.format)
+}
+
+/**
+ * The classification of an iRacing file: as above, but within each class.
+ * Pilots who did not take part have no class and no place.
+ * @param {object[]} rows  stored rows, class by class
+ * @param {object[]} [participants]
+ * @returns {object[]}
+ */
+export function classifiedByClass(rows, participants = []) {
+  const groups = new Map()
+  for (const row of rows || []) groups.set(row.class_id ?? null, [...(groups.get(row.class_id ?? null) || []), row])
+  return [...groups.values()].flatMap((group) => {
+    const shown = group.filter((row) => !isRowOutsideRating(row, participants))
+    const leader = shown[0]
+    const leaderChanged = leader !== group[0]
+    return shown.map((row, index) => {
+      if (row.status === 'missing') return row
+      const place = { ...row, position: index + 1 }
+      // Gaps of the file are counted from a leader who is no longer shown.
+      if (!leaderChanged || row.laps_down === null || row.laps_down === undefined) return place
+      const lapsDown = row.laps_down - (leader.laps_down || 0)
+      return { ...place, laps_down: lapsDown, gap_ms: lapsDown > 0 ? null : Math.max(0, row.adjusted_finish_ms - leader.adjusted_finish_ms) }
+    })
+  })
+}
+
+/** How a car of an iRacing file ended: 'classified', 'dq', 'noLaps' or 'missing'. */
+export function iracingOutcome(row) {
+  if (row?.status === 'missing') return 'missing'
+  if (row?.disqualified) return 'dq'
+  return Number(row?.lap_count) > 0 ? 'classified' : 'noLaps'
+}
+
 /**
  * An ACC leaderboard line of a car that actually drove: entries that never
  * left the pits are not part of the session's result.

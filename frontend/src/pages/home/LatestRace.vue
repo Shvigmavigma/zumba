@@ -9,7 +9,7 @@ import EmptyState from '../../ui/EmptyState.vue'
 import UserAvatar from '../../components/UserAvatar.vue'
 import { gameLabel } from '../../i18nLabels'
 import { loadRaceAssets, trackImageFor } from '../../raceDisplay'
-import { bestLapOf } from '../race/raceClassification'
+import { bestLapOf, iracingOutcome, isIracingFile } from '../race/raceClassification'
 import { formatShortDate } from '../../timezone'
 
 const { t } = useI18n()
@@ -23,15 +23,24 @@ const rows = computed(() => {
   return list.filter((row) => row && row.status !== 'missing' && Number.isFinite(Number(row.position)))
     .sort((a, b) => Number(a.position) - Number(b.position))
 })
+/** Multiclass iRacing: the winner of every class instead of the first three. */
+const classWinners = computed(() => {
+  const results = race.value?.results
+  if (!isIracingFile(results) || !(results.classes?.length > 1)) return []
+  return results.classes
+    .map((item) => ({ row: rows.value.find((row) => row.class_id === item.class_id && iracingOutcome(row) === 'classified'), place: 1, label: item.class_name }))
+    .filter((item) => item.row)
+})
 const podium = computed(() => {
+  if (classWinners.value.length) return classWinners.value
   const [first, second, third] = rows.value
-  return [second, first, third].map((row, index) => (row ? { row, place: [2, 1, 3][index] } : null)).filter(Boolean)
+  return [second, first, third].map((row, index) => (row ? { row, place: [2, 1, 3][index], label: `P${[2, 1, 3][index]}` } : null)).filter(Boolean)
 })
 const fastest = computed(() => bestLapOf(rows.value))
 const image = computed(() => trackImageFor(assets.value, race.value))
 
 function driverName(row) {
-  return [row.first_name, row.last_name].filter(Boolean).join(' ') || row.driver_name || row.nickname || row.login || '—'
+  return [row.first_name, row.last_name].filter(Boolean).join(' ') || row.driver_name || row.crew_name || row.nickname || row.login || '—'
 }
 
 function lapTime(ms) {
@@ -73,10 +82,10 @@ onMounted(async () => {
         <span class="latest__meta">{{ race.track }} · {{ gameLabel(t, race.game) }} · {{ formatShortDate(race.datetime_start) }}</span>
       </div>
 
-      <div v-if="podium.length" class="latest__podium">
+      <div v-if="podium.length" class="latest__podium" :class="{ 'is-classes': classWinners.length }">
         <RouterLink
           v-for="item in podium"
-          :key="item.place"
+          :key="item.label"
           v-reveal="{ delay: item.place * 90, y: 18 }"
           class="latest__step"
           :class="`is-p${item.place}`"
@@ -85,7 +94,7 @@ onMounted(async () => {
           <UserAvatar class="latest__avatar" :src="item.row.avatar_url" :color="item.row.avatar_color || 'var(--bm-blue)'" :label="driverName(item.row)" />
           <span class="latest__driver">{{ driverName(item.row) }}</span>
           <span class="latest__block">
-            <b class="ui-num">P{{ item.place }}</b>
+            <b class="ui-num">{{ item.label }}</b>
           </span>
         </RouterLink>
       </div>
@@ -168,6 +177,10 @@ onMounted(async () => {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: end;
   gap: 8px;
+}
+
+.latest__podium.is-classes {
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
 }
 
 .latest__step {

@@ -55,7 +55,8 @@ const CEREMONY_DELAY = [320, 160, 0]
             <LicenseBadge v-if="!row.isCrew" :rating="row.ratingValue" />
             <PilotRoles :roles="row.roles" />
           </span>
-          <span class="step__sub">{{ row.subtitle }}</span>
+          <span class="step__sub">{{ [row.subtitle, row.carNote].filter(Boolean).join(' · ') }}</span>
+          <span v-if="row.unrated" class="step__unrated">{{ row.unrated }}</span>
           <CrewDriverList v-if="row.drivers.length" class="step__drivers" :drivers="row.drivers" />
         </div>
 
@@ -238,6 +239,16 @@ a.step__name:hover {
 
 .step__badges :deep(.pilot-roles) {
   margin-inline-start: 0;
+}
+
+.step__unrated {
+  color: color-mix(in srgb, var(--bm-amber) 80%, var(--c-text));
+  font-size: 12px;
+  font-weight: 600;
+}
+
+:root[data-theme='light'] .step__unrated {
+  color: color-mix(in srgb, var(--bm-amber) 45%, var(--c-text));
 }
 
 .step__sub {

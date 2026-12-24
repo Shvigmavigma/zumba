@@ -1,0 +1,1024 @@
+/* Стили живых компонентов сайта, выгружены из .vue для макетов. Руками не править. */
+
+/* pages/race/ResultsPanel.vue */
+
+.results {
+  scroll-margin-top: calc(var(--header-h) + 16px);
+}
+
+.results__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.results__all {
+  flex: none;
+}
+
+.results__board {
+  display: grid;
+  gap: 18px;
+}
+
+.results__legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 0;
+  color: var(--c-text-2);
+  font-size: 13px;
+}
+
+.results__fastest {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid color-mix(in srgb, #a855f7 40%, transparent);
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, #a855f7 12%, transparent);
+  color: #c084fc;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+:root[data-theme='light'] .results__fastest {
+  color: #7e22ce;
+}
+
+.results__legend strong {
+  color: var(--c-text);
+  font-size: 14px;
+}
+
+.results-swap-enter-active,
+.results-swap-leave-active {
+  transition: opacity var(--dur-2) var(--ease-out), transform var(--dur-3) var(--ease-ios), filter var(--dur-2) var(--ease-out);
+}
+
+.results-swap-enter-from {
+  opacity: 0;
+  filter: blur(8px);
+  transform: translateY(14px) scale(0.99);
+}
+
+.results-swap-leave-to {
+  opacity: 0;
+  filter: blur(4px);
+  transform: translateY(-8px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .results-swap-enter-active,
+  .results-swap-leave-active {
+    transition: none;
+  }
+}
+
+/* pages/race/ResultsTable.vue */
+
+/* At a glance the table fits its card: the pilot's cell gives way, the numbers do not wrap. */
+.timing__table {
+  min-width: 0;
+}
+
+/* A card that is short of room gives up the avatars and some air before the table has to scroll in its frame:
+   at a glance beside the side panels on a small laptop, unfolded on anything narrower than a wide desktop. */
+.timing {
+  container: timing / inline-size;
+}
+
+@media (min-width: 761px) {
+  @container timing (max-width: 800px) {
+    .timing__table:not(.is-detailed) :is(th, td) {
+      padding-inline: 9px;
+    }
+
+    .timing__table:not(.is-detailed) .timing__driver {
+      min-width: 132px;
+    }
+
+    .timing__table:not(.is-detailed) .timing__driver .user-avatar {
+      display: none;
+    }
+  }
+
+  @container timing (max-width: 1280px) {
+    .timing__table.is-detailed :is(th, td) {
+      padding-inline: 9px;
+    }
+
+    .timing__table.is-detailed .timing__driver {
+      min-width: 170px;
+    }
+
+    .timing__table.is-detailed .timing__driver .user-avatar {
+      display: none;
+    }
+
+    .timing__table.is-detailed .timing__car {
+      min-width: 96px;
+    }
+  }
+}
+
+.timing__table :is(th, td).is-num {
+  white-space: nowrap;
+}
+
+/* The columns of the whole table arrive from the right, one after another. What moves is the content of
+   the cells, never the cells: table cells must not become layers (see the rows above). */
+.timing__table .is-extra > .timing__in {
+  display: inline-block;
+  animation: timing-col-in var(--dur-3) var(--ease-ios) backwards;
+  animation-delay: calc(var(--col, 0) * 45ms);
+}
+
+@keyframes timing-col-in {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+}
+
+/* Rows fade in once, in order. Only opacity, and nothing left on the row once it is in ('backwards'):
+   a row holding an animated transform became a layer of its own, and Chrome could leave such a row
+   unpainted after the table laid itself out again, until a hover repainted it. */
+.timing__row {
+  animation: timing-in var(--dur-4) var(--ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * 28ms);
+}
+
+@keyframes timing-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.timing__row.is-me {
+  background: var(--c-blue-soft);
+}
+
+.timing__row.is-me .timing__pos .ui-pos {
+  background: var(--bm-blue);
+  color: #fff;
+}
+
+.timing__row.is-dnf .timing__time,
+.timing__row.is-dnf .timing__gap {
+  color: color-mix(in srgb, var(--bm-red) 75%, var(--c-text));
+  font-family: var(--font-body);
+  font-weight: 600;
+}
+
+.timing__driver {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 170px;
+}
+
+.is-detailed .timing__driver {
+  min-width: 240px;
+}
+
+.timing__result {
+  display: inline-grid;
+  justify-items: end;
+  gap: 4px;
+}
+
+/* A best lap the stewards annulled: still in the result, no longer a lap that counts. */
+.timing__annulled {
+  color: var(--c-text-3);
+  text-decoration-color: color-mix(in srgb, var(--bm-red) 70%, transparent);
+  text-decoration-thickness: 2px;
+}
+
+.timing__penalty--note {
+  padding: 1px 7px;
+  font-size: 11px;
+}
+
+.timing__driver-main {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.timing__name-line {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.timing__name-line .pilot-roles {
+  margin-inline-start: 0;
+}
+
+.timing__name {
+  color: var(--c-text);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+a.timing__name:hover {
+  color: var(--c-accent-text);
+}
+
+.timing__meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  color: var(--c-text-3);
+  font-size: 12px;
+}
+
+.timing__team {
+  padding: 1px 7px;
+  border: 1px solid var(--c-line-strong);
+  border-radius: 6px;
+  color: var(--c-text-2);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+a.timing__team:hover {
+  border-color: var(--c-blue-line);
+  color: var(--c-accent-text);
+}
+
+.timing__car {
+  min-width: 132px;
+  max-width: 220px;
+  color: var(--c-text-2);
+  font-size: 13px;
+}
+
+.timing__fastest {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: color-mix(in srgb, #a855f7 18%, transparent);
+  color: #c084fc;
+  font-weight: 700;
+}
+
+:root[data-theme='light'] .timing__fastest {
+  color: #7e22ce;
+}
+
+.timing__penalty {
+  padding: 3px 9px;
+  border: 1px solid color-mix(in srgb, var(--bm-red) 40%, transparent);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--bm-red) 12%, transparent);
+  color: color-mix(in srgb, var(--bm-red) 85%, var(--c-text));
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 800;
+  transition: background-color var(--dur-2), transform var(--dur-2) var(--ease-ios);
+}
+
+.timing__penalty:hover {
+  background: color-mix(in srgb, var(--bm-red) 24%, transparent);
+}
+
+.timing__penalty:active {
+  transform: scale(0.95);
+}
+
+.timing__penalty-value {
+  color: color-mix(in srgb, var(--bm-red) 85%, var(--c-text));
+  font-weight: 800;
+}
+
+.timing__none {
+  color: var(--c-text-3);
+}
+
+.timing__delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--c-text-2);
+  font-weight: 700;
+}
+
+.timing__delta.is-up {
+  color: color-mix(in srgb, var(--bm-green) 85%, var(--c-text));
+}
+
+.timing__delta.is-down {
+  color: color-mix(in srgb, var(--bm-red) 85%, var(--c-text));
+}
+
+@media (max-width: 760px) {
+  .timing {
+    overflow: visible;
+    border: 0;
+    background: transparent;
+  }
+
+  .timing__table {
+    min-width: 0;
+  }
+
+  .timing__car {
+    min-width: 0;
+  }
+
+  .timing__result {
+    justify-items: start;
+  }
+
+  .timing__table thead {
+    display: none;
+  }
+
+  .timing__table,
+  .timing__table tbody {
+    display: block;
+  }
+
+  .timing__table tbody {
+    display: grid;
+    gap: 10px;
+  }
+
+  .timing__row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0;
+    overflow: hidden;
+    border: 1px solid var(--c-line);
+    border-radius: var(--r-lg);
+    background: var(--c-surface-solid);
+  }
+
+  .timing__row td {
+    display: grid;
+    gap: 3px;
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--c-line);
+    text-align: left;
+  }
+
+  .timing__row td::before {
+    color: var(--c-text-3);
+    content: attr(data-label);
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .timing__row td.timing__pos {
+    position: absolute;
+    padding: 0;
+    border: 0;
+  }
+
+  .timing__row td.timing__pos::before {
+    display: none;
+  }
+
+  .timing__row {
+    position: relative;
+  }
+
+  .timing__row td.timing__pilot {
+    grid-column: 1 / -1;
+    padding: 12px 12px 12px 54px;
+    background: var(--c-sunken);
+  }
+
+  .timing__row td.timing__pilot::before {
+    display: none;
+  }
+
+  .timing__row td.timing__pos {
+    top: 14px;
+    left: 12px;
+    z-index: 1;
+  }
+
+  .timing__driver {
+    min-width: 0;
+  }
+
+  .timing__driver .user-avatar {
+    display: none;
+  }
+
+  .timing__car {
+    max-width: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .timing__row,
+  .timing__table .is-extra > .timing__in {
+    animation: none;
+  }
+}
+
+/* pages/race/ResultsPodium.vue */
+
+.podium {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: clamp(10px, 1.4vw, 16px);
+  margin: 0;
+  padding: 12px 0 0;
+  list-style: none;
+}
+
+.podium__slot {
+  --medal: var(--bm-gold);
+  --medal-ink: #1b1300;
+  --plinth: 96px;
+  min-width: 0;
+}
+
+.podium__slot.is-p1 {
+  order: 2;
+}
+
+.podium__slot.is-p2 {
+  --medal: var(--bm-silver);
+  --medal-ink: #0e141f;
+  --plinth: 64px;
+  order: 1;
+}
+
+.podium__slot.is-p3 {
+  --medal: var(--bm-bronze);
+  --medal-ink: #1d0d02;
+  --plinth: 44px;
+  order: 3;
+}
+
+.step {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 18px 16px 0;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--medal) 38%, var(--c-line));
+  border-radius: var(--r-xl) var(--r-xl) var(--r-md) var(--r-md);
+  background:
+    radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, var(--medal) 22%, transparent), transparent 70%),
+    var(--c-surface-solid);
+  box-shadow: 0 18px 40px color-mix(in srgb, var(--medal) 12%, transparent);
+  text-align: center;
+}
+
+.is-p1 .step {
+  box-shadow: 0 24px 60px color-mix(in srgb, var(--bm-gold) 22%, transparent), 0 0 0 1px color-mix(in srgb, var(--bm-gold) 30%, transparent);
+}
+
+.is-me .step {
+  outline: 2px solid var(--c-blue-line);
+  outline-offset: 2px;
+}
+
+.step__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+.step__pos {
+  color: var(--medal);
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.step__delta {
+  padding: 4px 9px;
+  border-radius: var(--r-pill);
+  background: var(--c-sunken);
+  color: var(--c-text-2);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.step__delta small {
+  font-size: 9.5px;
+  opacity: 0.7;
+}
+
+.step__delta.is-up {
+  background: color-mix(in srgb, var(--bm-green) 14%, transparent);
+  color: color-mix(in srgb, var(--bm-green) 85%, var(--c-text));
+}
+
+.step__delta.is-down {
+  background: color-mix(in srgb, var(--bm-red) 14%, transparent);
+  color: color-mix(in srgb, var(--bm-red) 85%, var(--c-text));
+}
+
+.step__avatar {
+  width: 64px;
+  height: 64px;
+  box-shadow: 0 0 0 3px var(--medal), 0 0 26px color-mix(in srgb, var(--medal) 45%, transparent);
+}
+
+.is-p1 .step__avatar {
+  width: 78px;
+  height: 78px;
+}
+
+.step__crew {
+  --crew-face: 56px;
+  --crew-ring: var(--medal);
+}
+
+.is-p1 .step__crew {
+  --crew-face: 64px;
+}
+
+.step__drivers {
+  --crew-align: center;
+  color: var(--c-text-2);
+  font-size: 12.5px;
+}
+
+.step__id {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.step__name {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--c-text);
+  font-size: 16px;
+  font-weight: 700;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+a.step__name:hover {
+  color: var(--c-accent-text);
+}
+
+.step__badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+}
+
+.step__badges .pilot-roles {
+  margin-inline-start: 0;
+}
+
+.step__sub {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--c-text-3);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.step__time {
+  color: var(--c-text);
+  font-size: clamp(20px, 2vw, 26px);
+  font-weight: 700;
+}
+
+.step__time.is-dnf {
+  color: color-mix(in srgb, var(--bm-red) 80%, var(--c-text));
+  font-size: 18px;
+}
+
+.step__laps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+  margin: 0;
+}
+
+.step__laps div {
+  display: grid;
+  gap: 3px;
+  padding: 8px 6px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-sm);
+  background: var(--c-sunken);
+}
+
+.step__laps dt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: var(--c-text-3);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.step__laps dd {
+  margin: 0;
+  color: var(--c-text);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.step__laps .is-fastest {
+  border-color: color-mix(in srgb, #a855f7 45%, transparent);
+  background: color-mix(in srgb, #a855f7 14%, transparent);
+}
+
+.step__laps .is-fastest dt,
+.step__laps .is-fastest dd {
+  color: #c084fc;
+}
+
+/* A best lap the stewards annulled: still in the result, no longer a lap that counts. */
+.step__annulled {
+  color: var(--c-text-3);
+  text-decoration-color: color-mix(in srgb, var(--bm-red) 70%, transparent);
+  text-decoration-thickness: 2px;
+}
+
+.step__gap {
+  margin: 0;
+  color: var(--c-text-2);
+  font-size: 13px;
+}
+
+.step__plinth {
+  display: grid;
+  place-items: start center;
+  width: calc(100% + 32px);
+  height: var(--plinth);
+  margin-top: 4px;
+  padding-top: 8px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--medal) 75%, transparent), color-mix(in srgb, var(--medal) 18%, transparent));
+  color: var(--medal-ink);
+  font-size: 22px;
+  font-weight: 800;
+  transition: height var(--dur-4) var(--ease-spring);
+}
+
+.step:hover .step__plinth {
+  height: calc(var(--plinth) + 6px);
+}
+
+@media (max-width: 760px) {
+  .podium {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .podium__slot.is-p1,
+  .podium__slot.is-p2,
+  .podium__slot.is-p3 {
+    order: 0;
+  }
+
+  .step {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    justify-items: start;
+    align-items: center;
+    gap: 6px 12px;
+    padding: 14px 14px 14px 0;
+    border-radius: var(--r-lg);
+    text-align: left;
+  }
+
+  .step__head {
+    display: contents;
+  }
+
+  .step__pos {
+    display: none;
+  }
+
+  .step__plinth {
+    grid-row: 1 / span 3;
+    grid-column: 1;
+    order: -1;
+    place-items: center;
+    align-self: stretch;
+    width: 46px;
+    height: auto;
+    margin: -14px 0;
+    padding: 0;
+    font-size: 20px;
+  }
+
+  .step:hover .step__plinth {
+    height: auto;
+  }
+
+  .step__avatar,
+  .is-p1 .step__avatar {
+    display: none;
+  }
+
+  .step__id {
+    grid-column: 2;
+    justify-items: start;
+  }
+
+  .step__badges {
+    justify-content: flex-start;
+  }
+
+  /* A crew keeps its faces on a phone: they are who the card is about. */
+  .step__crew,
+  .is-p1 .step__crew {
+    --crew-face: 40px;
+    grid-column: 2 / -1;
+    justify-self: start;
+  }
+
+  .step__drivers {
+    --crew-align: flex-start;
+  }
+
+  .step:has(.step__crew) .step__plinth {
+    grid-row: 1 / span 4;
+  }
+
+  .step__delta {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .step__time {
+    grid-column: 2 / -1;
+    font-size: 20px;
+  }
+
+  .step__laps,
+  .step__gap {
+    grid-column: 2 / -1;
+  }
+}
+
+/* ui/SegmentedControl.vue */
+
+.segmented {
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
+  gap: 2px;
+  max-width: 100%;
+  padding: 4px;
+  overflow-x: auto;
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-pill);
+  background: var(--c-sunken);
+  scrollbar-width: none;
+}
+
+.segmented::-webkit-scrollbar {
+  display: none;
+}
+
+.segmented--block {
+  display: flex;
+  width: 100%;
+}
+
+.segmented--block .segmented__option {
+  flex: 1 1 0;
+}
+
+.segmented__option {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--c-text-2);
+  cursor: pointer;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: color var(--dur-2) var(--ease-out);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.segmented--sm .segmented__option {
+  min-height: 30px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+
+.segmented__option:hover {
+  color: var(--c-text);
+}
+
+.segmented__option.is-active {
+  color: #fff;
+}
+
+.segmented__option:focus-visible {
+  outline-offset: -2px;
+}
+
+.segmented__pill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--bm-blue);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--bm-blue) 45%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.segmented__label {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.segmented--nav {
+  padding: 2px;
+  overflow: visible;
+}
+.segmented--nav .segmented__option {
+  min-height: 40px;
+  padding-inline: 15px;
+  font-size: 14px;
+  color: var(--c-text-2);
+}
+.segmented--nav .segmented__option.is-active,
+.segmented--nav .segmented__option:hover {
+  color: var(--c-text);
+}
+.segmented--nav .segmented__pill {
+  border: 1px solid var(--c-blue-line);
+  background: var(--c-blue-soft);
+  box-shadow: inset 0 1px 0 var(--c-highlight);
+}
+.segmented--nav .segmented__pill::after {
+  content: '';
+  position: absolute;
+  bottom: 5px;
+  left: calc(50% - 8px);
+  width: 16px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--bm-blue-bright);
+  box-shadow: 0 0 10px var(--bm-blue-bright);
+}
+.segmented__hover {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--c-text) 6%, transparent);
+}
+
+.segmented__badge {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--bm-red) 85%, #000);
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.segmented__count {
+  min-width: 20px;
+  padding: 2px 6px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-align: center;
+}
+
+/* components/crews/CrewAvatars.vue */
+
+/* Six faces must fit a podium card, so each covers part of the one before it. */
+.crew-avatars {
+  display: inline-flex;
+  justify-content: center;
+  max-width: 100%;
+}
+
+.crew-avatars__item {
+  position: relative;
+  display: inline-flex;
+  border-radius: 50%;
+  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.crew-avatars__item + .crew-avatars__item {
+  margin-inline-start: calc(var(--crew-face, 56px) * -0.22);
+}
+
+.crew-avatars__face {
+  width: var(--crew-face, 56px);
+  height: var(--crew-face, 56px);
+  box-shadow: 0 0 0 2px var(--crew-ring, var(--c-surface-solid));
+}
+
+.crew-avatars.is-mini {
+  --crew-face: 30px;
+}
+
+.crew-avatars__item:focus-visible {
+  z-index: 1;
+  outline: 2px solid var(--c-blue-line);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  a.crew-avatars__item:hover {
+    z-index: 1;
+    transform: translateY(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crew-avatars__item {
+    transition: none;
+  }
+}
+
+/* components/crews/CrewDriverList.vue */
+
+.crew-drivers {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: var(--crew-align, flex-start);
+  gap: 4px 12px;
+  max-width: 100%;
+}
+
+.crew-drivers__item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.crew-drivers__name {
+  color: inherit;
+  text-decoration: none;
+}
+
+a.crew-drivers__name:hover {
+  color: var(--c-accent-text);
+}
+
+/* The same greens and reds as a solo pilot's rating change. */
+.crew-drivers__delta {
+  color: var(--c-text-2);
+  font-weight: 700;
+}
+
+.crew-drivers__delta.is-up {
+  color: color-mix(in srgb, var(--bm-green) 85%, var(--c-text));
+}
+
+.crew-drivers__delta.is-down {
+  color: color-mix(in srgb, var(--bm-red) 85%, var(--c-text));
+}
+
+/* components/UserAvatar.vue */

@@ -1,11 +1,16 @@
 import { clearSession, state } from './store'
 import { crewErrorKey } from './crewErrors'
+import { iracingErrorKey } from './iracing'
 import { translate } from './i18n/locales'
 
 export const API_BASE = import.meta.env.VITE_API_BASE || '/api'
 const TRANSIENT_RETRY_DELAY_MS = 350
 
-function apiErrorMessage(message) {
+function apiErrorMessage(message, code, params) {
+  // Errors with a code are translated by it; one the copy does not know yet keeps the backend's text.
+  const codeKey = iracingErrorKey(code)
+  const translated = codeKey && translate(codeKey, params)
+  if (translated && translated !== codeKey) return translated
   const text = Array.isArray(message) ? message.map((item) => item.msg).join(', ') : String(message || '')
   const locale = state.locale === 'en' ? 'en' : 'ru'
   const friendly = {
@@ -152,13 +157,17 @@ async function ensureOk(response) {
   }
   if (!response.ok) {
     let message = response.statusText
+    let code = ''
+    let params = {}
     try {
       const data = await response.json()
       message = data.detail || message
+      code = data.code || ''
+      params = data.params || {}
     } catch {
       // Keep status text.
     }
-    throw new Error(apiErrorMessage(message))
+    throw Object.assign(new Error(apiErrorMessage(message, code, params)), { code, params })
   }
 }
 

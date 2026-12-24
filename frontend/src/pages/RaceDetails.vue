@@ -30,12 +30,14 @@ import RegistrationPanel from './race/RegistrationPanel.vue'
 import ResultsPanel from './race/ResultsPanel.vue'
 import StaffFanVoteSetup from './race/StaffFanVoteSetup.vue'
 import StaffForceRegistration from './race/StaffForceRegistration.vue'
+import StaffIracingUpload from './race/StaffIracingUpload.vue'
 import StaffPanel from './race/StaffPanel.vue'
 import StaffRaceActions from './race/StaffRaceActions.vue'
 import StaffResults from './race/StaffResults.vue'
 import StaffCrewResults from './race/StaffCrewResults.vue'
 import StaffVideo from './race/StaffVideo.vue'
 import TrackLightbox from './race/TrackLightbox.vue'
+import { IRACING_GAME } from '../iracing'
 import { liveryValue } from '../livery'
 import { parseDurationMs, parsePilotNumberValue, pilotNumberDraft } from './race/raceFormat'
 import { useFanVote } from './race/useFanVote'
@@ -66,6 +68,7 @@ const penaltiesOpen = ref(false)
 const focusedPenaltyId = ref(null)
 const penaltyCreateOpen = ref(false)
 const resultsTab = ref('race')
+const resultsClass = ref(null)
 const resultsExpanded = ref(false)
 const myTeam = ref(null)
 const livery = ref('')
@@ -121,6 +124,8 @@ const canAssignProfileNumbers = computed(() => canRemovePilotRegistration.value 
 const canIssuePenalty = computed(() => ['admin', 'moder', 'marshall'].includes(state.user?.role) && ['ongoing', 'finished'].includes(race.value?.status))
 const isChampionshipStage = computed(() => Boolean(race.value?.championship_id))
 const isLmuRace = computed(() => race.value?.game === 'LMU')
+// The backend takes iRacing files for standalone races only.
+const takesIracingFile = computed(() => race.value?.game === IRACING_GAME && !race.value.championship_id && !race.value.is_team_event)
 const usesSimulatorJsonResults = computed(() => race.value?.game === 'ACC')
 const canShowRegistrationPanel = computed(() => Boolean(state.user) && (race.value?.status === 'registration_open' || (isChampionshipStage.value && race.value?.status === 'not_started')))
 
@@ -132,11 +137,13 @@ const {
   penaltyParticipants,
   qualificationRows,
   resultTabOptions,
-  knownPilots: fanVoteCandidates,
+  voteCandidates: fanVoteCandidates,
+  classTabs,
+  classSof,
   resultView,
   raceSummary,
   resultPenaltyId
-} = useRaceResults({ race, participants, penalties, raceAssets, resultsTab, t })
+} = useRaceResults({ race, participants, penalties, raceAssets, resultsTab, resultsClass, t })
 
 const {
   fanVote,
@@ -392,8 +399,10 @@ async function refreshRace() {
   }
 }
 
-async function onCrewResults(updated) {
+/** The race with results the staff tools have just stored themselves. */
+async function onStoredResults(updated) {
   race.value = updated
+  fillManualRows()
   await refreshFanVote()
 }
 
@@ -530,7 +539,7 @@ async function createPenalty(form) {
   await runAction(async () => {
     await api('/penalties', {
       method: 'POST',
-      body: { ...form, race_id: race.value.id, penalty_type: 'combined', penalty_value: form.time_penalty_ms }
+      body: { ...form, race_id: race.value.id, penalty_type: race.value.game === IRACING_GAME ? 'time' : 'combined', penalty_value: form.time_penalty_ms }
     })
     penaltyCreateOpen.value = false
     await load()
@@ -619,9 +628,12 @@ onBeforeUnmount(() => {
           <ResultsPanel
             v-if="showResultsSection"
             v-model:tab="resultsTab"
+            v-model:class-id="resultsClass"
             v-model:expanded="resultsExpanded"
             v-reveal
             class="race-page__results"
+            :class-options="classTabs"
+            :sof="classSof"
             :rows="resultView"
             :game="raceRatingGame"
             :tab-options="resultTabOptions"
@@ -695,11 +707,12 @@ onBeforeUnmount(() => {
           />
         </template>
         <template #results>
+          <StaffIracingUpload v-if="takesIracingFile" :race="race" :pending="actionPending" @updated="onStoredResults" />
           <StaffCrewResults
             v-if="isCrewRace"
             :race="race"
             :pending="actionPending"
-            @updated="onCrewResults"
+            @updated="onStoredResults"
             @error="error = $event"
           />
           <StaffResults

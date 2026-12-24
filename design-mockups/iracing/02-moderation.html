@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Макет 2: iRacing ID в модерации и админке</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Onest:wght@400;500;600;700;800&family=Unbounded:wght@300;500;600;700;800;900&display=swap">
+<link rel="stylesheet" href="../../frontend/src/styles.css">
+<link rel="stylesheet" href="../../frontend/src/design/index.css">
+<link rel="stylesheet" href="../../frontend/src/design/admin.css">
+<style>
+*{box-sizing:border-box}
+.mk{position:sticky;top:0;z-index:100;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:10px 16px;background:var(--c-surface-solid);border-bottom:1px solid var(--c-line-strong);font-size:13px}
+.mk label{display:flex;gap:8px;align-items:center;color:var(--c-text-2)}
+.mk select{width:auto;min-height:36px;padding:0 10px;border-radius:10px;border:1px solid var(--c-line-strong);background:var(--c-elevated);color:var(--c-text);font:inherit;max-width:100%}
+h1.ui-display{font-size:var(--fs-h1)}
+.ava{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:#fff;font-weight:700}
+.list{display:grid;gap:12px}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+/* новое: плашка iRacing ID в заявке */
+.idp{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:8px;padding:10px 12px;border:1px solid var(--c-line-strong);border-radius:var(--r-sm);background:var(--c-sunken)}
+.idp__k{color:var(--c-text-2);font-size:13px}
+.idp__n{font-family:var(--font-mono);font-size:18px;font-weight:700}
+.idp__old{font-family:var(--font-mono);color:var(--c-text-3);text-decoration:line-through}
+.idp--bad{border-color:color-mix(in srgb,var(--bm-red) 45%,transparent)}
+.user-moderation-meta .idp__warn,.idp__warn{white-space:normal;flex-basis:100%;margin:0;font-size:13px;color:color-mix(in srgb,var(--bm-red) 75%,var(--c-text))}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+/* из AdminDialog.vue */
+.dlg{width:min(920px,100%);margin-inline:auto;border:1px solid var(--c-line-strong);border-radius:var(--r-lg);background:var(--c-elevated);box-shadow:var(--shadow-2)}
+.dlg__h{padding:20px 24px 16px}.dlg__b{display:grid;gap:20px;padding:4px 24px 24px}.dlg__f{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:14px 24px;border-top:1px solid var(--c-line)}
+@media(max-width:560px){.dlg__h,.dlg__b,.dlg__f{padding-inline:16px}}
+.withbtn{display:flex;gap:6px}.withbtn .ui-input{flex:1;min-width:0}
+svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.toast{position:fixed;left:50%;bottom:24px;translate:-50%;z-index:120}
+.toast:empty{display:none}
+</style>
+</head>
+<body>
+<nav class="mk" aria-label="Управление макетом">
+  <b>Макет</b>
+  <label>Экран <select id="v">
+    <option value="a">Модерация A. Внутри «Изменений»</option>
+    <option value="b">Модерация B. Плашка в заявке</option>
+    <option value="c">Модерация C. Отдельная вкладка</option>
+    <option value="adm">Админка: правка пилота</option></select></label>
+  <label>Тема <select id="t"><option value="dark">Тёмная</option><option value="light">Светлая</option></select></label>
+</nav>
+<main id="app"></main>
+<div class="toast ui-chip ui-chip--green" id="toast" role="status"></div>
+<script>
+const ico={copy:'<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',x:'<path d="M18 6 6 18M6 6l12 12"/>',eye:'<path d="M2 12s3.500-7 10-7 10 7 10 7-3.500 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',save:'<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8M7 3v5h8"/>'}
+const i=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ico[n]}</svg>`
+const P=[
+ {n:'Марк Северин',k:'Sever',num:'042',c:'#1652d8',id:'7654321',other:0},
+ {n:'Лина Озёрская',k:'Ozera',num:'117',c:'#0f766e',id:'7000002',old:'7000001',other:2},
+ {n:'Глеб Журавский-Каменецкий',k:'Kestrel_GT',num:'808',c:'#9a3412',id:'7000003',other:1,dup:'Sova'}]
+const copyBtn=(id,text)=>`<button class="ui-btn ui-btn--outline ui-btn--sm ${text?'':'ui-btn--icon'}" type="button" title="Скопировать iRacing ID" aria-label="Скопировать iRacing ID ${id}" onclick="cp('${id}')">${i('copy')}${text||''}</button>`
+function cp(id){navigator.clipboard?.writeText(id).catch(()=>{});const t=document.getElementById('toast');t.textContent='Скопировано: '+id;clearTimeout(cp.t);cp.t=setTimeout(()=>t.textContent='',1800)}
+const who=p=>`<div class="user-list-cell"><span class="ava" style="background:${p.c}">${p.n[0]}</span><div class="user-moderation-main"><span class="user-name-line"><strong>${p.n}</strong></span><span>${p.k}</span></div></div>`
+const acts=(p,off)=>`<div class="toolbar acts"><button class="icon-button" type="button" aria-label="Открыть карточку">${i('eye')}</button><button class="button primary" ${off?'disabled title="Этот iRacing ID уже занят"':''}>Одобрить</button><button class="button danger">Отклонить</button></div>`
+const changes=n=>`<button class="moderation-change-preview" type="button"><span><strong>Изменения профиля</strong><small>Полей на проверке: ${n}</small></span>${i('eye')}</button>`
+const card=(p,mid,off)=>`<article class="card user-moderation-card">${who(p)}<div class="user-moderation-meta"><p class="muted">#${p.num} - RER 1000</p>${mid}</div>${acts(p,off)}</article>`
+const hub=(tabs,x)=>`<div class="ui-page ui-shell"><h1 class="ui-display">Модерация</h1><div class="seg">${tabs}</div>${x}</div>`
+const T=(on,c)=>['Пилоты · 3','Экипажи · 1'].concat(c?['iRacing ID · 3']:[]).map((x,n)=>`<span class="ui-chip ${n===on?'ui-chip--solid':''}">${x}</span>`).join('')
+function A(){return hub(T(0),`<div class="list">${P.map(p=>card(p,changes(p.other+1))).join('')}</div>
+ <p class="ui-eyebrow">Окно по клику на «Изменения профиля»</p>
+ <article class="card penalty-modal moderation-user-dialog"><h2>Карточка пилота</h2><section class="moderation-change-list"><h3>Запрошенные изменения</h3><dl class="moderation-profile-grid"><div><dt>Discord</dt><dd>ozera.demo</dd></div><div><dt>iRacing ID</dt><dd style="display:flex;flex-wrap:wrap;align-items:center;gap:10px"><span class="idp__old">7000001</span><span class="idp__n">7000002</span>${copyBtn('7000002')}</dd></div></dl></section></article>`)}
+function B(){return hub(T(0),`<div class="list">${P.map(p=>card(p,`<div class="idp ${p.dup?'idp--bad':''}"><span class="idp__k">iRacing ID</span>${p.old?`<span class="idp__old" title="Сейчас подтверждён">${p.old}</span>`:''}<span class="idp__n">${p.id}</span>${copyBtn(p.id)}${p.dup?`<p class="idp__warn">Этот ID уже подтверждён у пилота ${p.dup}. Отклоните заявку или сначала очистите ID там.</p>`:''}</div>${p.other?changes(p.other):''}`,p.dup)).join('')}</div>`)}
+function C(){return hub(T(2,1),`<div class="ui-table-wrap"><table class="ui-table"><thead><tr><th>Пилот</th><th>Сейчас</th><th>Новый ID</th><th></th></tr></thead><tbody>${P.map(p=>`<tr><td><b>${p.n}</b><br><span class="ui-faint">${p.k}</span></td><td class="ui-mono">${p.old||'—'}</td><td><div style="display:flex;gap:10px;align-items:center"><span class="idp__n">${p.id}</span>${copyBtn(p.id)}</div>${p.dup?`<p class="idp__warn">Уже у пилота ${p.dup}</p>`:''}</td><td><div class="acts" style="justify-content:flex-end"><button class="ui-btn ui-btn--primary ui-btn--sm" ${p.dup?'disabled':''}>Одобрить</button><button class="ui-btn ui-btn--danger ui-btn--sm">Отклонить</button></div></td></tr>`).join('')}</tbody></table></div>`)}
+const f=(l,v,m)=>`<label class="adm-field"><span>${l}</span><input class="ui-input ${m?'ui-mono':''}" value="${v}"></label>`
+function ADM(){return `<div class="ui-page ui-shell"><div class="dlg adm"><header class="dlg__h"><h2>Редактировать профиль</h2><p class="adm-note">sever_demo · #042</p></header><div class="dlg__b"><section class="adm-part"><h3>Профиль</h3><div class="adm-fields">${f('Ник','Sever')}${f('Имя','Марк')}${f('Фамилия','Северин')}${f('Discord','sever.demo')}${f('Steam ID','00000000000000001',1)}
+ <div class="adm-field"><label for="aid" style="color:var(--c-text-2);font-size:13px;font-weight:550">iRacing ID</label><div class="withbtn"><input id="aid" class="ui-input ui-mono" inputmode="numeric" value="1234567" placeholder="Не указан">${`<button class="ui-btn ui-btn--outline ui-btn--icon" type="button" title="Скопировать" aria-label="Скопировать iRacing ID" onclick="cp(document.getElementById('aid').value)">${i('copy')}</button><button class="ui-btn ui-btn--outline ui-btn--icon" type="button" title="Очистить" aria-label="Очистить iRacing ID" onclick="document.getElementById('aid').value=''">${i('x')}</button>`}</div><small class="adm-note">Сохраняется сразу подтверждённым. Без ID пилот не сможет записаться на гонки iRacing.</small></div>
+ </div></section></div><footer class="dlg__f"><button class="ui-btn" type="button">Отмена</button><button class="ui-btn ui-btn--primary" type="button">${i('save')}Сохранить</button></footer></div></div>`}
+const q=new URLSearchParams(location.hash.slice(1)), el=k=>document.getElementById(k)
+el('v').value=q.get('v')||'b'; el('t').value=q.get('t')||'dark'
+function draw(){const v=el('v').value,t=el('t').value;document.documentElement.dataset.theme=t
+  el('app').innerHTML={a:A,b:B,c:C,adm:ADM}[v]();history.replaceState(null,'',`#v=${v}&t=${t}`)}
+for(const k of 'vt')el(k).onchange=draw
+draw()
+</script>
+</body>
+</html>
