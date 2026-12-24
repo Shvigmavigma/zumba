@@ -1,7 +1,8 @@
 """iRacing files of crew races: cars matched to crews, and the drivers' ratings."""
 
 from app.models import Race
-from app.routers import races
+from app.routers import iracing, races
+from app.schemas import RaceRead
 from tests.iracing_base import IracingImportTest
 from tests.iracing_files import event, row, team, team_event
 
@@ -80,6 +81,28 @@ class IracingCrewImportTest(IracingImportTest):
         await self.rejects_file(400, "iracing_link_unknown_car", race, payload, {"crews": [{"row_id": -9, "crew_id": red.id}]})
         await self.rejects_file(400, "iracing_link_unknown_crew", race, payload, {"crews": [{"row_id": -1, "crew_id": 999}]})
         self.assertEqual(await self.rejects_file(409, "iracing_crew_twice", race, payload, {"crews": [{"row_id": -1, "crew_id": red.id}, {"row_id": -2, "crew_id": red.id}]}), {"crew_id": red.id})
+
+    async def test_crew_that_did_not_drive_its_car_earns_nothing(self):
+        race = await self.crew_race()
+        red = await self.create_crew(race, "Red", *self.pilots[:2])
+        await self.create_crew(race, "Blue", *self.pilots[2:4])
+        await self.create_crew(race, "Green", self.pilots[4])
+        # Red is linked by hand to a car of strangers; Blue sat in the car, a guest drove it.
+        payload = event(team(-1, row(90, 20)), team(-2, row(3, 0, interval=10_000), row(91, 20), laps=20), team(-3, row(5, 19)))
+        results = await self.apply(race, payload, {"crews": [{"row_id": -1, "crew_id": red.id}]})
+        self.assertEqual([car["crew_name"] for car in results["rows"]], ["Red", "Blue", "Green"])
+        self.assertNotIn("rating", results)
+        self.assertEqual([races_run for _, races_run, _ in (await self.ratings()).values()], [0] * 8)
+        self.assertEqual({change["user_id"] for change in results["sr_bonus"]["changes"]}, {self.pilots[4].id})
+
+    async def test_steam_id_stays_private_in_a_car_without_a_crew(self):
+        race = await self.crew_race()
+        payload = event(team(-1, row(1, 20)))
+        answer = await self.call(iracing.upload_iracing_results, race_id=race.id, **self.upload(payload, None))
+        self.assertIn("steam_id", str(answer.results))
+        public = str(RaceRead.model_validate(answer, from_attributes=True).model_dump()["results"])
+        self.assertIn("user2", public)
+        self.assertNotIn("steam_id", public)
 
     async def test_new_id_of_a_crew_member_matches_the_car(self):
         race = await self.crew_race()

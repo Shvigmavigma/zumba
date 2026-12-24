@@ -62,6 +62,15 @@ class IracingMulticlassTest(IracingImportTest):
         analytics = await self.call(users.get_user_analytics, user_id=self.pilots[6].id)
         self.assertEqual([item["position"] for item in analytics["recent_results"]], [1])
 
+    async def test_disqualified_driver_gets_no_medal(self):
+        race = await self.create_race()
+        await self.enter(race, *self.pilots[:3])
+        await self.apply(race, event(row(1, 20), row(2, 5, reason="Disqualified"), row(3, 5, reason="Disqualified", class_id=2)))
+        hall_of_fame._hall_of_fame_cache = None
+        self.addCleanup(setattr, hall_of_fame, "_hall_of_fame_cache", None)
+        hall = await self.call(hall_of_fame.hall_of_fame)
+        self.assertEqual({self.index(pilot.id) for pilot in hall.pilots if pilot.podiums}, {0})
+
 
 class OtherGamesTest(unittest.TestCase):
     def test_disqualified_and_classes_of_other_games_stay_as_they_were(self):

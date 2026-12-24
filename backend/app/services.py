@@ -245,7 +245,8 @@ def driver_shares(row: dict) -> dict[int, float]:
     (it is never split), whoever drove less earns the part they drove, and a
     driver without a lap earns nothing. Laps are used when known, otherwise
     driving time; with neither, every listed driver counts in full. A driver
-    from outside the crew has no share.
+    from outside the crew has no share, and in an iRacing file, which always
+    has the laps, a crew that did not drive the car earns nothing.
     """
     drivers = [driver for driver in crew_row_drivers(row) if not driver.get("unrated_reason")]
     weights: dict[int, float] = {}
@@ -255,7 +256,7 @@ def driver_shares(row: dict) -> dict[int, float]:
             weights = {user_id: float(value) if isinstance(value, (int, float)) and value > 0 else 0.0 for user_id, value in values.items()}
             break
     if not weights:
-        return {int(driver["user_id"]): 1.0 for driver in drivers}
+        return {int(driver["user_id"]): 0.0 if is_iracing_row(row) else 1.0 for driver in drivers}
     drove = [value for value in weights.values() if value > 0]
     fair_share = sum(drove) / len(drove)
     return {user_id: min(1.0, value / fair_share) if value > 0 else 0.0 for user_id, value in weights.items()}
