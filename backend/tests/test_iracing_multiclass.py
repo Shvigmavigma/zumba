@@ -60,7 +60,14 @@ class IracingMulticlassTest(IracingImportTest):
         hall = await self.call(hall_of_fame.hall_of_fame)
         self.assertEqual({self.index(pilot.id) for pilot in hall.pilots if pilot.gold}, {0, 4, 6})
         analytics = await self.call(users.get_user_analytics, user_id=self.pilots[6].id)
-        self.assertEqual([item["position"] for item in analytics["recent_results"]], [1])
+        self.assertEqual([(item["position"], item["class_name"], item["is_multiclass"]) for item in analytics["recent_results"]], [(1, "Class 3", True)])
+
+    async def test_one_class_is_not_multiclass_in_the_profile(self):
+        race = await self.create_race()
+        await self.enter(race, *self.pilots[:2])
+        await self.apply(race, event(row(1, 20), row(2, 19)))
+        analytics = await self.call(users.get_user_analytics, user_id=self.pilots[0].id)
+        self.assertEqual([(item["class_name"], item["is_multiclass"]) for item in analytics["recent_results"]], [("Class 1", False)])
 
     async def test_disqualified_driver_gets_no_medal(self):
         race = await self.create_race()

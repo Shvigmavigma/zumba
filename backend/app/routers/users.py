@@ -19,7 +19,7 @@ from sqlalchemy.orm import selectinload
 
 from app.avatar_uploads import ensure_avatar_upload_allowed, mark_avatar_uploaded, remove_avatar_file, save_avatar_file
 from app.config import get_settings
-from app.iracing_ids import ensure_iracing_id_free
+from app.iracing_ids import ensure_iracing_id_free, pending_iracing_id
 from app.database_backup import create_database_backup, restore_database_backup
 from app.db import SessionLocal, db_initialization_lock, engine, get_session, init_db
 from app.deps import as_utc, clear_expired_timeout, ensure_not_system_admin, ensure_user_role_change_allowed, get_current_user, is_system_admin, require_admin, require_moder_plus, require_pilot_plus, require_system_admin
@@ -401,6 +401,8 @@ async def pending_users(request: Request, moderator: User = Depends(require_mode
         session,
         {user.ip_fingerprint for user, _, _ in rows if user.ip_fingerprint},
     ) if moderator.role == Role.admin else {}
+    requested_ids = {iracing_id for user, _, _ in rows if (iracing_id := pending_iracing_id(user))}
+    taken_ids = set((await session.scalars(select(User.iracing_id).where(User.iracing_id.in_(requested_ids)))).all()) if requested_ids else set()
     result = []
     for user, team_name, team_abbreviation in rows:
         data = user_response(user, team_name, team_abbreviation)
@@ -412,6 +414,7 @@ async def pending_users(request: Request, moderator: User = Depends(require_mode
             data["ip_id"] = device_id_preview(user.ip_fingerprint)
             data["same_ip_account_count"], data["same_ip_logins"] = ip_group_data(user, ip_groups)
         data["iracing_id"] = user.iracing_id
+        data["iracing_id_taken"] = pending_iracing_id(user) in taken_ids - {user.iracing_id}
         pending_changes = user.pending_profile_changes
         data["pending_profile_changes"] = (
             {key: value for key, value in pending_changes.items() if key != "email"}
@@ -1367,6 +1370,7 @@ async def get_user_analytics(user_id: int, request: Request, session: AsyncSessi
         raw_track = (race.results or {}).get("track") if isinstance(race.results, dict) else None
         track = str(raw_track).strip() if raw_track not in (None, "") else str(race.track or "Без названия")
         rows = pilot_result_rows(race.results)
+        is_multiclass = isinstance(race.results, dict) and len(race.results.get("classes") or []) > 1
         for row in rows:
             try:
                 row_user_id = int(row.get("user_id"))
@@ -1415,6 +1419,8 @@ async def get_user_analytics(user_id: int, request: Request, session: AsyncSessi
                     "track": track,
                     "recorded_at": race.datetime_start,
                     "position": int(row.get("position")) if isinstance(row.get("position"), (int, float)) else int(row.get("raw_position")) if isinstance(row.get("raw_position"), (int, float)) else None,
+                    "class_name": row.get("class_name"),
+                    "is_multiclass": is_multiclass,
                     "finish_ms": int(row["finish_ms"]) if isinstance(row.get("finish_ms"), (int, float)) else None,
                     "best_lap_ms": int(row["best_lap_ms"]) if isinstance(row.get("best_lap_ms"), (int, float)) else None,
                     "car_model": str(row.get("car_model")) if row.get("car_model") is not None else None,

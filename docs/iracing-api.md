@@ -30,6 +30,7 @@
 | `GET /auth/me`, `PATCH /users/me`, `GET /users/admin`, ответ входа | `iracing_id: string \| null` | владелец, админ |
 | там же | `pending_profile_changes.iracing_id: string \| null` | владелец, админ |
 | `GET /users/moderation/pending` | `iracing_id` (действующий) и `pending_profile_changes.iracing_id` (заявка) | модерация |
+| там же | `iracing_id_taken: boolean`: номер из заявки уже подтверждён у другого пилота, одобрение вернёт 409 | модерация |
 
 В публичных ответах (`/users/pilots`, `/users/{id}`, участники гонок, результаты) поля нет.
 
@@ -78,6 +79,7 @@
   "id": 12,
   "nickname": "Oldname",
   "iracing_id": "111111",
+  "iracing_id_taken": false,
   "pending_profile_changes": { "iracing_id": "123456" }
 }
 ```
@@ -126,12 +128,13 @@
 
 ```json
 {
-  "pilots": [{ "cust_id": 123456, "user_id": 12 }],
+  "pilots": [{ "cust_id": 123456, "user_id": 12 }, { "cust_id": 654321, "user_id": 16, "race_only": true }],
   "crews": [{ "row_id": -5001, "crew_id": 7 }, { "row_id": -5002, "crew_id": null }]
 }
 ```
 
 - `pilots`: связать пилота из файла с аккаунтом. При применении ID **сохраняется в аккаунт** как подтверждённый.
+- `pilots[].race_only`: `true` связывает **только на эту гонку**, по умолчанию `false`. Номер и заявка в профиле не меняются, поэтому другой номер у пилота не мешает (`iracing_link_conflict` не бывает), рейтинг начисляется как обычно. Связь не запоминается: при повторной загрузке файла её надо передать снова, иначе гонщик останется без профиля.
 - `crews`: только для экипажных гонок. `crew_id: null` означает «это не экипаж сайта».
 
 Применение заново разбирает файл. Повторная загрузка заменяет прошлые результаты, штрафы гонки сохраняются.
@@ -179,7 +182,7 @@
     }
   ],
   "missing": [{ "user_id": 15, "crew_id": null, "name": "Absent Pilot" }],
-  "pilot_candidates": [{ "user_id": 16, "name": "Old Entry", "crew_id": null }],
+  "pilot_candidates": [{ "user_id": 16, "name": "Old Entry", "crew_id": null, "iracing_id": "777777" }],
   "crew_candidates": [{ "crew_id": 7, "name": "Example crew" }],
   "warnings": [{ "code": "track_mismatch", "params": { "file_track": "Sebring International Raceway", "race_track": "Monza" } }]
 }
@@ -189,7 +192,7 @@
 - `drivers[].user`: `null`, если аккаунт не найден. Кроме полей из примера есть остальные поля краткой карточки пилота.
 - `drivers[].match`: `"iracing_id"`, `"manual"` или `null`.
 - `crew_match`: `"auto"`, `"manual"` или `null`.
-- `pilot_candidates`: с кем можно связать вручную (записан на гонку, подтверждённого ID нет, в файле не найден).
+- `pilot_candidates`: с кем можно связать вручную (записан на гонку, в файле не найден). `iracing_id`: номер из профиля, а если его нет, из заявки, иначе `null`. Если он есть и не равен `cust_id` гонщика, связать можно только с `race_only: true`.
 - `crew_candidates`: все экипажи гонки, в личной гонке пусто.
 - `missing`: записаны, но в файле их нет. В личной гонке заполнен `user_id`, в экипажной `crew_id`.
 - `position` и `finish_ms` в предпросмотре без учёта штрафов сайта.
@@ -224,8 +227,9 @@
 | 400 | `iracing_invalid_links` | |
 | 400 | `iracing_link_unknown_driver` | `cust_id` |
 | 400 | `iracing_link_not_registered` | `user_id` |
-| 409 | `iracing_link_conflict` | `cust_id`, `user_id`, `iracing_id`: у аккаунта уже другой ID (или другая заявка) |
-| 409 | `iracing_id_taken` | `iracing_id` |
+| 409 | `iracing_link_conflict` | `cust_id`, `user_id`, `iracing_id`: у аккаунта уже другой ID (или другая заявка). Связать на одну гонку: `race_only: true` |
+| 409 | `iracing_pilot_twice` | `cust_id`, `user_id`, `iracing_id`: связь с `race_only`, но пилот уже есть в файле под своим номером |
+| 409 | `iracing_id_taken` | `iracing_id`: номер подтверждён у другого пилота. Без `race_only` ещё и если он в чужой заявке |
 | 400 | `iracing_link_unknown_car` | `row_id` |
 | 400 | `iracing_link_unknown_crew` | `crew_id` |
 | 409 | `iracing_crew_twice` | `crew_id` |
@@ -306,6 +310,10 @@
 ### Рейтинг
 
 Если рейтинг не менялся (гонка неофициальная или нет класса хотя бы с двумя учтёнными участниками), ключа `results.rating` нет, как и у остальных игр. Если он есть, у импорта iRacing в нём есть `rating.classes`. Если классов несколько, `rating.sof` равен `null`: SoF смотреть по классам. Класс с одним участником рейтинг не меняет и в `rating.classes` не попадает.
+
+### Последние заезды в профиле
+
+В `recent_results[]` из `GET /users/{id}/analytics` есть `class_name` (строка или `null`, у других игр `null`) и `is_multiclass` (`true`, если в гонке больше одного класса). `position` там это место в классе.
 
 ## 6. Штрафы
 

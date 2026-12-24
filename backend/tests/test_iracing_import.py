@@ -87,15 +87,16 @@ class IracingSoloImportTest(IracingImportTest):
             [(1, "iracing_id", True, None, 0), (3, "iracing_id", False, "not_registered", 2), (77, "manual", True, None, 7)],
         )
         self.assertEqual([self.index(item["user_id"]) for item in preview["missing"]], [1])
-        self.assertEqual((preview["pilot_candidates"], preview["crew_candidates"]), ([], []))
+        self.assertEqual([(self.index(item["user_id"]), item["iracing_id"]) for item in preview["pilot_candidates"]], [(1, "2")])
+        self.assertEqual(preview["crew_candidates"], [])
         self.assertEqual([item["code"] for item in preview["warnings"]], ["driver_not_registered", "track_mismatch", "duration_mismatch"])
         self.assertIsNone(await self.results(race))
         self.assertIsNone((await self.user(newcomer)).iracing_id)
         async with self.Session() as session:
             self.assertEqual(await session.scalar(select(func.count(ModerationHistory.id))), 0)
-        # Without the link the newcomer is offered for one.
+        # Without the link the newcomer is offered for one, next to the absent pilot who has another ID.
         preview = await self.preview(race, payload)
-        self.assertEqual([self.index(item["user_id"]) for item in preview["pilot_candidates"]], [7])
+        self.assertEqual([self.index(item["user_id"]) for item in preview["pilot_candidates"]], [1, 7])
         self.assertIn("driver_not_linked", [item["code"] for item in preview["warnings"]])
 
     async def test_drivers_outside_the_race_keep_their_place_unrated(self):
@@ -150,6 +151,43 @@ class IracingSoloImportTest(IracingImportTest):
         await self.rejects_file(409, "iracing_link_conflict", race, payload, links((51, plain)))
         await self.rejects_file(400, "iracing_invalid_links", race, payload, links((50, plain), (51, plain)))
         await self.rejects_file(400, "iracing_invalid_links", race, payload, {"pilots": "x"})
+
+    async def test_link_for_one_race_leaves_the_account_alone(self):
+        race = await self.create_race()
+        driver, other, waiting = self.pilots[:3]
+        await self.set_user(waiting, iracing_id=None, pending_profile_changes={"iracing_id": "61"})
+        await self.enter(race, driver, other, waiting)
+        # The first pilot has the ID 1 and drove as 60; the third asked for 61 and drove as 62.
+        payload = event(row(60, 10), row(2, 10, interval=10_000), row(62, 10, interval=20_000))
+
+        def links(*pairs, race_only=True):
+            return {"pilots": [{"cust_id": cust_id, "user_id": user.id, "race_only": race_only} for cust_id, user in pairs]}
+
+        candidates = (await self.preview(race, payload))["pilot_candidates"]
+        self.assertEqual([(self.index(item["user_id"]), item["iracing_id"]) for item in candidates], [(0, "1"), (2, "61")])
+        await self.rejects_file(409, "iracing_link_conflict", race, payload, links((60, driver), race_only=False))
+        both = links((60, driver), (62, waiting))
+        preview = await self.preview(race, payload, both)
+        self.assertEqual([(item["drivers"][0]["match"], item["unrated_reason"]) for item in preview["rows"]], [("manual", None), ("iracing_id", None), ("manual", None)])
+
+        results = await self.apply(race, payload, both)
+        self.assertEqual(self.table(results, "position", "unrated_reason"), [(0, 1, None), (1, 2, None), (2, 3, None)])
+        self.assertEqual((await self.user(driver)).iracing_id, "1")
+        user = await self.user(waiting)
+        self.assertEqual((user.iracing_id, user.pending_profile_changes), (None, {"iracing_id": "61"}))
+        self.assertEqual(await self.call(users.moderation_history, moderator=self.moder), [])
+        ratings = await self.ratings()
+        await self.recalculate()
+        self.assertEqual(await self.ratings(), ratings)
+        self.assertEqual(await self.apply(race, payload, both), await self.results(race))
+        self.assertEqual(await self.ratings(), ratings)
+
+        # Somebody's request for the ID is no obstacle, a confirmed ID is.
+        await self.apply(race, event(row(61, 10), row(2, 10, interval=10_000)), links((61, driver)))
+        self.assertEqual(await self.rejects_file(409, "iracing_id_taken", race, event(row(4, 10)), links((4, driver))), {"iracing_id": "4"})
+        # One pilot, one row.
+        twice = event(row(60, 10), row(1, 10, interval=10_000))
+        self.assertEqual(await self.rejects_file(409, "iracing_pilot_twice", race, twice, links((60, driver))), {"cust_id": 60, "user_id": driver.id, "iracing_id": "1"})
 
     async def test_refused_races_and_files(self):
         race = await self.full_race()

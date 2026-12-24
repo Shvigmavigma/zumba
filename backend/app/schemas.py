@@ -276,6 +276,8 @@ class UserAdminRead(UserPrivate):
 class UserModerationRead(UserPublic):
     pending_profile_changes: dict | None = None
     iracing_id: str | None = None
+    # The requested ID is confirmed for somebody else: the approval would be refused.
+    iracing_id_taken: bool = False
     # Moderators can review a request, but only administrators receive the
     # underlying Steam identifier.
     steam_id: str | None = None
@@ -414,6 +416,8 @@ class ProfileRecentResultRead(BaseModel):
     track: str
     recorded_at: UtcDateTime
     position: int | None = None
+    class_name: str | None = None
+    is_multiclass: bool = False
     finish_ms: int | None = None
     best_lap_ms: int | None = None
     car_model: str | None = None

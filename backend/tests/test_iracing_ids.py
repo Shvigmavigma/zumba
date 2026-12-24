@@ -62,7 +62,9 @@ class IracingIdTest(IracingDbTest):
             self.assertEqual(params, {"iracing_id": taken})
             await self.rejects(409, "iracing_id_taken", users.update_user_profile, user_id=third.id, payload=UserAdminUpdate(iracing_id=taken), admin=self.admin)
         # The ID went to somebody else while the request waited: the request stays in the queue.
+        self.assertEqual([row["iracing_id_taken"] for row in await self.call(users.pending_users, moderator=self.moder)], [False])
         await self.set_user(third, iracing_id="222")
+        self.assertEqual([row["iracing_id_taken"] for row in await self.call(users.pending_users, moderator=self.moder)], [True])
         await self.rejects(409, "iracing_id_taken", users.approve_user, user_id=second.id, moderator=self.moder)
         self.assertEqual((await self.user(second)).pending_profile_changes, {"iracing_id": "222"})
 

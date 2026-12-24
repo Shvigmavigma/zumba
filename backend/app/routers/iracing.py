@@ -40,6 +40,8 @@ TRACK_FILLER = {"autodromo", "circuit", "international", "motor", "nazionale", "
 class PilotLink(BaseModel):
     cust_id: int
     user_id: int
+    # The pilot drove under another ID: the link is for this race, the account stays as it is.
+    race_only: bool = False
 
 
 class CrewLink(BaseModel):
@@ -101,6 +103,7 @@ class RaceImport:
         self.accounts: dict[int, User] = {}
         # cust_id -> account, for the links a moderator made by hand
         self.linked: dict[int, User] = {}
+        self.race_only: set[int] = set()
         self.car_crews: dict[int, int] = {}
         self.manual_cars: set[int] = set()
         self.warnings: list[dict] = []
@@ -159,9 +162,14 @@ async def match_pilots(session: AsyncSession, plan: RaceImport, links: list[Pilo
         if user.iracing_id == iracing_id:
             continue
         other = user.iracing_id or pending_iracing_id(user)
-        if other not in (None, iracing_id):
+        if link.race_only:
+            if user.id in {account.id for account in accounts}:
+                raise CodedError(409, "iracing_pilot_twice", "The pilot is in the file under their own iRacing Customer ID", cust_id=link.cust_id, user_id=user.id, iracing_id=other)
+            plan.race_only.add(link.cust_id)
+        elif other not in (None, iracing_id):
             raise CodedError(409, "iracing_link_conflict", "The account has another iRacing Customer ID", cust_id=link.cust_id, user_id=user.id, iracing_id=other)
-        await ensure_iracing_id_free(session, iracing_id, user.id)
+        # Nothing is saved for one race, so somebody's unconfirmed request does not matter.
+        await ensure_iracing_id_free(session, iracing_id, user.id, include_pending=not link.race_only)
         plan.linked[link.cust_id] = user
 
 
@@ -297,9 +305,9 @@ def preview_payload(plan: RaceImport) -> dict:
             for absent in plan.absent_ids()
         ],
         "pilot_candidates": [
-            {"user_id": user.id, "name": entrant_name(user), "crew_id": crew_of.get(user.id)}
+            {"user_id": user.id, "name": entrant_name(user), "crew_id": crew_of.get(user.id), "iracing_id": user.iracing_id or pending_iracing_id(user)}
             for user in plan.entrants.values()
-            if user.iracing_id is None and user.id not in present
+            if user.id not in present
         ],
         "crew_candidates": [{"crew_id": crew_id, "name": plan.crew_names.get(crew_id)} for crew_id in plan.crews],
         "warnings": plan.warnings,
@@ -377,6 +385,8 @@ async def build_results(session: AsyncSession, plan: RaceImport) -> dict:
 def save_links(session: AsyncSession, plan: RaceImport, moderator: User) -> None:
     """A link made by hand confirms the ID, as approving the pilot's request would."""
     for cust_id, user in plan.linked.items():
+        if cust_id in plan.race_only:
+            continue
         add_moderation_history(session, user, "profile", "approved", moderator.id, snapshot={"iracing_id": str(cust_id)})
         user.iracing_id = str(cust_id)
         waiting = {field: value for field, value in (user.pending_profile_changes or {}).items() if field != "iracing_id"}
