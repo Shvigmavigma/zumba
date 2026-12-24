@@ -242,6 +242,7 @@ class ModerationRejectRequest(BaseModel):
 
 class UserPrivate(UserPublic):
     email: EmailStr
+    iracing_id: str | None = None
     updated_at: UtcDateTime
     ban_end: UtcDateTime | None
     timeout_start: UtcDateTime | None
@@ -274,6 +275,7 @@ class UserAdminRead(UserPrivate):
 
 class UserModerationRead(UserPublic):
     pending_profile_changes: dict | None = None
+    iracing_id: str | None = None
     # Moderators can review a request, but only administrators receive the
     # underlying Steam identifier.
     steam_id: str | None = None
@@ -347,6 +349,12 @@ class UserUpdate(BaseModel):
     card_look: str | None = Field(default=None, pattern=CARD_LOOK_PATTERN)
     games: list[GameCode] | None = Field(default=None, min_length=1, max_length=4)
     favorite_car: str | None = Field(default=None, max_length=80)
+    iracing_id: str | None = Field(default=None, pattern=r"^[1-9][0-9]{0,11}$")
+
+    @field_validator("iracing_id", mode="before")
+    @classmethod
+    def blank_iracing_id_is_none(cls, value: Any):
+        return (value.strip() or None) if isinstance(value, str) else value
 
 
 class UserAdminUpdate(UserUpdate):

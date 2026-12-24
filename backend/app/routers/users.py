@@ -19,6 +19,7 @@ from sqlalchemy.orm import selectinload
 
 from app.avatar_uploads import ensure_avatar_upload_allowed, mark_avatar_uploaded, remove_avatar_file, save_avatar_file
 from app.config import get_settings
+from app.iracing_ids import ensure_iracing_id_free
 from app.database_backup import create_database_backup, restore_database_backup
 from app.db import SessionLocal, db_initialization_lock, engine, get_session, init_db
 from app.deps import as_utc, clear_expired_timeout, ensure_not_system_admin, ensure_user_role_change_allowed, get_current_user, is_system_admin, require_admin, require_moder_plus, require_pilot_plus, require_system_admin
@@ -297,6 +298,8 @@ async def ensure_unique_user_fields(session: AsyncSession, data: dict, user_id: 
         existing = await session.scalar(select(User).where(getattr(User, field) == value, User.id != user_id))
         if existing is not None:
             raise HTTPException(status_code=409, detail=f"{field.replace('_', ' ').title()} already exists")
+    if data.get("iracing_id"):
+        await ensure_iracing_id_free(session, data["iracing_id"], user_id)
 
 
 def rating_sort_expr(rating_game: str):
@@ -406,6 +409,7 @@ async def pending_users(request: Request, moderator: User = Depends(require_mode
             data["same_device_account_count"], data["same_device_logins"] = device_group_data(user, device_groups)
             data["ip_id"] = device_id_preview(user.ip_fingerprint)
             data["same_ip_account_count"], data["same_ip_logins"] = ip_group_data(user, ip_groups)
+        data["iracing_id"] = user.iracing_id
         pending_changes = user.pending_profile_changes
         data["pending_profile_changes"] = (
             {key: value for key, value in pending_changes.items() if key != "email"}
@@ -1470,7 +1474,9 @@ async def update_me(
         if show_pilot_roles is not show_roles_marker:
             user.show_pilot_roles = show_pilot_roles
         if data:
-            user.pending_profile_changes = data
+            # Add to the request that already waits; a field put back to its current value leaves it.
+            merged = {**(user.pending_profile_changes or {}), **data}
+            user.pending_profile_changes = {field: value for field, value in merged.items() if value != getattr(user, field)} or None
     await session.commit()
     await session.refresh(user)
     team_name, team_abbreviation = await user_team_info(session, user)
@@ -1652,7 +1658,10 @@ async def update_user_profile(
     elif requested_status is not None and requested_status != UserStatus.timeout:
         user.timeout_start = None
         user.timeout_end = None
-    user.pending_profile_changes = None
+    # An admin's edit settles the pilot's request, except for an iRacing ID it did not touch.
+    pending_changes = user.pending_profile_changes or {}
+    keeps_iracing_request = "iracing_id" in pending_changes and "iracing_id" not in data
+    user.pending_profile_changes = {"iracing_id": pending_changes["iracing_id"]} if keeps_iracing_request else None
     if rer_setting_changed or new_ratings or new_sr is not None:
         await session.flush()
         # A change is stored as a difference from what the recalculation gives,
@@ -1718,6 +1727,9 @@ async def approve_user(user_id: int, request: Request, moderator: User = Depends
             )
             if existing_email is not None:
                 raise HTTPException(status_code=409, detail="Email already exists")
+        requested_iracing_id = pending_changes.get("iracing_id")
+        if requested_iracing_id:
+            await ensure_iracing_id_free(session, requested_iracing_id, user.id, include_pending=False)
         for field, value in pending_changes.items():
             setattr(user, field, value)
         user.pending_profile_changes = None

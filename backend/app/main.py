@@ -13,6 +13,7 @@ from slowapi.middleware import SlowAPIMiddleware
 from app.config import get_settings
 from app.db import SessionLocal, db_initialization_lock, init_db
 from app.models import ModerationHistory, utc_now
+from app.errors import CodedError, coded_error_response
 from app.privacy import MODERATION_HISTORY_RETENTION_DAYS
 from app.rate_limit import check_dynamic_rate_limit, limiter
 from sqlalchemy import delete
@@ -67,6 +68,7 @@ app = FastAPI(
 
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, lambda request, exc: ORJSONResponse({"detail": "Rate limit exceeded"}, status_code=429))
+app.add_exception_handler(CodedError, coded_error_response)
 app.add_middleware(SlowAPIMiddleware)
 
 
