@@ -10,7 +10,7 @@ import { lapsText } from '../../iracing'
 import { state } from '../../store'
 import SegmentedControl from '../../ui/SegmentedControl.vue'
 import { formatDuration, longTimeLabel, personName, timeLabel } from './raceFormat'
-import { LEAVE_OUT, crewQuestions, linksPayload, previewGap, refusedDriver, unknownDrivers } from './iracingUpload'
+import { LEAVE_OUT, crewQuestions, linksPayload, otherIracingId, previewGap, refusedDriver, unknownDrivers } from './iracingUpload'
 
 const props = defineProps({
   race: { type: Object, required: true },
@@ -30,7 +30,7 @@ const drivers = ref([])
 const candidates = ref([])
 const pilotAnswers = ref({})
 const crewAnswers = ref({})
-/** cust_id: why the backend refused the pilot chosen for this driver. */
+/** cust_id: the error the backend refused the pilot chosen for this driver with. */
 const refused = ref({})
 const reading = ref(false)
 const saving = ref(false)
@@ -119,8 +119,25 @@ function crewTaken(crewId, rowId) {
   return rows.value.some((row) => row.row_id !== rowId && row.crew?.id === crewId)
 }
 
-function candidateLabel(pilot) {
-  return pilot.crew_id ? `${pilot.name} (${crewName(pilot.crew_id)})` : pilot.name
+function candidateLabel(pilot, otherId) {
+  const name = pilot.crew_id ? `${pilot.name} (${crewName(pilot.crew_id)})` : pilot.name
+  return otherId ? `${name}, ID ${otherId}` : name
+}
+
+/** The pilots to choose from: first those the driver's ID can be saved for, then those with another ID. */
+function candidateGroups(driver) {
+  const pilots = candidates.value.map((pilot) => ({ ...pilot, otherId: otherIracingId(pilot, driver.custId) }))
+  return [
+    { label: t('iracing.upload.candidates'), pilots: pilots.filter((pilot) => !pilot.otherId) },
+    { label: t('iracing.upload.raceOnlyCandidates'), pilots: pilots.filter((pilot) => pilot.otherId) }
+  ].filter((group) => group.pilots.length)
+}
+
+function answerNote(driver) {
+  const answer = pilotAnswers.value[driver.custId]
+  if (answer === LEAVE_OUT) return t('iracing.upload.noProfileNote')
+  const otherId = otherIracingId(candidates.value.find((pilot) => pilot.user_id === Number(answer)), driver.custId)
+  return otherId ? t('iracing.upload.raceOnlyNote') : t('iracing.upload.linkNote', { id: driver.custId })
 }
 
 function gapLabel(row) {
@@ -134,7 +151,7 @@ function gapLabel(row) {
 function requestBody() {
   const body = new FormData()
   body.append('file', file.value)
-  body.append('links', JSON.stringify(linksPayload(pilotAnswers.value, crewAnswers.value, refused.value)))
+  body.append('links', JSON.stringify(linksPayload(pilotAnswers.value, crewAnswers.value, refused.value, candidates.value)))
   return body
 }
 
@@ -171,7 +188,11 @@ function dropFile() {
 function markRefused(err) {
   const custId = refusedDriver(err, pilotAnswers.value)
   if (custId === null || !pilotAnswers.value[custId] || refused.value[custId]) return false
-  refused.value = { ...refused.value, [custId]: err.message }
+  refused.value = { ...refused.value, [custId]: err }
+  // The pilot got another ID after the file was read: from now on only a link for this race can be offered.
+  if (err.code === 'iracing_link_conflict') {
+    candidates.value = candidates.value.map((pilot) => (pilot.user_id === err.params.user_id ? { ...pilot, iracing_id: err.params.iracing_id } : pilot))
+  }
   return true
 }
 
@@ -292,13 +313,15 @@ onBeforeUnmount(() => window.clearTimeout(previewTimer))
           <select class="ui-select" :value="pilotAnswers[driver.custId] || ''" :disabled="saving" :aria-label="t('iracing.upload.pilotFor', { name: driver.name })" @change="answerPilot(driver, $event.target.value)">
             <option value="">{{ t('iracing.upload.who') }}</option>
             <option :value="LEAVE_OUT">{{ t('iracing.upload.noProfile') }}</option>
-            <optgroup v-if="candidates.length" :label="t('iracing.upload.candidates')">
-              <option v-for="pilot in candidates" :key="pilot.user_id" :value="String(pilot.user_id)" :disabled="pilotTaken(pilot.user_id, driver.custId)">{{ candidateLabel(pilot) }}</option>
+            <optgroup v-for="group in candidateGroups(driver)" :key="group.label" :label="group.label">
+              <option v-for="pilot in group.pilots" :key="pilot.user_id" :value="String(pilot.user_id)" :disabled="pilotTaken(pilot.user_id, driver.custId)">{{ candidateLabel(pilot, pilot.otherId) }}</option>
             </optgroup>
           </select>
-          <p v-if="refused[driver.custId]" class="up__answer is-bad" role="alert">{{ refused[driver.custId] }}</p>
-          <p v-else-if="pilotAnswers[driver.custId] === LEAVE_OUT" class="up__answer">{{ t('iracing.upload.noProfileNote') }}</p>
-          <p v-else-if="pilotAnswers[driver.custId]" class="up__answer">{{ t('iracing.upload.linkNote', { id: driver.custId }) }}</p>
+          <div v-if="refused[driver.custId]" class="up__answer is-bad" role="alert">
+            <p>{{ refused[driver.custId].message }}</p>
+            <button v-if="refused[driver.custId].code === 'iracing_link_conflict'" class="ui-btn ui-btn--outline ui-btn--sm" type="button" :disabled="saving" @click="answerPilot(driver, pilotAnswers[driver.custId])">{{ t('iracing.upload.raceOnly') }}</button>
+          </div>
+          <p v-else-if="pilotAnswers[driver.custId]" class="up__answer">{{ answerNote(driver) }}</p>
         </div>
       </div>
 
@@ -517,6 +540,13 @@ onBeforeUnmount(() => window.clearTimeout(previewTimer))
 }
 
 .up__answer.is-bad {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+
+.up__answer.is-bad p {
+  margin: 0;
   color: color-mix(in srgb, var(--bm-red) 80%, var(--c-text));
 }
 

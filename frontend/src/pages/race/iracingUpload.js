@@ -20,12 +20,21 @@ export function crewQuestions(preview, answers = {}) {
     .map((row) => ({ row, answered: Boolean(answers[row.row_id] || row.crew) }))
 }
 
+/** The other iRacing ID of a pilot, confirmed or in review: such a pilot can be linked to the driver for this race only. */
+export function otherIracingId(pilot, custId) {
+  return pilot?.iracing_id && String(pilot.iracing_id) !== String(custId) ? pilot.iracing_id : null
+}
+
 /** The `links` field: what staff chose, without the answers the backend refused. */
-export function linksPayload(pilots, crews, refused = {}) {
+export function linksPayload(pilots, crews, refused = {}, candidates = []) {
   return {
     pilots: Object.entries(pilots)
       .filter(([custId, answer]) => answer && answer !== LEAVE_OUT && !refused[custId])
-      .map(([custId, userId]) => ({ cust_id: Number(custId), user_id: Number(userId) })),
+      .map(([custId, userId]) => ({
+        cust_id: Number(custId),
+        user_id: Number(userId),
+        race_only: Boolean(otherIracingId(candidates.find((pilot) => pilot.user_id === Number(userId)), custId))
+      })),
     crews: Object.entries(crews)
       .filter(([, answer]) => answer)
       .map(([rowId, crewId]) => ({ row_id: Number(rowId), crew_id: crewId === LEAVE_OUT ? null : Number(crewId) }))
@@ -35,7 +44,7 @@ export function linksPayload(pilots, crews, refused = {}) {
 /** The driver a refused link is about, or null when the error is about something else. */
 export function refusedDriver(error, pilots) {
   const params = error?.params || {}
-  if (error?.code === 'iracing_link_conflict') return params.cust_id ?? null
+  if (['iracing_link_conflict', 'iracing_pilot_twice'].includes(error?.code)) return params.cust_id ?? null
   if (error?.code === 'iracing_id_taken') return params.iracing_id ?? null
   if (error?.code === 'iracing_link_not_registered') return Object.keys(pilots).find((custId) => Number(pilots[custId]) === Number(params.user_id)) ?? null
   return null

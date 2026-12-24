@@ -195,7 +195,10 @@ watch([activeTab, selectedGame], drawChart)
             <RouterLink class="results__row" :to="`/races/${item.race_id}`">
               <span class="ui-pos" :class="item.position && item.position <= 3 ? `ui-pos--${item.position}` : ''">{{ item.position ? `P${item.position}` : '—' }}</span>
               <span class="results__main">
-                <strong>{{ item.race_name }}</strong>
+                <span class="results__name">
+                  <span v-if="item.is_multiclass && item.class_name" class="ui-chip">{{ item.class_name }}</span>
+                  <strong>{{ item.race_name }}</strong>
+                </span>
                 <small>{{ item.track }} · {{ formatDate(item.recorded_at) }} · {{ gameLabel(item.game) }}</small>
               </span>
               <span class="results__car">{{ item.car_model || t('common.none') }}</span>
@@ -336,6 +339,17 @@ watch([activeTab, selectedGame], drawChart)
   display: grid;
   gap: 3px;
   min-width: 0;
+}
+
+.results__name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.results__name .ui-chip {
+  flex: none;
 }
 
 .laps__track strong,

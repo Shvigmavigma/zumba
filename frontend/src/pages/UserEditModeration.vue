@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Eye, Monitor, Trash2, X } from 'lucide-vue-next'
+import { AlertTriangle, Eye, Monitor, Trash2, X } from 'lucide-vue-next'
 import { api } from '../api'
 import CopyIdButton from '../components/CopyIdButton.vue'
 import LicenseBadge from '../components/LicenseBadge.vue'
@@ -277,6 +277,7 @@ watch([users, history, viewMode], () => {
               <CopyIdButton :id="iracingIdState(user).pending" />
             </template>
             <span v-else>{{ t('iracing.moderation.removal') }}</span>
+            <p v-if="user.iracing_id_taken" class="moderation-iracing__taken"><AlertTriangle :size="16" aria-hidden="true" />{{ t('iracing.moderation.taken') }}</p>
           </div>
           <button v-if="user.pending_profile_changes && (otherChangeCount(user) || !asksForIracingId(user))" class="moderation-change-preview" type="button" @click="openUserCard(user)">
             <span>
@@ -429,6 +430,20 @@ watch([users, history, viewMode], () => {
 .moderation-iracing__old {
   color: var(--c-text-3);
   font-family: var(--font-mono);
+}
+
+.moderation-iracing__taken {
+  display: flex;
+  flex: 1 1 100%;
+  gap: 8px;
+  margin: 0;
+  color: color-mix(in srgb, var(--bm-amber) 60%, var(--c-text));
+  font-size: 13px;
+}
+
+.moderation-iracing__taken svg {
+  flex: none;
+  margin-top: 1px;
 }
 
 .moderation-iracing__new {
