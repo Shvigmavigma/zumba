@@ -10,7 +10,7 @@ from app.models import RACE_GAMES, Race, RaceStatus, Team, User, UserStatus
 from app.pilot_roles import pilot_roles_payload
 from app.rate_limit import limiter
 from app.schemas import HallOfFamePilotRead, HallOfFameRead, HallOfFameTeamRead
-from app.services import pilot_result_rows
+from app.services import is_unrated, pilot_result_rows
 
 
 router = APIRouter()
@@ -128,7 +128,7 @@ async def hall_of_fame(request: Request, session: AsyncSession = Depends(get_ses
         game = race.game if race.game in RACE_GAMES else RACE_GAMES[0]
         race_podiums: dict[int, int] = {}
         for row in pilot_result_rows(race.results):
-            if row.get("status") == "missing":
+            if is_unrated(row):
                 continue
             user_id = row.get("user_id")
             position = podium_position(row)

@@ -149,7 +149,9 @@ def add_moderation_history(
     resolution: str,
     resolved_by: int,
     rejection_reason: str | None = None,
+    snapshot: dict | None = None,
 ) -> None:
+    """``snapshot``: what was approved, when it did not come from the pilot's own request."""
     session.add(
         ModerationHistory(
             user_id=user.id,
@@ -164,9 +166,9 @@ def add_moderation_history(
             device_fingerprint=user.device_fingerprint,
             device_label=user.device_label,
             ip_fingerprint=user.ip_fingerprint,
-            pending_profile_changes=dict(user.pending_profile_changes) if isinstance(user.pending_profile_changes, dict) else None,
+            pending_profile_changes=snapshot or (dict(user.pending_profile_changes) if isinstance(user.pending_profile_changes, dict) else None),
             rejection_reason=rejection_reason,
-            request_snapshot=moderation_request_snapshot(user, request_type),
+            request_snapshot=snapshot or moderation_request_snapshot(user, request_type),
             resolved_by=resolved_by,
         )
     )

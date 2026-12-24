@@ -1314,7 +1314,7 @@ class ChampionshipRead(BaseModel):
     updated_at: UtcDateTime
 
 
-class PenaltyCreate(BaseModel):
+class PenaltyBase(BaseModel):
     race_id: int
     target_id: int
     penalty_type: PenaltyType
@@ -1323,20 +1323,19 @@ class PenaltyCreate(BaseModel):
     sr_penalty_value: float | None = Field(default=None, ge=0)
     description: str = Field(min_length=1)
 
+
+class PenaltyCreate(PenaltyBase):
     @model_validator(mode="after")
     def normalize_penalty_impacts(self):
         if self.time_penalty_ms is None:
             self.time_penalty_ms = self.penalty_value if self.penalty_type == PenaltyType.time else 0
         if self.sr_penalty_value is None:
             self.sr_penalty_value = self.penalty_value if self.penalty_type == PenaltyType.sr else 0
-        if self.time_penalty_ms <= 0 or self.sr_penalty_value <= 0:
-            raise ValueError("time_penalty_ms and sr_penalty_value must both be greater than zero")
-        self.penalty_type = PenaltyType.combined
-        self.penalty_value = self.time_penalty_ms
+        # Which of the two a penalty needs depends on the race's game: see create_penalty.
         return self
 
 
-class PenaltyRead(PenaltyCreate):
+class PenaltyRead(PenaltyBase):
     id: int
     issuer_id: int
     created_at: UtcDateTime

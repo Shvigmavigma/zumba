@@ -18,7 +18,7 @@ from app.privacy import MODERATION_HISTORY_RETENTION_DAYS
 from app.rate_limit import check_dynamic_rate_limit, limiter
 from sqlalchemy import delete
 from app.audit import actor_from_request, request_audit_details, write_audit_log_with_details
-from app.routers import app_settings, appeals, audit, auth, banners, championships, competitions, crews, dashboard, hall_of_fame, news, notifications, penalties, race_assets, races, setups, teams, twitch, users
+from app.routers import app_settings, appeals, audit, auth, banners, championships, competitions, crews, dashboard, hall_of_fame, iracing, news, notifications, penalties, race_assets, races, setups, teams, twitch, users
 from app.seed import seed_defaults
 from app.routers import live_timing
 
@@ -111,6 +111,7 @@ app.mount("/api/uploads", StaticFiles(directory=settings.upload_dir), name="uplo
 app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
 app.include_router(users.router, prefix="/api/users", tags=["users"])
 app.include_router(races.router, prefix="/api/races", tags=["races"])
+app.include_router(iracing.router, prefix="/api/races", tags=["races"])
 app.include_router(championships.router, prefix="/api/championships", tags=["championships"])
 app.include_router(race_assets.router, prefix="/api/race-assets", tags=["race-assets"])
 app.include_router(penalties.router, prefix="/api/penalties", tags=["penalties"])

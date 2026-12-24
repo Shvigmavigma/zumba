@@ -25,7 +25,7 @@ from app.schemas import FanVoteCast, FanVoteConfigRead, FanVoteConfigUpdate, Fan
 from app.schemas import validate_event_format
 from app.schemas import AccResultsUpload, AcsmResultsUpload, ManualCrewResultsUpload, ManualResultRow, ManualResultsUpload, RaceCreate, RaceManageRead, RaceRead, RaceRegisterRequest, RaceUpdate, ResultsUpload, TeamRaceRegisterRequest
 from app.iracing_ids import ensure_can_enter_race
-from app.services import apply_sr_penalties, pilot_result_rows, recalculate_all_ratings, recalculate_race_results, restore_race_sr_bonus, restore_sr_penalty, result_rows
+from app.services import apply_sr_penalties, is_unrated, pilot_result_rows, recalculate_all_ratings, recalculate_race_results, restore_race_sr_bonus, restore_sr_penalty, result_rows
 from app.ac_entrylist import EntryListError, render_entry_list
 from app.crews import accepted_members, active_seats, competing_crews_clause, crew_competes, crew_display_names, crew_driver_payload, load_event_crews, load_race_crews, race_crew_event
 from app.crew_results import (
@@ -270,7 +270,7 @@ def normalize_fan_vote_options(value) -> list[int]:
 
 
 def race_result_user_ids(race: Race) -> set[int]:
-    return {int(row["user_id"]) for row in pilot_result_rows(race.results) if row.get("user_id") is not None and row.get("status") != "missing"}
+    return {int(row["user_id"]) for row in pilot_result_rows(race.results) if row.get("user_id") is not None and not is_unrated(row)}
 
 
 async def build_fan_vote_payload(session: AsyncSession, race: Race, current_user: User | None) -> FanVoteRead:

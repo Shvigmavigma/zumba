@@ -1,0 +1,207 @@
+"""Preview and import of an iRacing file into a solo race, and the penalties after it."""
+
+from datetime import time
+
+from fastapi.exceptions import RequestValidationError
+from sqlalchemy import func, select
+
+from app.models import ModerationHistory, PenaltyStatus, Race
+from app.routers import hall_of_fame, iracing, penalties, races, users
+from app.schemas import PenaltyCreate
+from tests.iracing_base import IracingImportTest
+from tests.iracing_files import event, row
+
+
+# Three on the lead lap, one a lap down, one without a lap, one disqualified.
+RACE = event(
+    row(1, 10),
+    row(2, 10, interval=50_000),
+    row(3, 10, interval=90_000),
+    row(4, 9, average=950_000),
+    row(5, 0),
+    row(6, 7, reason="Disqualified"),
+)
+
+
+class IracingSoloImportTest(IracingImportTest):
+    async def full_race(self, **values) -> Race:
+        race = await self.create_race(**values)
+        await self.enter(race, *self.pilots[:7])
+        return race
+
+    async def test_import_rates_the_race(self):
+        race = await self.full_race()
+        results = await self.apply(race, RACE)
+        self.assertEqual((results["format"], results["track"], results["iracing"]), ("iracing", "Sebring", {"subsession_id": 500}))
+        self.assertEqual(
+            self.table(results, "position", "class_position", "lap_count", "laps_down", "gap_ms", "unrated_reason", "disqualified", "status"),
+            [
+                (0, 1, 1, 10, 0, 0, None, None, None),
+                (1, 2, 2, 10, 0, 5000, None, None, None),
+                (2, 3, 3, 10, 0, 9000, None, None, None),
+                (3, 4, 4, 9, 1, None, None, None, None),
+                (4, 5, 5, 0, None, None, "no_laps", None, None),
+                (5, 6, 6, 7, None, None, None, True, None),
+                (6, None, None, 0, None, None, None, None, "missing"),
+            ],
+        )
+        first = results["rows"][0]
+        self.assertEqual((first["driver_name"], first["car_model"], first["race_number"], first["time_estimated"]), ("Pilot 2", "Car 1", 100, True))
+        self.assertNotIn("cust_id", str(results))
+        rated = {self.index(change["user_id"]): change["position"] for change in results["rating"]["changes"]}
+        # The disqualified pilot is rated, last.
+        self.assertEqual(rated, {0: 1, 1: 2, 2: 3, 3: 4, 5: 5})
+        self.assertEqual((results["rating"]["sof"], [item["participants"] for item in results["rating"]["classes"]]), (results["rating"]["classes"][0]["sof"], [5]))
+        ratings = await self.ratings()
+        self.assertGreater(ratings[0][0], ratings[1][0])
+        self.assertLess(ratings[5][0], ratings[3][0])
+        base_sr = ratings[7][2]
+        self.assertEqual([ratings[index][1] for index in range(8)], [1, 1, 1, 1, 0, 1, 0, 0])
+        self.assertEqual([ratings[index][2] > base_sr for index in range(8)], [True, True, True, True, False, True, False, False])
+        async with self.Session() as session:
+            self.assertEqual(races.race_result_user_ids(await session.get(Race, race.id)), {self.pilots[index].id for index in (0, 1, 2, 3, 5)})
+
+    async def test_upload_recalculation_and_second_upload_agree(self):
+        race = await self.full_race()
+        first, ratings = await self.apply(race, RACE), await self.ratings()
+        await self.recalculate()
+        self.assertEqual((await self.results(race), await self.ratings()), (first, ratings))
+        self.assertEqual((await self.apply(race, RACE), await self.ratings()), (first, ratings))
+        # Another file replaces the results.
+        await self.apply(race, event(row(2, 10), row(1, 10, interval=50_000)))
+        again = await self.ratings()
+        self.assertEqual([again[index][1] for index in range(4)], [1, 1, 0, 0])
+        self.assertGreater(again[1][0], again[0][0])
+
+    async def test_preview_writes_nothing(self):
+        race = await self.create_race(track="Monza", race_session_start_time=time(20), race_session_end_time=time(22))
+        await self.enter(race, *self.pilots[:2])
+        newcomer = self.pilots[7]
+        await self.set_user(newcomer, iracing_id=None)
+        await self.enter(race, newcomer)
+        payload = event(row(1, 10), row(3, 10, interval=50_000), row(77, 9))
+        preview = await self.preview(race, payload, {"pilots": [{"cust_id": 77, "user_id": newcomer.id}]})
+        drivers = [car["drivers"][0] for car in preview["rows"]]
+        self.assertEqual(
+            [(item["cust_id"], item["match"], item["registered"], item["unrated_reason"], self.index(item["user"]["id"])) for item in drivers],
+            [(1, "iracing_id", True, None, 0), (3, "iracing_id", False, "not_registered", 2), (77, "manual", True, None, 7)],
+        )
+        self.assertEqual([self.index(item["user_id"]) for item in preview["missing"]], [1])
+        self.assertEqual((preview["pilot_candidates"], preview["crew_candidates"]), ([], []))
+        self.assertEqual([item["code"] for item in preview["warnings"]], ["driver_not_registered", "track_mismatch", "duration_mismatch"])
+        self.assertIsNone(await self.results(race))
+        self.assertIsNone((await self.user(newcomer)).iracing_id)
+        async with self.Session() as session:
+            self.assertEqual(await session.scalar(select(func.count(ModerationHistory.id))), 0)
+        # Without the link the newcomer is offered for one.
+        preview = await self.preview(race, payload)
+        self.assertEqual([self.index(item["user_id"]) for item in preview["pilot_candidates"]], [7])
+        self.assertIn("driver_not_linked", [item["code"] for item in preview["warnings"]])
+
+    async def test_drivers_outside_the_race_keep_their_place_unrated(self):
+        race = await self.create_race()
+        await self.enter(race, self.pilots[1], self.pilots[2])
+        results = await self.apply(race, event(row(99, 10, name="Name From File"), row(1, 10, interval=10_000), row(2, 10, interval=20_000), row(3, 9)))
+        self.assertEqual(
+            self.table(results, "position", "unrated_reason"),
+            [(None, 1, "not_linked"), (0, 2, "not_registered"), (1, 3, None), (2, 4, None)],
+        )
+        self.assertEqual((results["rows"][0]["driver_name"], results["rows"][0]["user_id"]), ("Name From File", None))
+        # Rated among themselves: first and second of two.
+        self.assertEqual([change["position"] for change in results["rating"]["changes"]], [1, 2])
+        ratings = await self.ratings()
+        self.assertEqual(ratings[0], ratings[7])
+        # No medals either, but the laps are the pilot's own.
+        hall_of_fame._hall_of_fame_cache = None
+        hall = await self.call(hall_of_fame.hall_of_fame)
+        self.addCleanup(setattr, hall_of_fame, "_hall_of_fame_cache", None)
+        medals = {self.index(pilot.id): (pilot.gold, pilot.silver, pilot.bronze) for pilot in hall.pilots}
+        self.assertEqual((medals.get(0, (0, 0, 0)), medals[1]), ((0, 0, 0), (0, 0, 1)))
+        analytics = await self.call(users.get_user_analytics, user_id=self.pilots[0].id)
+        self.assertEqual([lap["best_lap_ms"] for lap in analytics["best_laps"]], [89_000])
+
+    async def test_manual_link_confirms_the_id(self):
+        race = await self.create_race()
+        waiting, plain, other = self.pilots[:3]
+        await self.set_user(waiting, iracing_id=None, pending_profile_changes={"iracing_id": "50", "nickname": "Fresh"})
+        await self.set_user(plain, iracing_id=None)
+        await self.enter(race, waiting, plain, other)
+        payload = event(row(50, 10), row(51, 10, interval=10_000))
+
+        def links(*pairs):
+            return {"pilots": [{"cust_id": cust_id, "user_id": user.id} for cust_id, user in pairs]}
+
+        results = await self.apply(race, payload, links((50, waiting), (51, plain)))
+        self.assertEqual(self.table(results, "unrated_reason"), [(0, None), (1, None), (2, None)])
+        user = await self.user(waiting)
+        self.assertEqual((user.iracing_id, user.pending_profile_changes), ("50", {"nickname": "Fresh"}))
+        self.assertEqual((await self.user(plain)).iracing_id, "51")
+        history = await self.call(users.moderation_history, moderator=self.moder)
+        self.assertEqual({item["request_snapshot"]["iracing_id"] for item in history}, {"50", "51"})
+        # The IDs are the accounts' now: no links for the next upload.
+        self.assertEqual(await self.apply(race, payload), results)
+
+        self.assertEqual(await self.rejects_file(409, "iracing_link_conflict", race, payload, links((50, plain))), {"cust_id": 50, "user_id": plain.id, "iracing_id": "51"})
+        await self.rejects_file(400, "iracing_link_unknown_driver", race, payload, links((52, plain)))
+        await self.rejects_file(400, "iracing_link_not_registered", race, payload, links((50, self.pilots[5])))
+        await self.set_user(plain, iracing_id=None)
+        self.assertEqual(await self.rejects_file(409, "iracing_id_taken", race, payload, links((50, plain))), {"iracing_id": "50"})
+        await self.set_user(plain, pending_profile_changes={"iracing_id": "60"})
+        await self.rejects_file(409, "iracing_link_conflict", race, payload, links((51, plain)))
+        await self.rejects_file(400, "iracing_invalid_links", race, payload, links((50, plain), (51, plain)))
+        await self.rejects_file(400, "iracing_invalid_links", race, payload, {"pilots": "x"})
+
+    async def test_refused_races_and_files(self):
+        race = await self.full_race()
+        await self.rejects_file(400, "iracing_wrong_game", await self.create_race(game="AC"), RACE)
+        await self.rejects_file(400, "iracing_team_event_not_supported", await self.create_race(is_team_event=True), RACE)
+        await self.rejects_file(400, "iracing_invalid_json", race, b"{")
+        await self.rejects_file(400, "iracing_wrong_type", race, {"type": "league_season", "data": {}})
+        self.assertEqual(await self.rejects_file(400, "iracing_multiple_races", race, event(row(1, 5), extra_races=1)), {"count": 2})
+        self.assertEqual(await self.rejects_file(413, "iracing_file_too_large", race, b" " * (iracing.MAX_FILE_MB * 1024 * 1024 + 1)), {"max_mb": 10})
+        self.assertIsNone(await self.results(race))
+        await self.rejects(404, None, iracing.preview_iracing_results, race_id=999, **self.upload(RACE, None))
+        await self.apply(race, RACE)
+        other = await self.create_race(name="Other")
+        preview = await self.preview(other, RACE)
+        self.assertIn({"code": "subsession_already_loaded", "params": {"race_id": race.id, "race_name": race.name}}, preview["warnings"])
+
+    async def test_penalties_cost_time_only(self):
+        race = await self.full_race()
+        clean, ratings = await self.apply(race, RACE), await self.ratings()
+        # On the lead lap: 7 s drop the winner behind the second, not behind the third.
+        penalty = await self.penalize(race, self.pilots[0], 7)
+        self.assertEqual((penalty.penalty_type.value, penalty.sr_penalty_value), ("time", 0))
+        results = await self.results(race)
+        self.assertEqual(self.table(results, "position", "gap_ms", "overall_position")[:3], [(1, 1, 0, 2), (0, 2, 2000, 1), (2, 3, 4000, 3)])
+        after = await self.ratings()
+        self.assertLess(after[0][0], ratings[0][0])
+        self.assertEqual([value[2] for value in after.values()], [value[2] for value in ratings.values()])
+        # Reading them back does not ask for SR, and a second upload keeps the penalty.
+        listed = await self.call(penalties.list_penalties, user=self.admin, race_id=race.id)
+        self.assertEqual([item.status for item in listed], [PenaltyStatus.active])
+        self.assertEqual(await self.apply(race, RACE), results)
+        await self.recalculate()
+        self.assertEqual((await self.results(race), await self.ratings()), (results, after))
+
+        # An hour does not put the winner behind the lapped pilot, nor the lapped one behind a car without a lap.
+        await self.penalize(race, self.pilots[0], 3600)
+        await self.penalize(race, self.pilots[3], 3600)
+        self.assertEqual([index for index, in self.table(await self.results(race))], [1, 2, 0, 3, 4, 5, 6])
+        for item in await self.call(penalties.list_penalties, user=self.admin, race_id=race.id):
+            await self.call(penalties.cancel_penalty, penalty_id=item.id, _=self.admin)
+        self.assertEqual((await self.results(race), await self.ratings()), (clean, ratings))
+
+    async def test_penalty_kinds_by_game(self):
+        race, other = await self.full_race(), await self.create_race(game="ACC")
+
+        def payload(race, **values):
+            return PenaltyCreate(race_id=race.id, target_id=self.pilots[0].id, penalty_type="combined", penalty_value=5, description="x", **values)
+
+        for values in ({"time_penalty_ms": 5000, "sr_penalty_value": 1}, {"time_penalty_ms": 0, "sr_penalty_value": 1}):
+            await self.rejects(400, "iracing_time_penalty_only", penalties.create_penalty, payload=payload(race, **values), issuer=self.admin)
+        for values in ({"time_penalty_ms": 5000}, {"sr_penalty_value": 1}):
+            with self.assertRaises(RequestValidationError):
+                await self.call(penalties.create_penalty, payload=payload(other, **values), issuer=self.admin)
+        created = await self.call(penalties.create_penalty, payload=payload(other, time_penalty_ms=5000, sr_penalty_value=1), issuer=self.admin)
+        self.assertEqual((created.penalty_type.value, created.penalty_value, created.sr_penalty_value), ("combined", 5000, 1))

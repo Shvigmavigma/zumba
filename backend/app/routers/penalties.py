@@ -1,11 +1,13 @@
 ﻿from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.exceptions import RequestValidationError
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.db import get_session
 from app.deps import MARSHALL_PLUS, get_current_user, require_admin, require_marshall_plus
-from app.models import Appeal, Penalty, PenaltyStatus, Race, RaceStatus, User
+from app.errors import CodedError
+from app.models import Appeal, Penalty, PenaltyStatus, PenaltyType, Race, RaceStatus, User
 from app.rate_limit import limiter
 from app.schemas import PenaltyCreate, PenaltyDetailRead, PenaltyRead
 from app.services import apply_sr_penalties, recalculate_all_ratings, recalculate_race_results, restore_sr_penalty
@@ -79,6 +81,20 @@ async def get_penalty(
     return data
 
 
+def set_penalty_type(payload: PenaltyCreate, race: Race) -> None:
+    """An iRacing race takes time penalties only; elsewhere a penalty costs both time and SR."""
+    if race.game == "iRacing":
+        if payload.time_penalty_ms <= 0 or payload.sr_penalty_value > 0:
+            raise CodedError(400, "iracing_time_penalty_only", "iRacing races take time penalties only")
+        payload.penalty_type = PenaltyType.time
+    else:
+        if payload.time_penalty_ms <= 0 or payload.sr_penalty_value <= 0:
+            message = "Value error, time_penalty_ms and sr_penalty_value must both be greater than zero"
+            raise RequestValidationError([{"type": "value_error", "loc": ("body",), "msg": message, "input": None}])
+        payload.penalty_type = PenaltyType.combined
+    payload.penalty_value = payload.time_penalty_ms
+
+
 @router.post("", response_model=PenaltyRead, status_code=status.HTTP_201_CREATED)
 @limiter.limit("3/minute")
 async def create_penalty(
@@ -91,6 +107,7 @@ async def create_penalty(
     target = await session.get(User, payload.target_id)
     if race is None or target is None:
         raise HTTPException(status_code=404, detail="Race or target user not found")
+    set_penalty_type(payload, race)
     penalty = Penalty(**payload.model_dump(), issuer_id=issuer.id, status=PenaltyStatus.active, is_applied=False)
     session.add(penalty)
     await session.flush()
