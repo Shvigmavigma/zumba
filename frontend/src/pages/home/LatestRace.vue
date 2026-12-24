@@ -33,7 +33,8 @@ const classWinners = computed(() => {
 })
 const podium = computed(() => {
   if (classWinners.value.length) return classWinners.value
-  const [first, second, third] = rows.value
+  // A disqualified car or one without a lap has a place in an iRacing file, but no podium.
+  const [first, second, third] = isIracingFile(race.value?.results) ? rows.value.filter((row) => iracingOutcome(row) === 'classified') : rows.value
   return [second, first, third].map((row, index) => (row ? { row, place: [2, 1, 3][index], label: `P${[2, 1, 3][index]}` } : null)).filter(Boolean)
 })
 const fastest = computed(() => bestLapOf(rows.value))

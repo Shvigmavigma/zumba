@@ -182,6 +182,15 @@ function penaltyNotes(row) {
 }
 
 @media (min-width: 761px) {
+  /* The drivers' laps keep their width: short of room, the table scrolls instead of printing them over each other. */
+  .timing__stints {
+    min-width: max-content;
+  }
+
+  .timing__driver-main:has(.timing__stints) {
+    min-width: min-content;
+  }
+
   @container timing (max-width: 800px) {
     .timing__table:not(.is-detailed) :is(th, td) {
       padding-inline: 9px;
@@ -293,6 +302,15 @@ function penaltyNotes(row) {
   font-size: 11px;
 }
 
+.timing__driver > :first-child {
+  flex: none;
+}
+
+/* The unfolded crew is listed driver by driver: the row of faces only takes the width from the numbers. */
+.timing__driver:has(.timing__stints) > :first-child {
+  display: none;
+}
+
 .timing__driver-main {
   display: grid;
   gap: 3px;
@@ -357,8 +375,10 @@ a.timing__name:hover {
   white-space: nowrap;
 }
 
+/* On its own line under the driver: beside the laps it squeezes the columns into each other. */
 .timing__stints .timing__unrated {
-  min-width: 132px;
+  grid-column: 1 / -1;
+  justify-self: start;
 }
 
 .timing__stints .timing__name {
@@ -462,6 +482,16 @@ a.timing__team:hover {
 
   .timing__car {
     min-width: 0;
+  }
+
+  .timing__stints {
+    grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+    gap: 4px 10px;
+  }
+
+  .timing__stints > .timing__name,
+  .timing__stints > span:not(.ui-num, .timing__unrated) {
+    white-space: normal;
   }
 
   .timing__result {
