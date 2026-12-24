@@ -22,7 +22,7 @@ from app.config import get_settings
 from app.database_backup import create_database_backup, restore_database_backup
 from app.db import SessionLocal, db_initialization_lock, engine, get_session, init_db
 from app.deps import as_utc, clear_expired_timeout, ensure_not_system_admin, ensure_user_role_change_allowed, get_current_user, is_system_admin, require_admin, require_moder_plus, require_pilot_plus, require_system_admin
-from app.models import RACE_GAMES, Appeal, Banner, Championship, ModerationHistory, Penalty, PilotMedal, PilotRoleBadge, Race, RaceFanVote, RaceRegistration, RaceStatus, Role, Setup, SteamBlacklistEntry, Team, TeamApplication, TeamCreationRequest, TeamLiveryArchive, TeamLiveryImage, TeamRaceRegistration, User, UserConsent, UserLivery, UserLiveryImage, UserStatus, default_game_ratings, utc_now
+from app.models import RACE_GAMES, Appeal, Banner, Championship, ModerationHistory, Penalty, PilotMedal, PilotRoleBadge, Race, RaceFanVote, RaceRegistration, RaceStatus, Role, Setup, SteamBlacklistEntry, Team, TeamApplication, TeamCreationRequest, TeamLiveryArchive, TeamLiveryImage, TeamRaceRegistration, User, UserConsent, UserLivery, UserLiveryImage, UserStatus, utc_now
 from app.pilot_roles import card_look_allowed, mark_roles_on_card
 from app.privacy import record_consent
 from app.routers.app_settings import load_runtime_settings
@@ -31,7 +31,7 @@ from app.rate_limit import limiter
 from app.seed import seed_defaults
 from app.schemas import AdminDangerDeleteRequest, ModerationHistoryRead, ModerationRejectRequest, PilotMedalAdminRead, PilotMedalAward, PilotRoleAssignmentUpdate, PilotRoleCreate, PilotRoleRead, PilotRoleUpdate, ProfileAnalyticsRead, RoleUpdate, SteamBlacklistEntryCreate, SteamBlacklistEntryRead, SteamBlacklistEntryUpdate, TimeoutRequest, UserAdminRead, UserAdminUpdate, UserLiveryCatalogRead, UserLiveryRead, UserModerationRead, UserPrivate, UserPublic, UserUpdate
 from app.security import hash_password, verify_password
-from app.services import record_rating_adjustments, pilot_result_rows, recalculate_all_ratings, result_rows, user_game_rating_state
+from app.services import SR_TARGET, clamp_sr, manual_adjustment_time, pilot_result_rows, recalculate_all_ratings, record_manual_adjustment, result_rows, set_user_game_rating, user_game_rating_state
 from app.team_livery_uploads import (
     create_team_livery_archives_export,
     remove_team_livery_archive_file,
@@ -1611,10 +1611,20 @@ async def update_user_profile(
         raise HTTPException(status_code=400, detail="Required profile fields cannot be null")
     await ensure_unique_user_fields(session, data, user.id)
 
+    # The admin form also sends the values it only shows: keep what really changes.
+    shown = {game: user_game_rating_state(user, game) for game in RACE_GAMES}
+    shown_sr = clamp_sr(float(user.sr))
+    main_game = RACE_GAMES[0]
     overall_rating = data.pop("rating", None)
     sr_value = data.pop("sr", None)
     game_ratings = data.pop("game_ratings", None)
-    previous_ratings = {game: user_game_rating_state(user, game)[0] for game in RACE_GAMES}
+    if game_ratings is None:
+        game_ratings = {} if overall_rating is None else {main_game: overall_rating}
+    new_ratings = {game: int(rating) for game, rating in game_ratings.items() if int(rating) != shown[game][0]}
+    new_sr = clamp_sr(float(sr_value)) if sr_value is not None and clamp_sr(float(sr_value)) != shown_sr else None
+    if requested_game_race_counts is None:
+        requested_game_race_counts = {} if requested_race_count is None else {main_game: requested_race_count}
+    new_race_counts = {game: int(count) for game, count in requested_game_race_counts.items() if int(count) != shown[game][1]}
 
     if requested_team_id is not None:
         team = await session.get(Team, requested_team_id)
@@ -1623,10 +1633,6 @@ async def update_user_profile(
 
     for field, value in data.items():
         setattr(user, field, value)
-    if overall_rating is not None:
-        user.rating = overall_rating
-    if sr_value is not None:
-        user.sr = sr_value
     if requested_role is not None:
         user.role = requested_role
     if requested_status is not None:
@@ -1637,8 +1643,6 @@ async def update_user_profile(
         user.steam_id = requested_steam_id
     if requested_password:
         user.password_hash = hash_password(requested_password)
-    if requested_race_count is not None:
-        user.rating_race_count = requested_race_count
     if requested_ban_end is not None or ban_end_provided:
         user.ban_end = requested_ban_end
     if requested_timeout_end is not None or timeout_end_provided:
@@ -1648,38 +1652,23 @@ async def update_user_profile(
     elif requested_status is not None and requested_status != UserStatus.timeout:
         user.timeout_start = None
         user.timeout_end = None
-    if (
-        game_ratings is not None
-        or requested_game_race_counts is not None
-        or overall_rating is not None
-        or requested_race_count is not None
-    ):
-        normalized_ratings = default_game_ratings()
-        existing_ratings = user.game_ratings if isinstance(user.game_ratings, dict) else {}
-        for game in RACE_GAMES:
-            existing = existing_ratings.get(game)
-            if isinstance(existing, dict):
-                normalized_ratings[game]["rating"] = int(existing.get("rating", normalized_ratings[game]["rating"]))
-                normalized_ratings[game]["race_count"] = max(0, int(existing.get("race_count", 0)))
-        if game_ratings is not None:
-            for game, rating in game_ratings.items():
-                normalized_ratings[game]["rating"] = int(rating)
-        elif overall_rating is not None:
-            normalized_ratings[RACE_GAMES[0]]["rating"] = int(overall_rating)
-        if requested_game_race_counts is not None:
-            for game, count in requested_game_race_counts.items():
-                normalized_ratings[game]["race_count"] = int(count)
-        elif requested_race_count is not None:
-            normalized_ratings[RACE_GAMES[0]]["race_count"] = int(requested_race_count)
-        user.game_ratings = normalized_ratings
-        user.rating = normalized_ratings[RACE_GAMES[0]]["rating"]
-        user.rating_race_count = normalized_ratings[RACE_GAMES[0]]["race_count"]
-        current_ratings = {game: int(normalized_ratings[game]["rating"]) for game in RACE_GAMES}
-        record_rating_adjustments(user, previous_ratings, current_ratings)
     user.pending_profile_changes = None
-    if rer_setting_changed:
+    if rer_setting_changed or new_ratings or new_sr is not None:
         await session.flush()
+        # A change is stored as a difference from what the recalculation gives,
+        # so bring the ratings to that point first.
         await recalculate_all_ratings(session)
+    if new_ratings or new_sr is not None:
+        changed_at = await manual_adjustment_time(session)
+        for game, rating in new_ratings.items():
+            current_rating, race_count = user_game_rating_state(user, game)
+            record_manual_adjustment(user, game, rating - current_rating, changed_at)
+            set_user_game_rating(user, game, rating, race_count)
+        if new_sr is not None:
+            record_manual_adjustment(user, SR_TARGET, round(new_sr - float(user.sr), 1), changed_at)
+            user.sr = new_sr
+    for game, count in new_race_counts.items():
+        set_user_game_rating(user, game, user_game_rating_state(user, game)[0], count)
     await session.commit()
     await session.refresh(user)
     team_name, team_abbreviation = await user_team_info(session, user)

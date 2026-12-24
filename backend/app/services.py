@@ -1,4 +1,7 @@
-from sqlalchemy import select
+from collections import deque
+from datetime import datetime, timezone
+
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import AppSetting, DEFAULT_RATING, DEFAULT_SR, MAX_RATING, MAX_SR, MIN_RATING, MIN_SR, RACE_GAMES, Penalty, PenaltyStatus, PenaltyType, Race, RaceStatus, User, default_game_ratings
@@ -14,6 +17,7 @@ SYSTEM_SETTINGS_KEY = "system_settings"
 DEFAULT_RATING_CHANGE_COEFFICIENT = 1.5
 RATING_ROW_KEYS = ("rating_old", "rating_new", "rating_delta", "rating_expected", "rating_score", "rating_k")
 SR_FINISH_BONUS = 0.3
+SR_TARGET = "SR"
 SR_BONUS_META_KEY = "sr_bonus"
 
 
@@ -64,22 +68,46 @@ def set_user_game_rating(user: User, game: str, rating: float, race_count: int) 
         user.rating_race_count = normalized_count
 
 
-def record_rating_adjustments(user: User, previous_ratings: dict[str, int], current_ratings: dict[str, int]) -> None:
-    raw_adjustments = user.rating_adjustments if isinstance(user.rating_adjustments, dict) else {}
-    adjustments = {
-        game: int(value)
-        for game, value in raw_adjustments.items()
-        if game in RACE_GAMES and isinstance(value, (int, float))
-    }
-    for game in RACE_GAMES:
-        delta = int(current_ratings.get(game, DEFAULT_RATING)) - int(previous_ratings.get(game, DEFAULT_RATING))
-        if delta:
-            next_value = adjustments.get(game, 0) + delta
-            if next_value:
-                adjustments[game] = next_value
-            else:
-                adjustments.pop(game, None)
-    user.rating_adjustments = adjustments
+def record_manual_adjustment(user: User, target: str, delta: float, at: datetime) -> None:
+    """Remember a rating changed by hand. ``target`` is a game code or SR_TARGET.
+
+    The change is kept as a dated difference, so a recalculation replays it
+    after the races that had already been run when it was made."""
+    if not delta:
+        return
+    entry = {"at": at.astimezone(timezone.utc).isoformat(), "target": target, "delta": delta}
+    user.manual_adjustments = [*(user.manual_adjustments or []), entry]
+
+
+async def manual_adjustment_time(session: AsyncSession) -> datetime:
+    """When a change made now happens in the replay: after every finished race,
+    including one that was closed before its scheduled start."""
+    last_start = await session.scalar(
+        select(func.max(Race.datetime_start)).where(Race.status == RaceStatus.finished, Race.results.is_not(None))
+    )
+    now = datetime.now(timezone.utc)
+    return max(now, last_start) if last_start is not None else now
+
+
+def pending_manual_adjustments(users: list[User], targets: tuple[str, ...]) -> deque[tuple[datetime, User, str, float]]:
+    pending = [
+        (datetime.fromisoformat(entry["at"]), user, entry["target"], entry["delta"])
+        for user in users
+        for entry in user.manual_adjustments or []
+        if entry["target"] in targets
+    ]
+    return deque(sorted(pending, key=lambda item: item[0]))
+
+
+def apply_manual_adjustments(pending: deque[tuple[datetime, User, str, float]], before: datetime | None = None) -> None:
+    """Apply the adjustments made before a race started, or all that are left."""
+    while pending and (before is None or pending[0][0] < before):
+        _, user, target, delta = pending.popleft()
+        if target == SR_TARGET:
+            user.sr = clamp_sr(float(user.sr) + delta)
+        else:
+            rating, race_count = user_game_rating_state(user, target)
+            set_user_game_rating(user, target, rating + delta, race_count)
 
 
 def reset_ratings_for_recalculation(user: User) -> None:
@@ -717,6 +745,8 @@ async def recalculate_all_ratings(session: AsyncSession) -> None:
         if user.exclude_from_rer:
             continue
         reset_ratings_for_recalculation(user)
+    # Excluded pilots keep their rating as it is: replaying a change on top of it would add it again.
+    pending = pending_manual_adjustments([user for user in users if not user.exclude_from_rer], RACE_GAMES)
 
     races = list(
         (
@@ -729,10 +759,12 @@ async def recalculate_all_ratings(session: AsyncSession) -> None:
     )
     rating_change_coefficient = await get_rating_change_coefficient(session)
     for race in races:
+        apply_manual_adjustments(pending, before=race.datetime_start)
         race.results = clear_rating_annotations(race.results)
         race.rating_applied = False
         await recalculate_race_results(session, race)
         await apply_race_rating(session, race, rating_change_coefficient)
+    apply_manual_adjustments(pending)
 
 
 def recalculate_results(results: dict | list | None, penalties: list[Penalty]) -> dict | list | None:
@@ -800,6 +832,7 @@ async def recalculate_all_sr(session: AsyncSession) -> None:
     users = list((await session.scalars(select(User))).all())
     for user in users:
         user.sr = DEFAULT_SR
+    pending = pending_manual_adjustments(users, (SR_TARGET,))
 
     penalties = list((await session.scalars(select(Penalty))).all())
     for penalty in penalties:
@@ -816,9 +849,11 @@ async def recalculate_all_sr(session: AsyncSession) -> None:
         ).all()
     )
     for race in races:
+        apply_manual_adjustments(pending, before=race.datetime_start)
         race.results = set_sr_bonus_meta(race.results, None)
         await recalculate_race_results(session, race)
         await apply_sr_penalties(session, race)
+    apply_manual_adjustments(pending)
 
 
 async def restore_race_sr_bonus(session: AsyncSession, race: Race) -> None:

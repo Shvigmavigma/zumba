@@ -34,6 +34,7 @@ import { isGifFile } from '../media'
 import { setLicenseTiers } from '../licenseSettings'
 import { DEFAULT_LICENSE_TIERS, formatPilotNumber, formatRating, licenseBadgeStyle, normalizeLicenseTiers, teamShortName } from '../pilotDisplay'
 import { fetchAllAdminUserMatches } from '../adminUserSearch'
+import { changedRatings } from '../ratingChanges'
 import { setSession, state } from '../store'
 import { activeTimeZone, dateTimeToIso, formatDateTime as formatDateTimeInZone, timeZoneLabel, toDateTimeInput } from '../timezone'
 import ZonedTimeNote from '../ui/ZonedTimeNote.vue'
@@ -1161,6 +1162,9 @@ function closeTimeoutDialog() {
   timeoutUntil.value = ''
 }
 
+// The ratings as the edit form showed them when it opened.
+let openedRatings = {}
+
 function openEditDialog(user) {
   if (user.is_system_admin && !canEditFullAccount.value) return
   editDialogUser.value = user
@@ -1183,7 +1187,6 @@ function openEditDialog(user) {
     discord: user.discord || '',
     games: user.games?.length ? [...user.games] : ['ACC'],
     sr: Number(user.sr ?? 5),
-    rating: Number(user.rating ?? 1000),
     rating_race_count: Number(user.rating_race_count ?? 0),
     game_rating_race_counts: Object.fromEntries(gameOptions(t).map((option) => [
       option.value,
@@ -1201,6 +1204,7 @@ function openEditDialog(user) {
     timeout_end: user.timeout_end ? toDateTimeInput(user.timeout_end, adminZone.value) : '',
     password: ''
   }
+  openedRatings = { sr: editForm.value.sr, game_ratings: { ...gameRatings } }
   editAvatarFile.value = null
 }
 
@@ -1249,9 +1253,7 @@ async function saveUserProfile() {
       avatar_color: editForm.value.avatar_color,
       show_pilot_roles: editForm.value.show_pilot_roles,
       exclude_from_rer: editForm.value.exclude_from_rer,
-      sr: Number(editForm.value.sr),
-      rating: Number(editForm.value.rating),
-      game_ratings: Object.fromEntries(Object.entries(editForm.value.game_ratings || {}).map(([game, rating]) => [game, Number(rating)]))
+      ...changedRatings(editForm.value, openedRatings)
     }
     if (canEditFullAccount.value) {
       Object.assign(body, {

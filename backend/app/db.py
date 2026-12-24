@@ -62,6 +62,7 @@ async def init_db() -> None:
         await conn.execute(text("UPDATE users SET rating_adjustments = '{}'::jsonb WHERE rating_adjustments IS NULL"))
         await conn.execute(text("ALTER TABLE users ALTER COLUMN rating_adjustments SET DEFAULT '{}'::jsonb"))
         await conn.execute(text("ALTER TABLE users ALTER COLUMN rating_adjustments SET NOT NULL"))
+        await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS manual_adjustments JSONB NOT NULL DEFAULT '[]'::jsonb"))
         await conn.execute(text("ALTER TABLE pilot_role_badges ADD COLUMN IF NOT EXISTS display_mode VARCHAR(20) DEFAULT 'text'"))
         await conn.execute(text("ALTER TABLE pilot_role_badges ADD COLUMN IF NOT EXISTS border_color VARCHAR(7) DEFAULT '#2563eb'"))
         await conn.execute(text("ALTER TABLE pilot_role_badges ADD COLUMN IF NOT EXISTS game VARCHAR(20)"))
