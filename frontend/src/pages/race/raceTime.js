@@ -43,3 +43,11 @@ export function timeLabel(value) {
   const ms = validTimeMs(value)
   return ms === null ? '-' : formatDuration(ms)
 }
+
+/** An endurance time: 2:20:48.000 from an hour up, as timeLabel() below it. */
+export function longTimeLabel(value) {
+  const ms = validTimeMs(value)
+  if (ms === null || ms < 3600000) return timeLabel(ms)
+  const total = Math.round(ms)
+  return `${Math.floor(total / 3600000)}:${formatDuration(total % 3600000).padStart(9, '0')}`
+}

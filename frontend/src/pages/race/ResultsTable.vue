@@ -78,7 +78,7 @@ function penaltyNotes(row) {
                 <span class="timing__name-line">
                   <RouterLink v-if="row.pilotId" class="timing__name rank-name" :data-rank="rankOfRow(row)" :to="`/pilots/${row.pilotId}`">{{ row.name }}</RouterLink>
                   <strong v-else class="timing__name">{{ row.name }}</strong>
-                  <LicenseBadge v-if="!row.isCrew" :rating="row.ratingValue" />
+                  <LicenseBadge v-if="!row.isCrew && !row.isGuest" :rating="row.ratingValue" />
                   <PilotRoles :roles="row.roles" />
                   <span v-if="row.unrated" class="timing__unrated">{{ row.unrated }}</span>
                 </span>
@@ -86,9 +86,9 @@ function penaltyNotes(row) {
                   <span v-if="row.subtitle">{{ row.subtitle }}</span>
                   <span v-if="row.carNote && !detailed">{{ row.carNote }}</span>
                   <CrewDriverList v-if="row.drivers.length && !(detailed && row.hasStints)" :drivers="row.drivers" />
-                  <span v-if="!row.isCrew" class="ui-num">RER {{ row.rating }}</span>
+                  <span v-if="!row.isCrew && !row.isGuest" class="ui-num">RER {{ row.rating }}</span>
                   <RouterLink v-if="row.teamId" class="timing__team" :to="teamHref(row.teamId)">{{ row.team }}</RouterLink>
-                  <span v-else-if="!row.isCrew" class="timing__team">{{ row.team }}</span>
+                  <span v-else-if="!row.isCrew && !row.isGuest" class="timing__team">{{ row.team }}</span>
                 </span>
                 <span v-if="detailed && row.hasStints" class="timing__stints">
                   <template v-for="driver in row.drivers" :key="driver.key">
@@ -351,6 +351,14 @@ a.timing__name:hover {
   gap: 3px 16px;
   color: var(--c-text-2);
   font-size: 12.5px;
+}
+
+.timing__stints > :not(.timing__unrated) {
+  white-space: nowrap;
+}
+
+.timing__stints .timing__unrated {
+  min-width: 132px;
 }
 
 .timing__stints .timing__name {

@@ -19,6 +19,7 @@ import {
   resultBestLapMs,
   resultFinishMs,
   resultQualificationBestLapMs,
+  longTimeLabel,
   timeLabel,
   validTimeMs
 } from './raceFormat'
@@ -258,7 +259,8 @@ export function useRaceResults({ race, participants, penalties, raceAssets, resu
         ...(isIracing.value ? {
           laps: lapsText(t, state.locale, Number(driver.laps) || 0),
           bestLap: timeLabel(driver.best_lap_ms),
-          unrated: unratedLabel(driver)
+          // A whole car outside the rating says so once, by its name.
+          unrated: row.unrated_reason ? '' : unratedLabel(driver)
         } : {})
       }
     })
@@ -335,6 +337,11 @@ export function useRaceResults({ race, participants, penalties, raceAssets, resu
     }, null)
   }
 
+  /** iRacing gives only gaps: most race times are worked out from the average lap, and say so. */
+  function iracingTime(row, value) {
+    return row.time_estimated && validTimeMs(value) ? `≈ ${longTimeLabel(value)}` : longTimeLabel(value)
+  }
+
   /**
    * What differs in a row of an iRacing file: a car that did not finish on the
    * leader's lap shows laps instead of a time, and the car stands by the name.
@@ -342,7 +349,7 @@ export function useRaceResults({ race, participants, penalties, raceAssets, resu
   function iracingView(row) {
     if (!isIracing.value) return {}
     const outcome = iracingOutcome(row)
-    const view = { carNote: row.car_model || '', unrated: unratedLabel(row), hasStints: isCrewRow(row) && Boolean(row.drivers?.length) }
+    const view = { carNote: row.car_model || '', unrated: unratedLabel(row), isGuest: !isCrewRow(row) && !resultPilotId(row), hasStints: isCrewRow(row) && outcome !== 'missing' }
     if (resultsTab.value === 'qualification') return view
     if (outcome !== 'classified') {
       const label = outcome === 'dq' ? 'DQ' : t(`iracing.results.${outcome}`)
@@ -352,8 +359,7 @@ export function useRaceResults({ race, participants, penalties, raceAssets, resu
       const laps = lapsText(t, state.locale, row.lap_count)
       return { ...view, finish: '-', adjusted: laps, mainTime: laps, gap: `+${lapsText(t, state.locale, row.laps_down)}` }
     }
-    const about = (value) => (row.time_estimated && validTimeMs(value) ? `≈ ${timeLabel(value)}` : timeLabel(value))
-    return { ...view, finish: about(row.finish_ms), adjusted: about(resultFinishMs(row)), mainTime: about(resultFinishMs(row)) }
+    return { ...view, finish: iracingTime(row, row.finish_ms), adjusted: iracingTime(row, resultFinishMs(row)), mainTime: iracingTime(row, resultFinishMs(row)) }
   }
 
   function viewRow(row, index, fastestMs) {
@@ -414,7 +420,7 @@ export function useRaceResults({ race, participants, penalties, raceAssets, resu
       name: resultPilotName(row),
       firstName: pilotFirstName(resultPilotName(row), participantById(row.user_id), row),
       surname: pilotSurname(resultPilotName(row), participantById(row.user_id), row),
-      time: resultTimeLabel(row, resultFinishMs(row)),
+      time: isIracing.value ? iracingTime(row, resultFinishMs(row)) : resultTimeLabel(row, resultFinishMs(row)),
       pilotId: resultPilotId(row)
     }
   }

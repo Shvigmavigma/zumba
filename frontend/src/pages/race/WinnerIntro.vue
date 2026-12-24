@@ -60,7 +60,8 @@ function startPixels() {
   if (!canvas || !context || !box?.width || !box?.height) return
   // An odd count, so one block sits right on the middle.
   const cols = Math.ceil(box.width / PIXEL_BLOCK) | 1
-  const rows = Math.ceil(box.height / PIXEL_BLOCK) | 1
+  // A few to spare: the header still grows a little as its text settles.
+  const rows = (Math.ceil(box.height / PIXEL_BLOCK) + 6) | 1
   canvas.width = cols
   canvas.height = rows
   canvas.style.width = `${cols * PIXEL_BLOCK}px`
@@ -107,7 +108,7 @@ onBeforeUnmount(() => {
       </filter>
     </svg>
     <canvas ref="pixels" class="intro__pixels"></canvas>
-    <div v-for="wall in walls" :key="wall.key" class="intro__wall" :class="`intro__wall--${wall.key}`" :style="{ '--scale': wall.scale }">
+    <div v-for="wall in walls" :key="wall.key" class="intro__wall" :class="[`intro__wall--${wall.key}`, { 'is-classes': winners.length }]" :style="{ '--scale': wall.scale }">
       <div v-for="row in wall.rows" :key="row.id" class="intro__row" :style="{ '--dir': row.dir, '--far': row.far }">
         <div class="intro__track">
           <span v-for="item in row.words" :key="item.id" class="intro__word" :class="`is-${item.look}`">
@@ -177,6 +178,11 @@ onBeforeUnmount(() => {
   text-transform: uppercase;
   white-space: nowrap;
   animation: intro-wall-out var(--clear-ms) ease-in var(--clear-at) forwards;
+}
+
+/* A tile per class makes a phone's header taller than its screen: the winners stay in sight. */
+.intro__wall.is-classes {
+  top: min(50%, 42svh);
 }
 
 .intro__row {

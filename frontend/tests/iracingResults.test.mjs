@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { classifiedByClass, iracingOutcome, isIracingFile } from '../src/pages/race/raceClassification.js'
+import { longTimeLabel } from '../src/pages/race/raceTime.js'
 
 const row = (user_id, class_id, position, extra) => ({ user_id, class_id, position, lap_count: 80, laps_down: 0, gap_ms: 0, adjusted_finish_ms: 1000, ...extra })
 
@@ -25,6 +26,13 @@ test('without a pilot outside the rating the class counts from its new leader', 
   assert.deepEqual(classifiedByClass(rows).map((item) => [item.user_id, item.position, item.laps_down, item.gap_ms]), [
     [2, 1, 0, 0], [3, 2, 0, 300], [4, 3, 2, null], [5, 4, null, null], [6, 1, 0, 0]
   ])
+})
+
+test('a race longer than an hour shows its hours', () => {
+  assert.equal(longTimeLabel(8448000), '2:20:48.000')
+  assert.equal(longTimeLabel(3600000), '1:00:00.000')
+  assert.equal(longTimeLabel(3599999), '59:59.999')
+  assert.equal(longTimeLabel(null), '-')
 })
 
 test('an outcome comes from the status, the disqualification and the laps', () => {

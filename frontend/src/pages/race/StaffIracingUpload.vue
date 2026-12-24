@@ -2,14 +2,14 @@
 // Staff: results of an iRacing race from the JSON file of the session. The
 // file is previewed first; drivers and cars the site does not know are settled
 // by hand, and only then the results are stored.
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { AlertTriangle, Check, FileJson, LoaderCircle, Save } from 'lucide-vue-next'
 import { api } from '../../api'
 import { lapsText } from '../../iracing'
 import { state } from '../../store'
 import SegmentedControl from '../../ui/SegmentedControl.vue'
-import { formatDuration, personName, timeLabel } from './raceFormat'
+import { formatDuration, longTimeLabel, personName, timeLabel } from './raceFormat'
 import { LEAVE_OUT, crewQuestions, linksPayload, previewGap, refusedDriver, unknownDrivers } from './iracingUpload'
 
 const props = defineProps({
@@ -20,6 +20,8 @@ const emit = defineEmits(['updated'])
 const { t, te } = useI18n()
 
 const PHONE_ROWS = 8
+/** The backend takes 20 previews a minute: answers given faster than this share one. */
+const PREVIEW_EVERY_MS = 3500
 
 const file = ref(null)
 const preview = ref(null)
@@ -39,6 +41,8 @@ const search = ref('')
 const onlyUnknown = ref(false)
 const showAll = ref(false)
 let requestId = 0
+let lastPreviewAt = 0
+let previewTimer = 0
 
 const hasResults = computed(() => {
   const stored = props.race.results
@@ -47,6 +51,7 @@ const hasResults = computed(() => {
 const rows = computed(() => preview.value?.rows || [])
 const driverCount = computed(() => rows.value.reduce((count, row) => count + row.drivers.length, 0))
 const crewRows = computed(() => crewQuestions(preview.value, crewAnswers.value))
+const openDrivers = computed(() => drivers.value.filter((driver) => driverState(driver) === 'open').length)
 const openCount = computed(() => drivers.value.filter((driver) => driverState(driver) !== 'done').length + crewRows.value.filter((item) => !item.answered).length)
 const crewNames = computed(() => new Map((preview.value?.crew_candidates || []).map((crew) => [crew.crew_id, crew.name])))
 const eventLine = computed(() => [preview.value?.track, preview.value?.track_config].filter(Boolean).join(', '))
@@ -123,7 +128,7 @@ function gapLabel(row) {
   if (gap.kind === 'dq') return 'DQ'
   if (gap.kind === 'noLaps') return t('iracing.results.noLaps')
   if (gap.kind === 'laps') return `+${lapsText(t, state.locale, gap.laps)}`
-  return gap.kind === 'time' ? timeLabel(gap.ms) : `+${formatDuration(gap.ms)}`
+  return gap.kind === 'time' ? longTimeLabel(gap.ms) : `+${formatDuration(gap.ms)}`
 }
 
 function requestBody() {
@@ -135,6 +140,7 @@ function requestBody() {
 
 function reset() {
   requestId += 1
+  window.clearTimeout(previewTimer)
   preview.value = null
   drivers.value = []
   candidates.value = []
@@ -169,8 +175,17 @@ function markRefused(err) {
   return true
 }
 
+/** Previews the answers so far, soon but not more often than allowed. */
+function refreshPreview() {
+  requestId += 1
+  reading.value = true
+  window.clearTimeout(previewTimer)
+  previewTimer = window.setTimeout(loadPreview, Math.max(400, lastPreviewAt + PREVIEW_EVERY_MS - Date.now()))
+}
+
 async function loadPreview() {
   const current = ++requestId
+  lastPreviewAt = Date.now()
   reading.value = true
   error.value = ''
   try {
@@ -184,7 +199,7 @@ async function loadPreview() {
   } catch (err) {
     if (current !== requestId) return
     // The other answers are still good: they are previewed without the refused one.
-    if (markRefused(err)) return loadPreview()
+    if (markRefused(err)) return refreshPreview()
     error.value = err.message
   } finally {
     if (current === requestId) reading.value = false
@@ -195,12 +210,18 @@ function answerPilot(driver, answer) {
   const { [driver.custId]: _, ...others } = refused.value
   refused.value = others
   pilotAnswers.value = { ...pilotAnswers.value, [driver.custId]: answer }
-  loadPreview()
+  refreshPreview()
+}
+
+/** Everyone still unanswered is a guest: open races can have dozens of them. */
+function leaveOutRest() {
+  const rest = drivers.value.filter((driver) => driverState(driver) === 'open').map((driver) => [driver.custId, LEAVE_OUT])
+  pilotAnswers.value = { ...pilotAnswers.value, ...Object.fromEntries(rest) }
 }
 
 function answerCrew(row, answer) {
   crewAnswers.value = { ...crewAnswers.value, [row.row_id]: answer }
-  loadPreview()
+  refreshPreview()
 }
 
 async function save() {
@@ -218,6 +239,8 @@ async function save() {
     saving.value = false
   }
 }
+
+onBeforeUnmount(() => window.clearTimeout(previewTimer))
 </script>
 
 <template>
@@ -277,6 +300,10 @@ async function save() {
           <p v-else-if="pilotAnswers[driver.custId] === LEAVE_OUT" class="up__answer">{{ t('iracing.upload.noProfileNote') }}</p>
           <p v-else-if="pilotAnswers[driver.custId]" class="up__answer">{{ t('iracing.upload.linkNote', { id: driver.custId }) }}</p>
         </div>
+      </div>
+
+      <div v-if="openDrivers > 1" class="staff-actions">
+        <button class="ui-btn ui-btn--outline" type="button" :disabled="saving" @click="leaveOutRest">{{ t('iracing.upload.leaveOutRest', { count: openDrivers }) }}</button>
       </div>
 
       <div v-if="crewRows.length" class="up__part">
@@ -340,6 +367,9 @@ async function save() {
       </div>
 
       <p v-if="error" class="ui-alert" role="alert"><AlertTriangle :size="18" />{{ error }}</p>
+      <div v-if="error" class="staff-actions">
+        <button class="ui-btn ui-btn--outline" type="button" :disabled="reading || saving" @click="loadPreview">{{ t('iracing.upload.retry') }}</button>
+      </div>
       <div class="up__foot">
         <span role="status">{{ openCount ? t('iracing.upload.left', { count: openCount }) : t('iracing.upload.ready') }}</span>
         <button class="ui-btn ui-btn--primary" type="button" :disabled="Boolean(openCount) || reading || saving || pending" @click="save">

@@ -52,7 +52,7 @@ const CEREMONY_DELAY = [320, 160, 0]
           <RouterLink v-if="row.pilotId" class="step__name rank-name" :data-rank="rankOfRow(row)" :to="`/pilots/${row.pilotId}`">{{ row.name }}</RouterLink>
           <strong v-else class="step__name">{{ row.name }}</strong>
           <span class="step__badges">
-            <LicenseBadge v-if="!row.isCrew" :rating="row.ratingValue" />
+            <LicenseBadge v-if="!row.isCrew && !row.isGuest" :rating="row.ratingValue" />
             <PilotRoles :roles="row.roles" />
           </span>
           <span class="step__sub">{{ [row.subtitle, row.carNote].filter(Boolean).join(' · ') }}</span>
