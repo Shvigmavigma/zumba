@@ -682,6 +682,18 @@ def validate_event_format(is_team_event: bool | None, is_crew_event: bool | None
         raise ValueError("Set the maximum number of pilots in a crew")
 
 
+class RaceAssetClass(BaseModel):
+    name: str = Field(min_length=1, max_length=50)
+    cars: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def normalize_items(self):
+        self.name = self.name.strip()
+        seen: set[str] = set()
+        self.cars = [car for car in (item.strip() for item in self.cars) if car and not (car.lower() in seen or seen.add(car.lower()))]
+        return self
+
+
 class RaceBase(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     description: str
@@ -705,6 +717,8 @@ class RaceBase(BaseModel):
     track_id: str | None = Field(default=None, max_length=80)
     mods_pack: list[str] = Field(default_factory=list)
     allowed_cars: list[str] = Field(default_factory=list)
+    # Two or more make the race multiclass (Assetto Corsa only); car_class and allowed_cars then follow from them.
+    car_classes: list[RaceAssetClass] = Field(default_factory=list, max_length=8)
     weather_chances: WeatherChances = Field(default_factory=WeatherChances)
     track_temperature: float | None = Field(default=None, ge=-50, le=80)
     game: GameCode = "ACC"
@@ -724,18 +738,6 @@ class RaceBase(BaseModel):
 
 class RaceCreate(RaceBase):
     pass
-
-
-class RaceAssetClass(BaseModel):
-    name: str = Field(min_length=1, max_length=50)
-    cars: list[str] = Field(default_factory=list)
-
-    @model_validator(mode="after")
-    def normalize_items(self):
-        self.name = self.name.strip()
-        seen: set[str] = set()
-        self.cars = [car for car in (item.strip() for item in self.cars) if car and not (car.lower() in seen or seen.add(car.lower()))]
-        return self
 
 
 class TrackImageCrop(BaseModel):
@@ -890,6 +892,7 @@ class RaceUpdate(BaseModel):
     track_id: str | None = Field(default=None, max_length=80)
     mods_pack: list[str] | None = None
     allowed_cars: list[str] | None = None
+    car_classes: list[RaceAssetClass] | None = Field(default=None, max_length=8)
     weather_chances: WeatherChances | None = None
     track_temperature: float | None = Field(default=None, ge=-50, le=80)
     status: RaceStatus | None = None
@@ -980,6 +983,7 @@ class RaceManageRead(BaseModel):
     max_pilots: int
     registered_count: int
     car_class: str
+    car_classes: list[RaceAssetClass] = Field(default_factory=list)
     track: str
     track_id: str | None = None
     weather_chances: WeatherChances = Field(default_factory=WeatherChances)

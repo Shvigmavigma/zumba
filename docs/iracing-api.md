@@ -313,7 +313,7 @@
 
 ### Последние заезды в профиле
 
-В `recent_results[]` из `GET /users/{id}/analytics` есть `class_name` (строка или `null`, у других игр `null`) и `is_multiclass` (`true`, если в гонке больше одного класса). `position` там это место в классе.
+В `recent_results[]` из `GET /users/{id}/analytics` есть `class_name` (строка или `null`; заполнен у импорта iRacing и у [мультикласса AC](ac-multiclass-api.md)) и `is_multiclass` (`true`, если в гонке больше одного класса). `position` там это место в классе.
 
 ### iRating и лицензия в профиле
 
