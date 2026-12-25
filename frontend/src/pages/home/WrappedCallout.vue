@@ -69,8 +69,10 @@ strong { font: 700 clamp(20px, 2.3cqw, 34px)/1.1 var(--font-display); letter-spa
   .cut .face { animation: out 1s .15s cubic-bezier(.2,.75,.2,1) backwards; }
 }
 @media (prefers-reduced-motion: reduce) { .cut { transition: none; } }
-@keyframes in { from { transform: translateX(90cqw) skewX(-25deg); } }
-@keyframes out { from { transform: skewX(25deg) translateX(-90cqw); } }
+/* `translate`, not `transform`: the hover transition owns that one, and starting it
+   mid-entrance froze the stripe halfway and then snapped it into place. */
+@keyframes in { from { translate: 90cqw; } }
+@keyframes out { from { translate: -90cqw; } }
 @container (max-width: 860px) { .go { display: none; } }
 @container (max-width: 620px) {
   .face { flex-direction: column; align-items: start; justify-content: center; gap: 10px; }
