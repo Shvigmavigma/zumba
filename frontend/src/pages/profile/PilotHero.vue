@@ -17,12 +17,14 @@ import RankScene from '../../ui/rank/RankScene.vue'
 import EnduranceBackdrop from '../../ui/rank/EnduranceBackdrop.vue'
 import SeasonChampionBackdrop from '../../ui/rank/SeasonChampionBackdrop.vue'
 import PilotRoles from '../../components/PilotRoles.vue'
+import IracingStrip from './IracingStrip.vue'
 import MedalShelf from './MedalShelf.vue'
 import RankStrip from './RankStrip.vue'
 import UserAvatar from '../../components/UserAvatar.vue'
 import { countryCode } from '../../countries'
 import { countryLabel, roleLabel } from '../../i18nLabels'
-import { DEFAULT_LICENSE_TIERS, formatPilotNumber, pilotName, teamHref, teamShortName } from '../../pilotDisplay'
+import { DEFAULT_LICENSE_TIERS, formatPilotNumber, pilotName, ratingRaceCountForGame, teamHref, teamShortName } from '../../pilotDisplay'
+import { IRACING_GAME } from '../../iracing'
 import { isRerExcluded, overallRank } from '../../ranks'
 import { ENDURANCE_FINISH, pilotTitle } from '../../pilotTitle'
 import { formatShortDate } from '../../timezone'
@@ -30,7 +32,10 @@ import { formatShortDate } from '../../timezone'
 const props = defineProps({
   pilot: { type: Object, required: true },
   tiers: { type: Array, default: () => DEFAULT_LICENSE_TIERS },
-  own: { type: Boolean, default: false }
+  own: { type: Boolean, default: false },
+  /** The pilot's iRacing licence and iRating: null before the first race, undefined for no strip. */
+  iracing: { type: Object, default: undefined },
+  iracingPending: { type: Boolean, default: false }
 })
 defineEmits(['open-avatar'])
 
@@ -91,7 +96,11 @@ const titleCopy = computed(() => (endurance.value ? 'profilePage.enduranceTitle'
           <li><span class="hero__since"><CalendarDays :size="14" />{{ t('profilePage.since', { date: formatShortDate(pilot.created_at) }) }}</span></li>
         </ul>
         <p v-if="excluded" class="hero__excluded"><CircleOff :size="15" /><b>{{ t('common.rerExcluded') }}</b>{{ t('profilePage.rerExcludedNote') }}</p>
-        <RankStrip v-else :rank="rank" :tiers="tiers" />
+        <div v-if="!excluded || iracing !== undefined || iracingPending" class="hero__ratings">
+          <RankStrip v-if="!excluded" :rank="rank" :tiers="tiers" />
+          <IracingStrip v-if="iracing !== undefined" :stats="iracing" />
+          <span v-else-if="iracingPending" class="ui-skeleton" :class="{ 'has-line': ratingRaceCountForGame(pilot, IRACING_GAME) > 1 }" aria-hidden="true"></span>
+        </div>
         <div v-if="$slots.actions" class="hero__actions"><slot name="actions" /></div>
       </div>
     </div>
@@ -121,7 +130,8 @@ const titleCopy = computed(() => (endurance.value ? 'profilePage.enduranceTitle'
   --scene-cy: 50%;
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  /* A long row of medals wraps instead of squeezing the name. */
+  grid-template-columns: minmax(0, 1fr) fit-content(40%);
   align-items: center;
   gap: 24px 32px;
   padding: clamp(20px, 3vw, 36px);
@@ -279,6 +289,7 @@ const titleCopy = computed(() => (endurance.value ? 'profilePage.enduranceTitle'
 
 .hero__text {
   display: grid;
+  flex: 1 1 auto;
   gap: 8px;
   min-width: 0;
 }
@@ -365,6 +376,26 @@ a.hero__chip:hover {
   font-size: 13px;
 }
 
+/* Side by side while both fit; next to a row of medals or on a phone one under the other. */
+.hero__ratings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  margin-top: 4px;
+}
+
+.hero__ratings > * {
+  flex: 1 1 390px;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 520px;
+  min-height: 96px;
+}
+
+.hero__ratings > .ui-skeleton {
+  border-radius: var(--r-lg);
+}
+
 .hero__medals {
   position: relative;
   z-index: 3;
@@ -402,8 +433,20 @@ a.hero__chip:hover {
 
   .hero__identity {
     flex-direction: column;
-    align-items: flex-start;
+    align-items: stretch;
   }
 
+  .hero__avatar {
+    align-self: flex-start;
+  }
+
+  .hero__ratings > * {
+    flex-basis: 100%;
+  }
+
+  /* IracingStrip puts its line on a row of its own here. */
+  .hero__ratings > .has-line {
+    min-height: 146px;
+  }
 }
 </style>

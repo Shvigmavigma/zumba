@@ -1,7 +1,7 @@
 <script setup>
 // Shared pilot profile: hero, then Overview (licences + details) and
 // Statistics tabs. The own-profile page adds actions, alerts and an Account tab.
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { BarChart3, LayoutGrid, UserCog } from 'lucide-vue-next'
 import AvatarViewer from '../../components/AvatarViewer.vue'
@@ -11,8 +11,9 @@ import ProfileAnalytics from '../../components/ProfileAnalytics.vue'
 import SegmentedControl from '../../ui/SegmentedControl.vue'
 import PilotHero from './PilotHero.vue'
 import { countryLabel, gameLabel, roleLabel, statusLabel } from '../../i18nLabels'
-import { DEFAULT_LICENSE_TIERS, ratedGames, ratingForGame, ratingLicenseTier } from '../../pilotDisplay'
+import { DEFAULT_LICENSE_TIERS, ratedGames, ratingForGame, ratingLicenseTier, ratingRaceCountForGame } from '../../pilotDisplay'
 import { isRerExcluded } from '../../ranks'
+import { IRACING_GAME } from '../../iracing'
 import { state } from '../../store'
 import { formatShortDate } from '../../timezone'
 import WrappedLink from '../wrapped/WrappedLink.vue'
@@ -31,6 +32,9 @@ const { t } = useI18n()
 const tab = ref('overview')
 const storied = computed(() => hasStory(props.pilot.id))
 const avatarOpen = ref(false)
+// undefined while loading, null when it could not be loaded
+const analytics = ref()
+watch(() => props.pilot.id, () => { analytics.value = undefined })
 
 const tabs = computed(() => [
   { value: 'overview', label: t('profilePage.tabs.overview'), icon: LayoutGrid },
@@ -46,6 +50,11 @@ const licences = computed(() => licenceGames.value.map((game) => {
   const rating = ratingForGame(props.pilot, game)
   return { game, rating, tier: ratingLicenseTier(rating, props.tiers) }
 }))
+// Without the field (an older backend) there is nothing to show; before the first race only the owner sees why.
+const iracing = computed(() => analytics.value?.iracing)
+const showIracing = computed(() => iracing.value !== undefined && props.pilot.games?.includes(IRACING_GAME) && (props.own || iracing.value !== null))
+// Keeps the strip's place, so the buttons below do not move when it comes.
+const iracingPending = computed(() => analytics.value === undefined && props.pilot.games?.includes(IRACING_GAME) && (props.own || ratingRaceCountForGame(props.pilot, IRACING_GAME) > 0))
 const details = computed(() => [
   { label: t('fields.team'), value: props.pilot.team_name || t('profilePage.about.noTeam') },
   { label: t('fields.country'), value: countryLabel(t, props.pilot.country) },
@@ -61,7 +70,7 @@ const details = computed(() => [
 
 <template>
   <div class="profile">
-    <PilotHero :pilot="pilot" :tiers="tiers" :own="own" @open-avatar="avatarOpen = true">
+    <PilotHero :pilot="pilot" :tiers="tiers" :own="own" :iracing="showIracing ? iracing : undefined" :iracing-pending="iracingPending" @open-avatar="avatarOpen = true">
       <template v-if="storied || $slots.actions" #actions>
         <WrappedLink v-if="storied" :id="pilot.id" class="ui-btn ui-btn--primary ui-btn--sm">BMRL Wrapped {{ wrappedYear }}</WrappedLink>
         <slot name="actions" />
@@ -103,7 +112,7 @@ const details = computed(() => [
     </div>
 
     <div v-show="tab === 'stats'" class="profile__panel" :class="{ 'is-active': tab === 'stats' }">
-      <ProfileAnalytics :user-id="pilot.id" :favorite-car="pilot.favorite_car" :user="pilot" />
+      <ProfileAnalytics :user-id="pilot.id" :favorite-car="pilot.favorite_car" :user="pilot" @loaded="analytics = $event" />
     </div>
 
     <div v-if="own" v-show="tab === 'account'" class="profile__panel" :class="{ 'is-active': tab === 'account' }">
