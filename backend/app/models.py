@@ -180,6 +180,8 @@ class User(Base):
     manual_adjustments: Mapped[list] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
     discord: Mapped[str | None] = mapped_column(String(100))
     steam_id: Mapped[str] = mapped_column(String(50), unique=True, index=True)
+    # The confirmed iRacing Customer ID; a requested one waits in pending_profile_changes.
+    iracing_id: Mapped[str | None] = mapped_column(String(20), unique=True, index=True)
     role: Mapped[Role] = enum_column(Role)
     status: Mapped[UserStatus] = enum_column(UserStatus)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)

@@ -53,6 +53,8 @@ async def init_db() -> None:
         await conn.execute(text("ALTER TABLE users ALTER COLUMN show_pilot_roles SET DEFAULT TRUE"))
         await conn.execute(text("ALTER TABLE users ALTER COLUMN show_pilot_roles SET NOT NULL"))
         await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS card_look VARCHAR(20)"))
+        await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS iracing_id VARCHAR(20)"))
+        await conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_iracing_id ON users (iracing_id)"))
         await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS exclude_from_rer BOOLEAN DEFAULT FALSE"))
         await conn.execute(text("UPDATE users SET exclude_from_rer = FALSE WHERE exclude_from_rer IS NULL"))
         await conn.execute(text("UPDATE users SET exclude_from_rer = TRUE WHERE login = :admin_login"), {"admin_login": settings.admin_login})

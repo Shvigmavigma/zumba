@@ -24,7 +24,8 @@ from app.rate_limit import limiter
 from app.schemas import FanVoteCast, FanVoteConfigRead, FanVoteConfigUpdate, FanVoteRead, FanVoteSetup
 from app.schemas import validate_event_format
 from app.schemas import AccResultsUpload, AcsmResultsUpload, ManualCrewResultsUpload, ManualResultRow, ManualResultsUpload, RaceCreate, RaceManageRead, RaceRead, RaceRegisterRequest, RaceUpdate, ResultsUpload, TeamRaceRegisterRequest
-from app.services import apply_sr_penalties, pilot_result_rows, recalculate_all_ratings, recalculate_race_results, restore_race_sr_bonus, restore_sr_penalty, result_rows
+from app.iracing_ids import ensure_can_enter_race
+from app.services import apply_sr_penalties, is_unrated, pilot_result_rows, recalculate_all_ratings, recalculate_race_results, restore_race_sr_bonus, restore_sr_penalty, result_rows
 from app.ac_entrylist import EntryListError, render_entry_list
 from app.crews import accepted_members, active_seats, competing_crews_clause, crew_competes, crew_display_names, crew_driver_payload, load_event_crews, load_race_crews, race_crew_event
 from app.crew_results import (
@@ -269,7 +270,7 @@ def normalize_fan_vote_options(value) -> list[int]:
 
 
 def race_result_user_ids(race: Race) -> set[int]:
-    return {int(row["user_id"]) for row in pilot_result_rows(race.results) if row.get("user_id") is not None and row.get("status") != "missing"}
+    return {int(row["user_id"]) for row in pilot_result_rows(race.results) if row.get("user_id") is not None and not is_unrated(row)}
 
 
 async def build_fan_vote_payload(session: AsyncSession, race: Race, current_user: User | None) -> FanVoteRead:
@@ -1161,8 +1162,20 @@ async def get_manual_result_pilots(session: AsyncSession, user_ids: set[int]) ->
     return {user.id: manual_result_pilot_data(user, team_name, team_abbreviation) for user, team_name, team_abbreviation in rows}
 
 
-def storable_results(results: dict) -> dict:
-    return jsonable_encoder(results)
+# A number of 64 bits is the most a JSON response can carry: one beyond it would break every list with the race.
+MAX_RESULT_NUMBER = 2**63
+
+
+def storable_results(results: dict | list) -> dict | list:
+    encoded = jsonable_encoder(results)
+    queue = [encoded]
+    while queue:
+        value = queue.pop()
+        if isinstance(value, (dict, list)):
+            queue.extend(value.values() if isinstance(value, dict) else value)
+        elif isinstance(value, (int, float)) and not abs(value) < MAX_RESULT_NUMBER:
+            raise HTTPException(status_code=400, detail="A number in the results is out of range")
+    return encoded
 
 
 MANUAL_ROW_TIMING_FIELDS = ("best_sectors_ms", "valid_laps", "qualification_best_sectors_ms", "qualification_valid_laps", "laps_annulled")
@@ -1771,6 +1784,8 @@ async def update_race(
         await restore_race_sr_bonus(session, race)
     for field, value in data.items():
         setattr(race, field, value)
+    if requested_results is not None:
+        race.results = storable_results(race.results)
     if schedule_changed and requested_status is None:
         update_time_based_status(race)
     if race.status == RaceStatus.finished:
@@ -2004,6 +2019,7 @@ async def register_for_race(
         raise HTTPException(status_code=400, detail="Use team registration for this race")
     if race.is_crew_event:
         raise HTTPException(status_code=400, detail="Use crew registration for this race")
+    ensure_can_enter_race(race, [user])
     registration_car = payload.car_model
     registration_number = payload.pilot_number
     if race.championship_id is not None:
@@ -2096,6 +2112,7 @@ async def force_register_pilot_for_race(
     )
     if target is None:
         raise HTTPException(status_code=404, detail="Active pilot not found")
+    ensure_can_enter_race(race, [target])
     registration_number = payload.pilot_number or target.pilot_number
     if registration_number == 0:
         raise HTTPException(status_code=400, detail="Pilot number 000 is not allowed")

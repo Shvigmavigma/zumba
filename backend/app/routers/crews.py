@@ -57,6 +57,7 @@ from app.models import (
     UserStatus,
 )
 from app.notifications import NotificationKind, notify
+from app.iracing_ids import ensure_can_enter_race
 from app.race_assets import get_race_assets
 from app.rate_limit import limiter
 from app.routers.championships import cars_for_championship, championship_status
@@ -508,9 +509,11 @@ async def create_crew_for_event(session: AsyncSession, event: CrewEvent, payload
         if (taken or 0) >= event.race.max_pilots:
             raise HTTPException(status_code=409, detail=ERR_EVENT_FULL)
     await ensure_race_number_free(session, event, payload.race_number)
+    invitees = []
     for invitee_id in payload.invite_user_ids:
-        await active_pilot(session, invitee_id)
+        invitees.append(await active_pilot(session, invitee_id))
         await ensure_not_in_other_crew(session, event, invitee_id, None, ERR_PILOT_IN_OTHER_CREW)
+    ensure_can_enter_race(event.race, [user, *invitees])
 
     crew = Crew(
         race_id=event.race_id,
@@ -634,6 +637,7 @@ async def invite_to_crew(
     if existing is not None and existing.status in ACTIVE_SEAT_STATUSES:
         raise HTTPException(status_code=409, detail=ERR_PILOT_IN_THIS_CREW)
     invitee = await active_pilot(session, payload.user_id)
+    ensure_can_enter_race(event.race, [invitee])
     await ensure_not_in_other_crew(session, event, invitee.id, crew.id, ERR_PILOT_IN_OTHER_CREW)
     ensure_seats(crew, event)
 
@@ -739,6 +743,7 @@ async def accept_crew_invitation(
         raise HTTPException(status_code=400, detail=ERR_CHANGES_CLOSED)
     if crew.status == TeamApplicationStatus.rejected:
         raise HTTPException(status_code=409, detail=ERR_CREW_REJECTED)
+    ensure_can_enter_race(event.race, [user])
     await ensure_not_in_other_crew(session, event, user.id, crew.id, ERR_ALREADY_IN_CREW)
     member.status = CrewMemberStatus.accepted
     member.responded_at = now_utc()
@@ -851,9 +856,11 @@ async def manual_crew_for_event(session: AsyncSession, event: CrewEvent, payload
     if 1 + len(member_ids) > event.crew_max_pilots:
         raise HTTPException(status_code=409, detail=ERR_CREW_FULL)
     await ensure_race_number_free(session, event, payload.race_number)
+    pilots = []
     for user_id in [payload.creator_id, *member_ids]:
-        await active_pilot(session, user_id)
+        pilots.append(await active_pilot(session, user_id))
         await ensure_not_in_other_crew(session, event, user_id, None, ERR_PILOT_IN_OTHER_CREW)
+    ensure_can_enter_race(event.race, pilots)
     now = now_utc()
     crew = Crew(
         race_id=event.race_id,
@@ -960,6 +967,7 @@ async def staff_add_crew_member(
     if existing is not None and existing.status == CrewMemberStatus.accepted:
         raise HTTPException(status_code=409, detail=ERR_PILOT_IN_THIS_CREW)
     pilot = await active_pilot(session, payload.user_id)
+    ensure_can_enter_race(event.race, [pilot])
     await ensure_not_in_other_crew(session, event, pilot.id, crew.id, ERR_PILOT_IN_OTHER_CREW)
     # A pending invitation of this pilot already holds a seat.
     if existing is None or existing.status not in ACTIVE_SEAT_STATUSES:

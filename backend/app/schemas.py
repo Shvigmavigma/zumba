@@ -242,6 +242,7 @@ class ModerationRejectRequest(BaseModel):
 
 class UserPrivate(UserPublic):
     email: EmailStr
+    iracing_id: str | None = None
     updated_at: UtcDateTime
     ban_end: UtcDateTime | None
     timeout_start: UtcDateTime | None
@@ -274,6 +275,9 @@ class UserAdminRead(UserPrivate):
 
 class UserModerationRead(UserPublic):
     pending_profile_changes: dict | None = None
+    iracing_id: str | None = None
+    # The requested ID is confirmed for somebody else: the approval would be refused.
+    iracing_id_taken: bool = False
     # Moderators can review a request, but only administrators receive the
     # underlying Steam identifier.
     steam_id: str | None = None
@@ -347,6 +351,12 @@ class UserUpdate(BaseModel):
     card_look: str | None = Field(default=None, pattern=CARD_LOOK_PATTERN)
     games: list[GameCode] | None = Field(default=None, min_length=1, max_length=4)
     favorite_car: str | None = Field(default=None, max_length=80)
+    iracing_id: str | None = Field(default=None, pattern=r"^[1-9][0-9]{0,11}$")
+
+    @field_validator("iracing_id", mode="before")
+    @classmethod
+    def blank_iracing_id_is_none(cls, value: Any):
+        return (value.strip() or None) if isinstance(value, str) else value
 
 
 class UserAdminUpdate(UserUpdate):
@@ -406,6 +416,8 @@ class ProfileRecentResultRead(BaseModel):
     track: str
     recorded_at: UtcDateTime
     position: int | None = None
+    class_name: str | None = None
+    is_multiclass: bool = False
     finish_ms: int | None = None
     best_lap_ms: int | None = None
     car_model: str | None = None
@@ -423,11 +435,29 @@ class ProfileRatingPointRead(BaseModel):
     change: int = 0
 
 
+class ProfileIracingPointRead(BaseModel):
+    race_id: int
+    race_name: str
+    recorded_at: UtcDateTime
+    irating: int
+    license_category: str | None = None
+
+
+class ProfileIracingRead(BaseModel):
+    irating: int | None = None
+    license_class: Literal["R", "D", "C", "B", "A", "P"] | None = None
+    safety_rating: float | None = None
+    license_category: str | None = None
+    recorded_at: UtcDateTime
+    history: list[ProfileIracingPointRead] = Field(default_factory=list)
+
+
 class ProfileAnalyticsRead(BaseModel):
     favorite_car: str | None = None
     best_laps: list[ProfileBestLapRead] = Field(default_factory=list)
     recent_results: list[ProfileRecentResultRead] = Field(default_factory=list)
     rating_history: list[ProfileRatingPointRead] = Field(default_factory=list)
+    iracing: ProfileIracingRead | None = None
 
 
 class TeamBase(BaseModel):
@@ -1306,7 +1336,7 @@ class ChampionshipRead(BaseModel):
     updated_at: UtcDateTime
 
 
-class PenaltyCreate(BaseModel):
+class PenaltyBase(BaseModel):
     race_id: int
     target_id: int
     penalty_type: PenaltyType
@@ -1315,20 +1345,19 @@ class PenaltyCreate(BaseModel):
     sr_penalty_value: float | None = Field(default=None, ge=0)
     description: str = Field(min_length=1)
 
+
+class PenaltyCreate(PenaltyBase):
     @model_validator(mode="after")
     def normalize_penalty_impacts(self):
         if self.time_penalty_ms is None:
             self.time_penalty_ms = self.penalty_value if self.penalty_type == PenaltyType.time else 0
         if self.sr_penalty_value is None:
             self.sr_penalty_value = self.penalty_value if self.penalty_type == PenaltyType.sr else 0
-        if self.time_penalty_ms <= 0 or self.sr_penalty_value <= 0:
-            raise ValueError("time_penalty_ms and sr_penalty_value must both be greater than zero")
-        self.penalty_type = PenaltyType.combined
-        self.penalty_value = self.time_penalty_ms
+        # Which of the two a penalty needs depends on the race's game: see create_penalty.
         return self
 
 
-class PenaltyRead(PenaltyCreate):
+class PenaltyRead(PenaltyBase):
     id: int
     issuer_id: int
     created_at: UtcDateTime

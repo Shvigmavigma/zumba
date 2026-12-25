@@ -128,9 +128,23 @@ def clamp_sr(value: float) -> float:
     return round(min(MAX_SR, max(MIN_SR, value)), 1)
 
 
+IRACING_SOURCES = ("iracing", "iracing_crew")
+
+
+def is_iracing_row(row: dict) -> bool:
+    """A row of an imported iRacing file: placed and rated in its class, and
+    rated last there when disqualified (the other games leave such a row out)."""
+    return row.get("source") in IRACING_SOURCES
+
+
+def is_unrated(row: dict) -> bool:
+    """Shown in the results, but gives no rating, SR, medals or fan votes."""
+    return row.get("status") == "missing" or bool(row.get("unrated_reason"))
+
+
 def result_sort_key(row: dict, fallback_index: int) -> tuple:
     adjusted = row.get("adjusted_finish_ms", row.get("finish_ms"))
-    lap_count = row.get("lap_count", 0) or 0
+    lap_count = row.get("order_laps", row.get("lap_count", 0)) or 0
     has_time = isinstance(adjusted, (int, float))
     return (
         0 if has_time else 1,
@@ -140,7 +154,35 @@ def result_sort_key(row: dict, fallback_index: int) -> tuple:
     )
 
 
+def recalculate_class_positions(rows: list[dict]) -> list[dict]:
+    """Places and gaps counted in each class; the classes keep their order.
+    Cars without a lap come after the finishers, the disqualified after them."""
+    recalculated: list[dict] = []
+    entered = [row for row in rows if row.get("status") != "missing"]
+    for class_id in dict.fromkeys(row.get("class_id") for row in entered):
+        members = [(index, row) for index, row in enumerate(entered) if row.get("class_id") == class_id]
+        members.sort(key=lambda item: (bool(item[1].get("disqualified")), result_sort_key(item[1], item[0])))
+        leader = members[0][1]
+        leader_laps = leader.get("lap_count") or 0
+        leader_time = leader.get("adjusted_finish_ms", leader.get("finish_ms"))
+        for place, (_, row) in enumerate(members, start=1):
+            time = row.get("adjusted_finish_ms", row.get("finish_ms"))
+            laps_down = None if time is None else max(0, leader_laps - (row.get("lap_count") or 0))
+            recalculated.append(
+                {
+                    **row,
+                    "position": place,
+                    "class_position": place,
+                    "laps_down": laps_down,
+                    "gap_ms": max(0, float(time) - float(leader_time)) if laps_down == 0 else None,
+                }
+            )
+    return recalculated + [{**row, "position": None} for row in rows if row.get("status") == "missing"]
+
+
 def recalculate_positions(rows: list[dict]) -> list[dict]:
+    if any(is_iracing_row(row) for row in rows):
+        return recalculate_class_positions(rows)
     indexed_rows = [(index, row) for index, row in enumerate(rows)]
     sorted_rows = sorted(indexed_rows, key=lambda item: result_sort_key(item[1], item[0]))
     leader_adjusted: float | None = None
@@ -202,9 +244,11 @@ def driver_shares(row: dict) -> dict[int, float]:
     drivers who drove; whoever drove at least that much earns the full change
     (it is never split), whoever drove less earns the part they drove, and a
     driver without a lap earns nothing. Laps are used when known, otherwise
-    driving time; with neither, every listed driver counts in full.
+    driving time; with neither, every listed driver counts in full. A driver
+    from outside the crew has no share, and in an iRacing file, which always
+    has the laps, a crew that did not drive the car earns nothing.
     """
-    drivers = crew_row_drivers(row)
+    drivers = [driver for driver in crew_row_drivers(row) if not driver.get("unrated_reason")]
     weights: dict[int, float] = {}
     for key in ("laps", "drive_ms"):
         values = {int(driver["user_id"]): driver.get(key) for driver in drivers}
@@ -212,7 +256,7 @@ def driver_shares(row: dict) -> dict[int, float]:
             weights = {user_id: float(value) if isinstance(value, (int, float)) and value > 0 else 0.0 for user_id, value in values.items()}
             break
     if not weights:
-        return {int(driver["user_id"]): 1.0 for driver in drivers}
+        return {int(driver["user_id"]): 0.0 if is_iracing_row(row) else 1.0 for driver in drivers}
     drove = [value for value in weights.values() if value > 0]
     fair_share = sum(drove) / len(drove)
     return {user_id: min(1.0, value / fair_share) if value > 0 else 0.0 for user_id, value in weights.items()}
@@ -234,7 +278,8 @@ def pilot_result_rows(results: dict | list | None) -> list[dict]:
         base = {key: value for key, value in row.items() if key not in CREW_ONLY_TIMING_KEYS}
         for driver in crew_row_drivers(row):
             view = {**base, **driver, "crew_lap_count": row.get("lap_count")}
-            if shares.get(int(driver["user_id"]), 0) <= 0 and view.get("status") != "missing":
+            drove_as_guest = driver.get("unrated_reason") and driver.get("laps")
+            if shares.get(int(driver["user_id"]), 0) <= 0 and not drove_as_guest and view.get("status") != "missing":
                 view["status"] = "missing"
             pilot_rows.append(view)
     return pilot_rows
@@ -276,7 +321,7 @@ def sr_bonus_user_ids(results: dict | list | None) -> list[int]:
     seen: set[int] = set()
     for row in pilot_result_rows(results):
         user_id = row.get("user_id")
-        if user_id is None or row.get("status") == "missing":
+        if user_id is None or is_unrated(row):
             continue
         normalized_user_id = int(user_id)
         if normalized_user_id in seen:
@@ -293,14 +338,15 @@ def rating_time_ms(row: dict) -> float | None:
     best_lap = row.get("best_lap_ms")
     if isinstance(best_lap, (int, float)):
         return float(best_lap)
-    return None
+    # Disqualified without a best lap: still rated, by the place.
+    return 0.0 if is_iracing_row(row) and row.get("disqualified") else None
 
 
 def rating_source_rows(results: dict | list | None) -> list[dict]:
     best_by_user: dict[int, tuple[int, dict, float]] = {}
     for index, row in enumerate(result_rows(results)):
         user_id = row.get("user_id")
-        if user_id is None:
+        if user_id is None or row.get("unrated_reason"):
             continue
         time_ms = rating_time_ms(row)
         if time_ms is None:
@@ -480,7 +526,40 @@ def place_rating_change(
 
 
 def crew_rating_source_rows(results: dict | list | None) -> list[dict]:
-    return [row for row in result_rows(results) if is_crew_row(row) and rating_time_ms(row) is not None]
+    return [row for row in result_rows(results) if is_crew_row(row) and not row.get("unrated_reason") and rating_time_ms(row) is not None]
+
+
+def build_class_rating_changes(build, rows: list[dict], users: dict[int, User], game: str, coefficient: float) -> tuple[list[dict], float, list[dict] | None]:
+    """The changes of ``build`` (solo or crew) for each class on its own, and
+    the classes that were rated. Rows of the other games have no class: one group."""
+    changes: list[dict] = []
+    classes: list[dict] = []
+    first_sof = 0.0
+    for class_id in dict.fromkeys(row.get("class_id") for row in rows):
+        members = [row for row in rows if row.get("class_id") == class_id]
+        class_changes, sof = build(members, users, game, coefficient)
+        if not class_changes:
+            continue
+        first_sof = first_sof if changes else sof
+        changes += class_changes
+        classes.append(
+            {
+                "class_id": class_id,
+                "class_name": members[0].get("class_name"),
+                "sof": int(round(sof)),
+                "participants": len({change.get("crew_id", change["user_id"]) for change in class_changes}),
+            }
+        )
+    return changes, first_sof, classes if any(is_iracing_row(row) for row in rows) else None
+
+
+def add_class_ratings(results: dict | list | None, classes: list[dict] | None) -> dict | list | None:
+    if classes is None or not isinstance(results, dict):
+        return results
+    rating = {**results["rating"], "classes": classes}
+    if len({row.get("class_id") for row in result_rows(results) if row.get("status") != "missing"}) > 1:
+        rating["sof"] = None
+    return {**results, "rating": rating}
 
 
 def build_crew_rating_changes(
@@ -702,7 +781,7 @@ async def apply_race_rating(
         return
     users = {user.id: user for user in (await session.scalars(select(User).where(User.id.in_(user_ids)))).all()}
     coefficient = rating_change_coefficient if rating_change_coefficient is not None else await get_rating_change_coefficient(session)
-    changes, sof = build_rating_changes(rows, users, game, coefficient)
+    changes, sof, classes = build_class_rating_changes(build_rating_changes, rows, users, game, coefficient)
     if not changes:
         return
     for change in changes:
@@ -710,7 +789,7 @@ async def apply_race_rating(
         if user is None:
             continue
         set_user_game_rating(user, game, change["new_rating"], int(change["race_count_after"]))
-    race.results = annotate_rating_rows(race.results, changes, sof, game)
+    race.results = add_class_ratings(annotate_rating_rows(race.results, changes, sof, game), classes)
     race.rating_applied = True
 
 
@@ -726,7 +805,7 @@ async def apply_crew_race_rating(
         return
     users = {user.id: user for user in (await session.scalars(select(User).where(User.id.in_(user_ids)))).all()}
     coefficient = rating_change_coefficient if rating_change_coefficient is not None else await get_rating_change_coefficient(session)
-    changes, sof = build_crew_rating_changes(crew_rows, users, game, coefficient)
+    changes, sof, classes = build_class_rating_changes(build_crew_rating_changes, crew_rows, users, game, coefficient)
     if not changes:
         return
     for change in changes:
@@ -734,7 +813,7 @@ async def apply_crew_race_rating(
         if user is None:
             continue
         set_user_game_rating(user, game, change["new_rating"], int(change["race_count_after"]))
-    race.results = annotate_crew_rating_rows(race.results, changes, sof, game)
+    race.results = add_class_ratings(annotate_crew_rating_rows(race.results, changes, sof, game), classes)
     race.rating_applied = True
 
 

@@ -19,6 +19,7 @@ from sqlalchemy.orm import selectinload
 
 from app.avatar_uploads import ensure_avatar_upload_allowed, mark_avatar_uploaded, remove_avatar_file, save_avatar_file
 from app.config import get_settings
+from app.iracing_ids import ensure_iracing_id_free, pending_iracing_id
 from app.database_backup import create_database_backup, restore_database_backup
 from app.db import SessionLocal, db_initialization_lock, engine, get_session, init_db
 from app.deps import as_utc, clear_expired_timeout, ensure_not_system_admin, ensure_user_role_change_allowed, get_current_user, is_system_admin, require_admin, require_moder_plus, require_pilot_plus, require_system_admin
@@ -31,7 +32,7 @@ from app.rate_limit import limiter
 from app.seed import seed_defaults
 from app.schemas import AdminDangerDeleteRequest, ModerationHistoryRead, ModerationRejectRequest, PilotMedalAdminRead, PilotMedalAward, PilotRoleAssignmentUpdate, PilotRoleCreate, PilotRoleRead, PilotRoleUpdate, ProfileAnalyticsRead, RoleUpdate, SteamBlacklistEntryCreate, SteamBlacklistEntryRead, SteamBlacklistEntryUpdate, TimeoutRequest, UserAdminRead, UserAdminUpdate, UserLiveryCatalogRead, UserLiveryRead, UserModerationRead, UserPrivate, UserPublic, UserUpdate
 from app.security import hash_password, verify_password
-from app.services import SR_TARGET, clamp_sr, manual_adjustment_time, pilot_result_rows, recalculate_all_ratings, record_manual_adjustment, result_rows, set_user_game_rating, user_game_rating_state
+from app.services import SR_TARGET, clamp_sr, is_unrated, manual_adjustment_time, pilot_result_rows, recalculate_all_ratings, record_manual_adjustment, result_rows, set_user_game_rating, user_game_rating_state
 from app.team_livery_uploads import (
     create_team_livery_archives_export,
     remove_team_livery_archive_file,
@@ -148,7 +149,9 @@ def add_moderation_history(
     resolution: str,
     resolved_by: int,
     rejection_reason: str | None = None,
+    snapshot: dict | None = None,
 ) -> None:
+    """``snapshot``: what was approved, when it did not come from the pilot's own request."""
     session.add(
         ModerationHistory(
             user_id=user.id,
@@ -163,9 +166,9 @@ def add_moderation_history(
             device_fingerprint=user.device_fingerprint,
             device_label=user.device_label,
             ip_fingerprint=user.ip_fingerprint,
-            pending_profile_changes=dict(user.pending_profile_changes) if isinstance(user.pending_profile_changes, dict) else None,
+            pending_profile_changes=snapshot or (dict(user.pending_profile_changes) if isinstance(user.pending_profile_changes, dict) else None),
             rejection_reason=rejection_reason,
-            request_snapshot=moderation_request_snapshot(user, request_type),
+            request_snapshot=snapshot or moderation_request_snapshot(user, request_type),
             resolved_by=resolved_by,
         )
     )
@@ -297,6 +300,8 @@ async def ensure_unique_user_fields(session: AsyncSession, data: dict, user_id: 
         existing = await session.scalar(select(User).where(getattr(User, field) == value, User.id != user_id))
         if existing is not None:
             raise HTTPException(status_code=409, detail=f"{field.replace('_', ' ').title()} already exists")
+    if data.get("iracing_id"):
+        await ensure_iracing_id_free(session, data["iracing_id"], user_id)
 
 
 def rating_sort_expr(rating_game: str):
@@ -396,6 +401,8 @@ async def pending_users(request: Request, moderator: User = Depends(require_mode
         session,
         {user.ip_fingerprint for user, _, _ in rows if user.ip_fingerprint},
     ) if moderator.role == Role.admin else {}
+    requested_ids = {iracing_id for user, _, _ in rows if (iracing_id := pending_iracing_id(user))}
+    taken_ids = set((await session.scalars(select(User.iracing_id).where(User.iracing_id.in_(requested_ids)))).all()) if requested_ids else set()
     result = []
     for user, team_name, team_abbreviation in rows:
         data = user_response(user, team_name, team_abbreviation)
@@ -406,6 +413,8 @@ async def pending_users(request: Request, moderator: User = Depends(require_mode
             data["same_device_account_count"], data["same_device_logins"] = device_group_data(user, device_groups)
             data["ip_id"] = device_id_preview(user.ip_fingerprint)
             data["same_ip_account_count"], data["same_ip_logins"] = ip_group_data(user, ip_groups)
+        data["iracing_id"] = user.iracing_id
+        data["iracing_id_taken"] = pending_iracing_id(user) in taken_ids - {user.iracing_id}
         pending_changes = user.pending_profile_changes
         data["pending_profile_changes"] = (
             {key: value for key, value in pending_changes.items() if key != "email"}
@@ -1331,6 +1340,29 @@ async def delete_my_livery(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+IRACING_HISTORY_LIMIT = 30
+
+
+def iracing_profile(races: list[Race], user_id: int) -> dict | None:
+    """iRating and licence the imported files gave the pilot; the races newest first."""
+    latest: dict | None = None
+    history: list[dict] = []
+    for race in races:
+        if race.game != "iRacing" or not isinstance(race.results, dict):
+            continue
+        row = next((row for row in pilot_result_rows(race.results) if row.get("user_id") == user_id and row.get("iracing") and not is_unrated(row)), None)
+        if row is None:
+            continue
+        category = (race.results.get("iracing") or {}).get("license_category")
+        if latest is None:
+            latest = {**row["iracing"], "license_category": category, "recorded_at": race.datetime_start}
+        if row["iracing"]["irating"] is not None:
+            history.append({"race_id": race.id, "race_name": race.name, "recorded_at": race.datetime_start, "irating": row["iracing"]["irating"], "license_category": category})
+            if len(history) == IRACING_HISTORY_LIMIT:
+                break
+    return latest and {**latest, "history": history[::-1]}
+
+
 @router.get("/{user_id}/analytics", response_model=ProfileAnalyticsRead)
 @limiter.limit("300/minute")
 async def get_user_analytics(user_id: int, request: Request, session: AsyncSession = Depends(get_session)):
@@ -1361,6 +1393,7 @@ async def get_user_analytics(user_id: int, request: Request, session: AsyncSessi
         raw_track = (race.results or {}).get("track") if isinstance(race.results, dict) else None
         track = str(raw_track).strip() if raw_track not in (None, "") else str(race.track or "Без названия")
         rows = pilot_result_rows(race.results)
+        is_multiclass = isinstance(race.results, dict) and len(race.results.get("classes") or []) > 1
         for row in rows:
             try:
                 row_user_id = int(row.get("user_id"))
@@ -1409,6 +1442,8 @@ async def get_user_analytics(user_id: int, request: Request, session: AsyncSessi
                     "track": track,
                     "recorded_at": race.datetime_start,
                     "position": int(row.get("position")) if isinstance(row.get("position"), (int, float)) else int(row.get("raw_position")) if isinstance(row.get("raw_position"), (int, float)) else None,
+                    "class_name": row.get("class_name"),
+                    "is_multiclass": is_multiclass,
                     "finish_ms": int(row["finish_ms"]) if isinstance(row.get("finish_ms"), (int, float)) else None,
                     "best_lap_ms": int(row["best_lap_ms"]) if isinstance(row.get("best_lap_ms"), (int, float)) else None,
                     "car_model": str(row.get("car_model")) if row.get("car_model") is not None else None,
@@ -1431,6 +1466,7 @@ async def get_user_analytics(user_id: int, request: Request, session: AsyncSessi
         "best_laps": sorted(best_by_track.values(), key=lambda item: (item["game"], item["track"].lower())),
         "recent_results": recent_results,
         "rating_history": rating_history,
+        "iracing": iracing_profile(races, user.id),
     }
 
 
@@ -1470,7 +1506,9 @@ async def update_me(
         if show_pilot_roles is not show_roles_marker:
             user.show_pilot_roles = show_pilot_roles
         if data:
-            user.pending_profile_changes = data
+            # Add to the request that already waits; a field put back to its current value leaves it.
+            merged = {**(user.pending_profile_changes or {}), **data}
+            user.pending_profile_changes = {field: value for field, value in merged.items() if value != getattr(user, field)} or None
     await session.commit()
     await session.refresh(user)
     team_name, team_abbreviation = await user_team_info(session, user)
@@ -1652,7 +1690,10 @@ async def update_user_profile(
     elif requested_status is not None and requested_status != UserStatus.timeout:
         user.timeout_start = None
         user.timeout_end = None
-    user.pending_profile_changes = None
+    # An admin's edit settles the pilot's request, except for an iRacing ID it did not touch.
+    pending_changes = user.pending_profile_changes or {}
+    keeps_iracing_request = "iracing_id" in pending_changes and "iracing_id" not in data
+    user.pending_profile_changes = {"iracing_id": pending_changes["iracing_id"]} if keeps_iracing_request else None
     if rer_setting_changed or new_ratings or new_sr is not None:
         await session.flush()
         # A change is stored as a difference from what the recalculation gives,
@@ -1702,6 +1743,10 @@ async def approve_user(user_id: int, request: Request, moderator: User = Depends
     )
     if blacklist_entry is not None and moderator.role != Role.admin:
         raise HTTPException(status_code=403, detail="Только администратор может одобрить заявку из чёрного списка Steam")
+    requested_iracing_id = pending_iracing_id(user)
+    if requested_iracing_id:
+        # Before the history row, which locks the user: an iRacing import takes the two locks in this order.
+        await ensure_iracing_id_free(session, requested_iracing_id, user.id, include_pending=False)
     if user.status == UserStatus.unapproved or user.pending_profile_changes is not None:
         add_moderation_history(
             session,
