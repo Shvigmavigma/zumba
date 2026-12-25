@@ -43,13 +43,8 @@ a.crew-drivers__name:hover {
 }
 
 .crew-drivers__unrated {
-  color: color-mix(in srgb, var(--bm-amber) 80%, var(--c-text));
+  color: var(--c-text-3);
   font-size: 0.95em;
-  font-weight: 600;
-}
-
-:root[data-theme='light'] .crew-drivers__unrated {
-  color: color-mix(in srgb, var(--bm-amber) 45%, var(--c-text));
 }
 
 /* The same greens and reds as a solo pilot's rating change. */

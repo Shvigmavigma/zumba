@@ -30,6 +30,7 @@ import RacingLines from '../../ui/fx/RacingLines.vue'
 import StartLights from '../../ui/fx/StartLights.vue'
 import WarningPulse from '../../ui/fx/WarningPulse.vue'
 import { prefersReducedMotion } from '../../ui/motion/env'
+import { raceClassNames } from '../../carClasses'
 import { gameLabel, statusLabel } from '../../i18nLabels'
 import { dominantWeatherKey, fillPercent, raceStatusTone, registeredCount, weatherLabelKey } from '../../raceDisplay'
 import { formatInTimeZone, timeZoneShortName } from '../../timezone'
@@ -89,6 +90,15 @@ const winnerTiles = computed(() => {
   if (!props.summary.winners.length) return props.summary.winner ? [{ ...props.summary.winner, label: t('racePage.hero.winner') }] : []
   return props.summary.winners.map((winner) => ({ ...winner, label: t('iracing.results.classWinner', { name: winner.className }) }))
 })
+/** In twelfths of the row: the fastest lap and the finishers fill up what the winners of the classes leave. */
+const finishSpans = computed(() => {
+  const count = props.summary.winners.length
+  if (!count) return null
+  if (count === 2) return { '--winner': 6, '--fastest': 6, '--count': 6 }
+  return { '--winner': 4, '--fastest': count % 3 ? 4 : 8, '--count': count % 3 === 2 || !props.summary.fastest ? 12 : 4 }
+})
+/** Letters in the longest word of the title: a narrow screen fits the type to it instead of breaking the word. */
+const longestWord = computed(() => Math.max(...String(props.race.name || '').split(/\s+/).map((word) => word.length)))
 const joinLabel = computed(() => (props.race.championship_id ? t('raceDetails.championshipStageRegister') : t('racePage.hero.join')))
 
 // Decided once, as the header opens: the graphic plays for a finished race with a winner.
@@ -158,7 +168,7 @@ onBeforeUnmount(() => window.clearInterval(clock))
           <span class="ui-dot" :class="[tone ? `ui-dot--${tone}` : '', { 'ui-dot--live': isLive || status === 'registration_open' }]"></span>
           {{ statusLabel(t, status) }}
         </span>
-        <span v-if="race.car_class" class="ui-chip ui-chip--blue">{{ race.car_class }}</span>
+        <span v-for="name in raceClassNames(race)" :key="name" class="ui-chip ui-chip--blue">{{ name }}</span>
         <span v-if="race.championship_round" class="ui-chip"><Trophy :size="12" />{{ t('racePage.hero.round', { round: race.championship_round }) }}</span>
         <span v-if="race.is_official" class="ui-chip ui-chip--amber"><Flag :size="12" />{{ t('racePage.hero.official') }}</span>
         <span v-if="race.is_team_event" class="ui-chip"><Users :size="12" />{{ t('raceFilters.teamBadge') }}</span>
@@ -168,7 +178,7 @@ onBeforeUnmount(() => window.clearInterval(clock))
         </button>
       </div>
 
-      <h1 v-split class="hero__title ui-display">{{ race.name }}</h1>
+      <h1 v-split class="hero__title ui-display" :style="{ '--longest': longestWord }">{{ race.name }}</h1>
 
       <ul v-reveal="{ delay: 120, y: 10 }" class="hero__meta">
         <li>
@@ -208,7 +218,7 @@ onBeforeUnmount(() => window.clearInterval(clock))
         </div>
       </div>
 
-      <div v-else-if="winnerTiles.length" v-reveal="{ delay: 200, y: 12 }" class="hero__finish" :class="{ 'is-multiclass': summary.winners.length }">
+      <div v-else-if="winnerTiles.length" v-reveal="{ delay: 200, y: 12 }" class="hero__finish" :class="{ 'is-multiclass': summary.winners.length }" :style="finishSpans">
         <component
           :is="winner.pilotId ? 'RouterLink' : 'div'"
           v-for="winner in winnerTiles"
@@ -667,7 +677,19 @@ onBeforeUnmount(() => window.clearInterval(clock))
 
 /* The winners of all classes side by side, the race's numbers after them. */
 .hero__finish.is-multiclass {
-  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+}
+
+.hero__finish.is-multiclass .hero__finish-tile {
+  grid-column: span var(--winner);
+}
+
+.hero__finish.is-multiclass .hero__finish-tile.is-fastest {
+  grid-column: span var(--fastest);
+}
+
+.hero__finish.is-multiclass .hero__finish-tile.is-count {
+  grid-column: span var(--count);
 }
 
 .hero__finish-tile {
@@ -894,6 +916,14 @@ a.hero__finish-tile:hover {
     right: 14px;
   }
 
+  .hero__finish.is-multiclass .hero__finish-tile {
+    grid-column: 1 / -1;
+  }
+
+  .hero__finish.is-multiclass .hero__finish-tile:is(.is-fastest, .is-fastest + .is-count) {
+    grid-column: span 6;
+  }
+
   .hero__schedule {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -918,6 +948,19 @@ a.hero__finish-tile:hover {
 }
 
 @media (max-width: 520px) {
+  /* 0.92em is a wide capital of the display face, 82px the page's and the card's edges. */
+  .hero__title {
+    font-size: clamp(20px, calc((100vw - 82px) / (var(--longest) * 0.92)), 30px);
+  }
+
+  .hero__finish-tile {
+    padding-inline: 14px;
+  }
+
+  .hero__finish-label {
+    letter-spacing: 0.05em;
+  }
+
   .hero__fill {
     grid-template-columns: minmax(0, 1fr) auto;
   }

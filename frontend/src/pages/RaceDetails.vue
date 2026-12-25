@@ -655,6 +655,7 @@ onBeforeUnmount(() => {
             :participants="participants"
             :team-registrations="teamRegistrations"
             :is-team-event="Boolean(race.is_team_event)"
+            :car-classes="race.car_classes || []"
             :max-pilots="Number(race.max_pilots) || 0"
             :game="raceRatingGame"
             :can-remove="canRemovePilotRegistration"

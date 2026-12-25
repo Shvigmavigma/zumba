@@ -40,6 +40,10 @@ const tableRows = computed(() => props.rows.slice(podiumRows.value.length))
 const hasTable = computed(() => tableRows.value.length > 0)
 const detailed = ref(expanded.value)
 let unfoldTimer = 0
+/** Classes are flicked through to compare them: the ceremony plays once, then only the numbers change. */
+const quick = ref(false)
+watch(classId, () => { quick.value = true })
+watch(tab, () => { quick.value = false })
 
 function growsFirst() {
   return window.matchMedia(WIDE_LAYOUT).matches && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -84,17 +88,19 @@ const emptyTitle = computed(() => (props.status === 'finished' ? t('raceDetails.
 
     <div v-if="classOptions.length" class="results__classes">
       <SegmentedControl v-model="classId" :options="classOptions" size="sm" :aria-label="t('iracing.results.classes')" />
-      <span v-if="sof !== null" class="ui-faint ui-num">{{ t('iracing.results.sof', { value: Math.round(sof) }) }}</span>
     </div>
 
-    <Transition name="results-swap" mode="out-in">
-      <div v-if="rows.length" :key="`${tab}-${classId}`" class="results__board">
-        <p v-if="fastest" class="results__legend">
-          <span class="results__fastest"><Timer :size="13" />{{ t('racePage.results.fastestLap') }}</span>
-          <strong class="ui-num">{{ fastest.bestLap }}</strong>
-          <span class="ui-faint">{{ fastest.name }}</span>
+    <Transition :name="quick ? 'results-quick' : 'results-swap'" mode="out-in">
+      <div v-if="rows.length" :key="`${tab}-${classId}`" class="results__board" :class="{ 'is-quick': quick }">
+        <p v-if="fastest || sof !== null" class="results__legend">
+          <template v-if="fastest">
+            <span class="results__fastest"><Timer :size="13" />{{ t('racePage.results.fastestLap') }}</span>
+            <strong class="ui-num">{{ fastest.bestLap }}</strong>
+            <span class="ui-faint">{{ fastest.name }}</span>
+          </template>
+          <span v-if="sof !== null" class="results__sof ui-num" :title="t('iracing.results.sofHint')">{{ t('iracing.results.sof', { value: Math.round(sof) }) }}</span>
         </p>
-        <ResultsPodium v-if="podiumRows.length" :rows="podiumRows" :game="game" :mode="tab" />
+        <ResultsPodium v-if="podiumRows.length" :quick="quick" :rows="podiumRows" :game="game" :mode="tab" />
         <ResultsTable
           v-if="hasTable"
           :rows="tableRows"
@@ -126,11 +132,6 @@ const emptyTitle = computed(() => (props.status === 'finished' ? t('raceDetails.
 
 .results__classes {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 16px;
-  font-size: 13px;
   /* Many classes scroll inside their switch instead of stretching the card. */
   min-width: 0;
 }
@@ -181,6 +182,29 @@ const emptyTitle = computed(() => (props.status === 'finished' ? t('raceDetails.
 .results__legend strong {
   color: var(--c-text);
   font-size: 14px;
+}
+
+.results__sof {
+  margin-left: auto;
+  color: var(--c-text-3);
+}
+
+/* Switching the class: a short fade in place, no movement. */
+.results-quick-enter-active {
+  transition: opacity var(--dur-1) var(--ease-out);
+}
+
+.results-quick-leave-active {
+  transition: opacity 90ms var(--ease-out);
+}
+
+.results-quick-enter-from,
+.results-quick-leave-to {
+  opacity: 0;
+}
+
+.results__board.is-quick :deep(.timing__row) {
+  animation: none;
 }
 
 .results-swap-enter-active,

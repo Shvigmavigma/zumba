@@ -12,6 +12,7 @@ import UserAvatar from '../../components/UserAvatar.vue'
 import FormField from '../../ui/FormField.vue'
 import SwitchToggle from '../../ui/SwitchToggle.vue'
 import WarningPulse from '../../ui/fx/WarningPulse.vue'
+import { carWithClass } from '../../carClasses'
 import { iracingEntryBlock } from '../../iracing'
 import { formatPilotNumber } from '../../pilotDisplay'
 import { state } from '../../store'
@@ -43,6 +44,7 @@ const { mods, seen: modsSeen, showMods } = useRaceMods(() => props.race)
 
 const isTeam = computed(() => Boolean(props.race.is_team_event))
 const iracingBlock = computed(() => iracingEntryBlock(props.race, state.user))
+const hasClasses = computed(() => (props.race.car_classes || []).length > 1)
 const isAc = computed(() => props.race.game === 'AC')
 const isEntered = computed(() => (isTeam.value ? props.teamRegistered : props.registered))
 const selectedDrivers = computed(() => {
@@ -104,7 +106,7 @@ const title = computed(() => {
         <span class="reg__plate ui-num">{{ formatPilotNumber(myTeamRegistration.race_number) }}</span>
         <div class="reg__ticket-main">
           <strong>{{ myTeamRegistration.team_name || t('raceDetails.teams') }}</strong>
-          <span><Car :size="14" />{{ myTeamRegistration.car_model }}</span>
+          <span><Car :size="14" />{{ carWithClass(race.car_classes, myTeamRegistration.car_model) }}</span>
           <span v-if="myTeamRegistration.livery" class="reg__livery" :title="t('liveryField.label')"><Paintbrush :size="14" />{{ myTeamRegistration.livery }}</span>
           <ol class="reg__chain">
             <li v-for="(driver, index) in myTeamRegistration.drivers || []" :key="driver.user_id || index">
@@ -186,7 +188,7 @@ const title = computed(() => {
         <span class="reg__plate ui-num">{{ myEntry ? formatPilotNumber(myEntry.pilot_number) : '—' }}</span>
         <div class="reg__ticket-main">
           <strong><CheckCircle2 :size="16" />{{ isChampionshipStage ? t('raceDetails.championshipStageRegistered') : t('raceDetails.alreadyRegistered') }}</strong>
-          <span v-if="myEntry?.car_model"><Car :size="14" />{{ myEntry.car_model }}</span>
+          <span v-if="myEntry?.car_model"><Car :size="14" />{{ carWithClass(race.car_classes, myEntry.car_model) }}</span>
           <span v-if="myEntry?.livery" class="reg__livery" :title="t('liveryField.label')"><Paintbrush :size="14" />{{ myEntry.livery }}</span>
           <span class="ui-faint">{{ t('racePage.form.enteredHint') }}</span>
         </div>
@@ -199,7 +201,7 @@ const title = computed(() => {
 
       <!-- Solo entry form -->
       <form v-else key="solo-form" class="reg__form" @submit.prevent="emit('register')">
-        <p class="reg__lead">{{ isChampionshipStage ? t('raceDetails.championshipStageRegistrationHint') : t('racePage.form.lead') }}</p>
+        <p class="reg__lead">{{ isChampionshipStage ? t('raceDetails.championshipStageRegistrationHint') : t(hasClasses ? 'carField.lead' : 'racePage.form.lead') }}</p>
         <div class="reg__row" :class="{ 'is-single': isChampionshipStage }">
           <CarField v-model="car" :cars="race.allowed_cars || []" :classes="race.car_classes || []" :hint="t('racePage.form.carHint')" />
           <FormField
@@ -235,7 +237,7 @@ const title = computed(() => {
         <div class="reg__submit">
           <div v-if="!isChampionshipStage" class="reg__preview" aria-hidden="true">
             <span class="reg__plate reg__plate--sm ui-num" :class="{ 'is-empty': !pilotNumber }">{{ pilotNumber || '000' }}</span>
-            <span class="reg__preview-car">{{ car || 'TBD' }}</span>
+            <span class="reg__preview-car">{{ car ? carWithClass(race.car_classes, car) : hasClasses ? t('carField.notChosen') : 'TBD' }}</span>
           </div>
           <button v-magnet v-spark class="ui-btn ui-btn--primary ui-btn--lg" type="submit" :disabled="busy">
             <Send :size="17" />{{ isChampionshipStage ? t('raceDetails.championshipStageRegister') : t('common.register') }}
@@ -295,6 +297,11 @@ const title = computed(() => {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
   gap: 16px;
+}
+
+/* Class and car take the row; the number below keeps to their columns. */
+.reg__row:has(> .car-field) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .reg__row.is-single {
@@ -527,7 +534,8 @@ const title = computed(() => {
 }
 
 @media (max-width: 760px) {
-  .reg__row {
+  .reg__row,
+  .reg__row:has(> .car-field) {
     grid-template-columns: minmax(0, 1fr);
   }
 

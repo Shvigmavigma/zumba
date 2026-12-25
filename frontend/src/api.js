@@ -1,4 +1,5 @@
 import { clearSession, state } from './store'
+import { multiclassErrorKey } from './carClasses'
 import { crewErrorKey } from './crewErrors'
 import { iracingErrorKey } from './iracing'
 import { translate } from './i18n/locales'
@@ -8,8 +9,9 @@ const TRANSIENT_RETRY_DELAY_MS = 350
 
 function apiErrorMessage(message, code, params) {
   // Errors with a code are translated by it; one the copy does not know yet keeps the backend's text.
-  const codeKey = iracingErrorKey(code)
-  const translated = codeKey && translate(codeKey, params)
+  const codeKey = iracingErrorKey(code) || multiclassErrorKey(code)
+  const shown = Object.fromEntries(Object.entries(params || {}).map(([key, value]) => [key, Array.isArray(value) ? value.join(', ') : value]))
+  const translated = codeKey && translate(codeKey, shown)
   if (translated && translated !== codeKey) return translated
   const text = Array.isArray(message) ? message.map((item) => item.msg).join(', ') : String(message || '')
   const locale = state.locale === 'en' ? 'en' : 'ru'
@@ -99,8 +101,6 @@ function apiErrorMessage(message, code, params) {
   }
   const missingMods = text.match(/^Set the mod folder for these cars: (.+)$/)
   if (missingMods) return translate('crews.errors.acMissingMods', { cars: missingMods[1] })
-  const sharedCars = text.match(/^Cars are in several classes: (.+)$/)
-  if (sharedCars) return translate('carField.sharedCars', { cars: sharedCars[1] })
   if (text === 'There are no participants to export') return translate('crews.errors.acNoParticipants')
   const crewKey = crewErrorKey(text)
   if (crewKey) return translate(crewKey)

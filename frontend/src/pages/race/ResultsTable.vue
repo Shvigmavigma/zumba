@@ -347,17 +347,14 @@ a.timing__name:hover {
   font-size: 12px;
 }
 
+/* A note, not a warning: half a grid of guests must not glow amber. */
 .timing__unrated {
   padding: 1px 7px;
-  border: 1px solid color-mix(in srgb, var(--bm-amber) 40%, transparent);
+  border: 1px solid var(--c-line-strong);
   border-radius: 6px;
-  color: color-mix(in srgb, var(--bm-amber) 80%, var(--c-text));
+  color: var(--c-text-2);
   font-size: 11.5px;
-  font-weight: 600;
-}
-
-:root[data-theme='light'] .timing__unrated {
-  color: color-mix(in srgb, var(--bm-amber) 45%, var(--c-text));
+  font-weight: 500;
 }
 
 /* Every driver of a crew: name, laps, best lap and the rating change. */

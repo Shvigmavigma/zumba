@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { classifiedByClass, iracingOutcome, isIracingFile } from '../src/pages/race/raceClassification.js'
+import { classifiedByClass, classOutcome, isIracingFile } from '../src/pages/race/raceClassification.js'
 import { longTimeLabel } from '../src/pages/race/raceTime.js'
 
 const row = (user_id, class_id, position, extra) => ({ user_id, class_id, position, lap_count: 80, laps_down: 0, gap_ms: 0, adjusted_finish_ms: 1000, ...extra })
@@ -36,10 +36,10 @@ test('a race longer than an hour shows its hours', () => {
 })
 
 test('an outcome comes from the status, the disqualification and the laps', () => {
-  assert.equal(iracingOutcome({ status: 'missing' }), 'missing')
-  assert.equal(iracingOutcome({ disqualified: true, lap_count: 40 }), 'dq')
-  assert.equal(iracingOutcome({ lap_count: 0 }), 'noLaps')
-  assert.equal(iracingOutcome({ lap_count: 3 }), 'classified')
+  assert.equal(classOutcome({ status: 'missing' }), 'missing')
+  assert.equal(classOutcome({ disqualified: true, lap_count: 40 }), 'dq')
+  assert.equal(classOutcome({ lap_count: 0 }), 'noLaps')
+  assert.equal(classOutcome({ lap_count: 3 }), 'classified')
   assert.equal(isIracingFile({ format: 'iracing_crew' }), true)
   assert.equal(isIracingFile([]), false)
 })
