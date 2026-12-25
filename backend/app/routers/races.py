@@ -1162,8 +1162,20 @@ async def get_manual_result_pilots(session: AsyncSession, user_ids: set[int]) ->
     return {user.id: manual_result_pilot_data(user, team_name, team_abbreviation) for user, team_name, team_abbreviation in rows}
 
 
-def storable_results(results: dict) -> dict:
-    return jsonable_encoder(results)
+# A number of 64 bits is the most a JSON response can carry: one beyond it would break every list with the race.
+MAX_RESULT_NUMBER = 2**63
+
+
+def storable_results(results: dict | list) -> dict | list:
+    encoded = jsonable_encoder(results)
+    queue = [encoded]
+    while queue:
+        value = queue.pop()
+        if isinstance(value, (dict, list)):
+            queue.extend(value.values() if isinstance(value, dict) else value)
+        elif isinstance(value, (int, float)) and not abs(value) < MAX_RESULT_NUMBER:
+            raise HTTPException(status_code=400, detail="A number in the results is out of range")
+    return encoded
 
 
 MANUAL_ROW_TIMING_FIELDS = ("best_sectors_ms", "valid_laps", "qualification_best_sectors_ms", "qualification_valid_laps", "laps_annulled")
@@ -1772,6 +1784,8 @@ async def update_race(
         await restore_race_sr_bonus(session, race)
     for field, value in data.items():
         setattr(race, field, value)
+    if requested_results is not None:
+        race.results = storable_results(race.results)
     if schedule_changed and requested_status is None:
         update_time_based_status(race)
     if race.status == RaceStatus.finished:

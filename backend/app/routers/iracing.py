@@ -150,7 +150,9 @@ class RaceImport:
 
 async def match_pilots(session: AsyncSession, plan: RaceImport, links: list[PilotLink]) -> None:
     cust_ids = {driver["cust_id"] for car in plan.cars for driver in car["drivers"]}
-    accounts = (await session.scalars(select(User).where(User.iracing_id.in_([str(cust_id) for cust_id in cust_ids])))).all()
+    # The entrants are loaded already: an ID approved since then must show in them too.
+    stmt = select(User).where(User.iracing_id.in_([str(cust_id) for cust_id in cust_ids])).execution_options(populate_existing=True)
+    accounts = (await session.scalars(stmt)).all()
     plan.accounts = {int(user.iracing_id): user for user in accounts}
     for link in links:
         if link.cust_id not in cust_ids or link.cust_id <= 0:

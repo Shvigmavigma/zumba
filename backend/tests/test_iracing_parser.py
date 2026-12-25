@@ -98,6 +98,16 @@ class IracingParserTest(unittest.TestCase):
         del broken["driver_results"][0]["cust_id"]
         self.rejects("iracing_invalid_field", event(broken), field=f"{base}[0].driver_results[0].cust_id")
 
+    def test_sizes_no_event_has_are_refused(self):
+        results = "data.session_results[0].results"
+        self.assertEqual(parse(event(row(1, 10_000)))["cars"][0]["lap_count"], 10_000)
+        self.rejects("iracing_invalid_field", event(row(1, 10_001)), field=f"{results}[0].laps_complete")
+        self.rejects("iracing_invalid_field", event(*(row(index, 1) for index in range(1, 502))), field=results)
+        self.rejects("iracing_invalid_field", event(row(1, 1), extra_races=50), field="data.session_results")
+        crowd = [team(-car, *(row(car * 100 + index, 1) for index in range(21))) for car in range(1, 101)]
+        self.rejects("iracing_invalid_field", event(*crowd), field=f"{results}.driver_results")
+        self.rejects("iracing_invalid_field", event({**team(-1, row(1, 1)), "driver_results": []}), field=f"{results}[0].driver_results")
+
     def test_unknown_fields_and_ugly_names_do_no_harm(self):
         payload = event({**row(1, 5, name="A\x00\nB " + "x" * 500), "new_field": {"deep": [1]}})
         self.assertEqual(parse(payload)["cars"][0]["name"][:4], "A B ")

@@ -1,13 +1,15 @@
 """Preview and import of an iRacing file into a solo race, and the penalties after it."""
 
+import asyncio
 from datetime import time
+from unittest import mock
 
 from fastapi.exceptions import RequestValidationError
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 
 from app.models import ModerationHistory, PenaltyStatus, Race
 from app.routers import hall_of_fame, iracing, penalties, races, users
-from app.schemas import PenaltyCreate
+from app.schemas import ManualResultsUpload, PenaltyCreate, RaceUpdate, ResultsUpload
 from tests.iracing_base import IracingImportTest
 from tests.iracing_files import event, row
 
@@ -203,6 +205,47 @@ class IracingSoloImportTest(IracingImportTest):
         other = await self.create_race(name="Other")
         preview = await self.preview(other, RACE)
         self.assertIn({"code": "subsession_already_loaded", "params": {"race_id": race.id, "race_name": race.name}}, preview["warnings"])
+
+    async def test_id_approved_during_the_import_is_seen(self):
+        await self.set_user(self.pilots[0], iracing_id=None, pending_profile_changes={"iracing_id": "1"})
+        race = await self.create_race()
+        await self.enter(race, *self.pilots[:2])
+        match_pilots = iracing.match_pilots
+
+        async def approve_then_match(*args):
+            await self.call(users.approve_user, user_id=self.pilots[0].id, moderator=self.moder)
+            await match_pilots(*args)
+
+        with mock.patch.object(iracing, "match_pilots", approve_then_match):
+            results = await self.apply(race, event(row(1, 5), row(2, 5)))
+        self.assertEqual(self.table(results, "position", "unrated_reason"), [(0, 1, None), (1, 2, None)])
+
+    async def test_approval_and_import_lock_in_the_same_order(self):
+        pilot = self.pilots[0]
+        await self.set_user(pilot, iracing_id=None, pending_profile_changes={"iracing_id": "777", "email": "new@example.com"})
+        async with self.Session() as session:
+            # What an import does with a link made by hand, stopped half way.
+            await iracing.ensure_iracing_id_free(session, "777", pilot.id)
+            approval = asyncio.create_task(self.call(users.approve_user, user_id=pilot.id, moderator=self.moder))
+            async with self.Session() as other:
+                while not await other.scalar(text("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND database = (SELECT oid FROM pg_database WHERE datname = current_database())")):
+                    await asyncio.sleep(0.02)
+            await session.execute(text("UPDATE users SET iracing_id = '777' WHERE id = :id"), {"id": pilot.id})
+            await session.commit()
+        await approval
+        self.assertEqual((await self.user(pilot)).email, "new@example.com")
+
+    async def test_numbers_a_response_cannot_carry_are_refused(self):
+        race = await self.create_race(game="AC")
+        await self.enter(race, self.pilots[0])
+        user_id = self.pilots[0].id
+        manual = ManualResultsUpload(rows=[{"user_id": user_id, "finish_ms": 10**20}])
+        await self.rejects(400, None, races.upload_manual_results, race_id=race.id, payload=manual, user=self.moder)
+        for value in (2**63, -(2**63), 1e300, float("nan")):
+            results = {"rows": [{"user_id": user_id, "drivers": [{"laps": value}]}]}
+            await self.rejects(400, None, races.upload_results, race_id=race.id, payload=ResultsUpload(results=results), user=self.moder)
+            await self.rejects(400, None, races.update_race, race_id=race.id, payload=RaceUpdate(results=results), user=self.moder)
+        self.assertIsNone(await self.results(race))
 
     async def test_penalties_cost_time_only(self):
         race = await self.full_race()
