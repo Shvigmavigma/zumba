@@ -24,6 +24,10 @@ function apiErrorMessage(message, code, params) {
       ru: 'Этот номер уже занят в этом чемпионате. Выберите другой номер.',
       en: 'This pilot number is already taken in this championship. Choose another number.'
     },
+    'A number in the results is out of range': {
+      ru: 'В результатах есть слишком большое число. Проверьте время и круги.',
+      en: 'A number in the results is too large. Check the times and laps.'
+    },
     'Car is required': {
       ru: 'Выберите машину для заявки.',
       en: 'Choose a car for the application.'
