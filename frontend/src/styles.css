@@ -2914,6 +2914,18 @@ textarea {
   gap: 8px;
 }
 
+/* A class can hold dozens of cars: its list scrolls by itself, like the picker of a one-class race. */
+.race-class-cars .race-class-options {
+  max-height: min(380px, 48vh);
+  overflow: auto;
+}
+
+.race-class-cars .race-car-picker-head strong::after {
+  content: ' *';
+  color: var(--danger);
+  font-weight: 900;
+}
+
 .race-classes-editor .race-car-option {
   cursor: pointer;
   transition: border-color 160ms ease, background-color 160ms ease;

@@ -143,14 +143,14 @@ onBeforeUnmount(() => window.clearTimeout(copyTimer))
 
     <div class="brief__group">
       <h3 class="brief__label"><Car :size="13" />{{ t('fields.allowedCars') }} <span class="ui-num">{{ cars.length }}</span></h3>
-      <template v-if="cars.length">
+      <div v-if="cars.length">
         <div v-for="group in carGroups" :key="group.name" :class="{ brief__class: group.name }">
           <h4 v-if="group.name"><span class="ui-chip ui-chip--blue">{{ group.name }}</span></h4>
           <TransitionGroup tag="ul" name="ui-list" class="brief__cars">
             <li v-for="item in group.shown" :key="item" class="ui-chip">{{ item }}</li>
           </TransitionGroup>
         </div>
-      </template>
+      </div>
       <p v-else class="brief__muted">{{ t('racePage.brief.anyCar') }}</p>
       <button v-if="moreCars" class="ui-btn ui-btn--ghost ui-btn--sm brief__more" type="button" @click="showAllCars = !showAllCars">
         {{ showAllCars ? t('racePage.brief.lessCars') : t('racePage.brief.moreCars', { count: moreCars }) }}
@@ -296,33 +296,27 @@ a.brief__server-value:hover {
   gap: 6px;
 }
 
-/* The class beside its cars, so the classes line up under each other. */
+/* The class above its cars: a class and a car can have names of any length. */
 .brief__class {
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr);
-  align-items: start;
-  gap: 10px;
+  gap: 8px;
 }
 
 .brief__class + .brief__class {
-  padding-top: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
   border-top: 1px solid var(--c-line);
 }
 
 .brief__class h4 {
-  min-width: 0;
+  display: flex;
   margin: 0;
 }
 
-.brief__class h4 .ui-chip {
-  display: block;
-  overflow: hidden;
-  line-height: 24px;
-  text-align: center;
-  text-overflow: ellipsis;
-}
-
 .brief__cars .ui-chip {
+  padding-block: 3px;
+  line-height: 1.4;
+  white-space: normal;
   font-family: var(--font-body);
   font-size: 12px;
   letter-spacing: 0;

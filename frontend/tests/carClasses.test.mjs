@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { carWithClass, classOfCar, defaultCar, multiclassErrorKey, raceClassLabel } from '../src/carClasses.js'
+import { carWithClass, classOfCar, defaultCar, inRaceOrder, multiclassErrorKey, raceClassLabel } from '../src/carClasses.js'
 
 const classes = [{ name: 'GTP', cars: ['Cadillac', 'BMW'] }, { name: 'LMP2', cars: ['Dallara'] }]
 
@@ -8,6 +8,13 @@ test('a car tells its class', () => {
   assert.equal(classOfCar(classes, 'Dallara'), 'LMP2')
   assert.equal(classOfCar(classes, 'Ferrari'), '')
   assert.equal(classOfCar([], 'BMW'), '')
+})
+
+test('classes of the results follow the order of the race, unknown ones go last', () => {
+  const race = { car_classes: [{ name: 'GT3' }, { name: 'GT4' }, { name: 'GT2' }] }
+  const names = (list) => inRaceOrder(race, list.map((class_name) => ({ class_name }))).map((item) => item.class_name)
+  assert.deepEqual(names(['Old', 'GT2', 'GT4', 'GT3']), ['GT3', 'GT4', 'GT2', 'Old'])
+  assert.deepEqual(names([]), [])
 })
 
 test('only a race with one class starts with a car chosen', () => {
