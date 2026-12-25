@@ -243,7 +243,7 @@
   "format": "iracing",
   "track": "Sebring",
   "qualification_enabled": true,
-  "iracing": { "subsession_id": 70000001 },
+  "iracing": { "subsession_id": 70000001, "license_category": "Sports Car" },
   "classes": [{ "class_id": 2708, "class_name": "GT3 Class" }],
   "rows": [
     {
@@ -314,6 +314,29 @@
 ### Последние заезды в профиле
 
 В `recent_results[]` из `GET /users/{id}/analytics` есть `class_name` (строка или `null`; заполнен у импорта iRacing и у [мультикласса AC](ac-multiclass-api.md)) и `is_multiclass` (`true`, если в гонке больше одного класса). `position` там это место в классе.
+
+### iRating и лицензия в профиле
+
+`GET /users/{id}/analytics` отдаёт ключ `iracing`. Он `null`, если учтённых гонок iRacing с этими данными нет.
+
+```json
+{
+  "irating": 2450,
+  "license_class": "A",
+  "safety_rating": 3.41,
+  "license_category": "Sports Car",
+  "recorded_at": "2026-12-20T18:00:00Z",
+  "history": [{ "race_id": 7, "race_name": "Example", "recorded_at": "2026-12-20T18:00:00Z", "irating": 2450, "license_category": "Sports Car" }]
+}
+```
+
+- Значения из файла, на момент после гонки, у каждого пилота экипажа свои. Верхние поля из последней гонки, где есть хоть что-то из них. Дата это начало гонки на сайте.
+- `irating`: `int` или `null`. `license_class`: `"R"`, `"D"`, `"C"`, `"B"`, `"A"`, `"P"` или `null`; `safety_rating` пуст только вместе с ним. `license_category`: строка или `null`.
+- `history`: от старых к новым, последние 30 гонок, без записей с пустым `irating`. У iRacing свой iRating в каждой категории, поэтому категория есть и у каждой записи: гонки разных категорий не стоит соединять одной линией.
+- Гонки с `unrated_reason` не учитываются. Связь с `race_only` не учитывается тоже: в файле рейтинг другого номера.
+- Гонки, загруженные до появления этого ключа, данных не имеют: файл на сайте не хранится, его надо загрузить ещё раз.
+
+Те же `irating`, `license_class` и `safety_rating` лежат в `results` гонки: в `iracing` строки личной гонки или `drivers[]` экипажа (ключа нет, если нет данных или аккаунта). Категория лежит в `results.iracing.license_category`.
 
 ## 6. Штрафы
 

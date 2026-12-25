@@ -32,7 +32,7 @@ from app.rate_limit import limiter
 from app.seed import seed_defaults
 from app.schemas import AdminDangerDeleteRequest, ModerationHistoryRead, ModerationRejectRequest, PilotMedalAdminRead, PilotMedalAward, PilotRoleAssignmentUpdate, PilotRoleCreate, PilotRoleRead, PilotRoleUpdate, ProfileAnalyticsRead, RoleUpdate, SteamBlacklistEntryCreate, SteamBlacklistEntryRead, SteamBlacklistEntryUpdate, TimeoutRequest, UserAdminRead, UserAdminUpdate, UserLiveryCatalogRead, UserLiveryRead, UserModerationRead, UserPrivate, UserPublic, UserUpdate
 from app.security import hash_password, verify_password
-from app.services import SR_TARGET, clamp_sr, manual_adjustment_time, pilot_result_rows, recalculate_all_ratings, record_manual_adjustment, result_rows, set_user_game_rating, user_game_rating_state
+from app.services import SR_TARGET, clamp_sr, is_unrated, manual_adjustment_time, pilot_result_rows, recalculate_all_ratings, record_manual_adjustment, result_rows, set_user_game_rating, user_game_rating_state
 from app.team_livery_uploads import (
     create_team_livery_archives_export,
     remove_team_livery_archive_file,
@@ -1340,6 +1340,29 @@ async def delete_my_livery(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+IRACING_HISTORY_LIMIT = 30
+
+
+def iracing_profile(races: list[Race], user_id: int) -> dict | None:
+    """iRating and licence the imported files gave the pilot; the races newest first."""
+    latest: dict | None = None
+    history: list[dict] = []
+    for race in races:
+        if race.game != "iRacing" or not isinstance(race.results, dict):
+            continue
+        row = next((row for row in pilot_result_rows(race.results) if row.get("user_id") == user_id and row.get("iracing") and not is_unrated(row)), None)
+        if row is None:
+            continue
+        category = (race.results.get("iracing") or {}).get("license_category")
+        if latest is None:
+            latest = {**row["iracing"], "license_category": category, "recorded_at": race.datetime_start}
+        if row["iracing"]["irating"] is not None:
+            history.append({"race_id": race.id, "race_name": race.name, "recorded_at": race.datetime_start, "irating": row["iracing"]["irating"], "license_category": category})
+            if len(history) == IRACING_HISTORY_LIMIT:
+                break
+    return latest and {**latest, "history": history[::-1]}
+
+
 @router.get("/{user_id}/analytics", response_model=ProfileAnalyticsRead)
 @limiter.limit("300/minute")
 async def get_user_analytics(user_id: int, request: Request, session: AsyncSession = Depends(get_session)):
@@ -1443,6 +1466,7 @@ async def get_user_analytics(user_id: int, request: Request, session: AsyncSessi
         "best_laps": sorted(best_by_track.values(), key=lambda item: (item["game"], item["track"].lower())),
         "recent_results": recent_results,
         "rating_history": rating_history,
+        "iracing": iracing_profile(races, user.id),
     }
 
 

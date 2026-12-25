@@ -4,7 +4,7 @@ import unittest
 
 from app.errors import CodedError
 from app.iracing import ordered_times, parse_event_result
-from tests.iracing_files import TEAM_EVENT, dump, event, row, team, team_event
+from tests.iracing_files import TEAM_EVENT, dump, event, rated, row, team, team_event
 
 
 def parse(payload: dict) -> dict:
@@ -107,6 +107,23 @@ class IracingParserTest(unittest.TestCase):
         crowd = [team(-car, *(row(car * 100 + index, 1) for index in range(21))) for car in range(1, 101)]
         self.rejects("iracing_invalid_field", event(*crowd), field=f"{results}.driver_results")
         self.rejects("iracing_invalid_field", event({**team(-1, row(1, 1)), "driver_results": []}), field=f"{results}[0].driver_results")
+
+    def test_irating_and_licence(self):
+        def standing(*values) -> tuple | None:
+            found = parse(event(rated(row(1, 5), *values)))["cars"][0]["drivers"][0]["standing"]
+            return found and tuple(found.values())
+
+        self.assertEqual(standing(1583, 16, 453), (1583, "B", 4.53))
+        levels = {level: standing(1, level, 0)[1] for level in (1, 4, 5, 8, 9, 12, 13, 17, 20, 21, 24, 25, 28)}
+        self.assertEqual("".join(levels.values()), "RRDDCCBAAPPPP")
+        self.assertEqual(standing(-1, 5, 250), (None, "D", 2.5))
+        # Licence and safety rating come together or not at all; nonsense never refuses the file.
+        for level, safety in ((-1, 250), (0, 250), (29, 250), (5, -1), ("5", 250), (True, 250), (5, 10**30)):
+            self.assertEqual(standing(1500, level, safety), (1500, None, None))
+        self.assertIsNone(standing())
+        self.assertIsNone(standing(0, None, "x"))
+        self.assertIsNone(parse(event(row(1, 5)))["cars"][0]["drivers"][0]["standing"])
+        self.assertEqual([parse(event(row(1, 5), category=category))["license_category"] for category in ("Sports_Car", None)], ["Sports Car", None])
 
     def test_unknown_fields_and_ugly_names_do_no_harm(self):
         payload = event({**row(1, 5, name="A\x00\nB " + "x" * 500), "new_field": {"deep": [1]}})

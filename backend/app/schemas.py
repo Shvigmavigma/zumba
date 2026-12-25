@@ -435,11 +435,29 @@ class ProfileRatingPointRead(BaseModel):
     change: int = 0
 
 
+class ProfileIracingPointRead(BaseModel):
+    race_id: int
+    race_name: str
+    recorded_at: UtcDateTime
+    irating: int
+    license_category: str | None = None
+
+
+class ProfileIracingRead(BaseModel):
+    irating: int | None = None
+    license_class: Literal["R", "D", "C", "B", "A", "P"] | None = None
+    safety_rating: float | None = None
+    license_category: str | None = None
+    recorded_at: UtcDateTime
+    history: list[ProfileIracingPointRead] = Field(default_factory=list)
+
+
 class ProfileAnalyticsRead(BaseModel):
     favorite_car: str | None = None
     best_laps: list[ProfileBestLapRead] = Field(default_factory=list)
     recent_results: list[ProfileRecentResultRead] = Field(default_factory=list)
     rating_history: list[ProfileRatingPointRead] = Field(default_factory=list)
+    iracing: ProfileIracingRead | None = None
 
 
 class TeamBase(BaseModel):

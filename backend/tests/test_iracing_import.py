@@ -34,7 +34,7 @@ class IracingSoloImportTest(IracingImportTest):
     async def test_import_rates_the_race(self):
         race = await self.full_race()
         results = await self.apply(race, RACE)
-        self.assertEqual((results["format"], results["track"], results["iracing"]), ("iracing", "Sebring", {"subsession_id": 500}))
+        self.assertEqual((results["format"], results["track"], results["iracing"]), ("iracing", "Sebring", {"subsession_id": 500, "license_category": None}))
         self.assertEqual(
             self.table(results, "position", "class_position", "lap_count", "laps_down", "gap_ms", "unrated_reason", "disqualified", "status"),
             [
