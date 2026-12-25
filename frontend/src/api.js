@@ -1,11 +1,16 @@
 import { clearSession, state } from './store'
 import { crewErrorKey } from './crewErrors'
+import { iracingErrorKey } from './iracing'
 import { translate } from './i18n/locales'
 
 export const API_BASE = import.meta.env.VITE_API_BASE || '/api'
 const TRANSIENT_RETRY_DELAY_MS = 350
 
-function apiErrorMessage(message) {
+function apiErrorMessage(message, code, params) {
+  // Errors with a code are translated by it; one the copy does not know yet keeps the backend's text.
+  const codeKey = iracingErrorKey(code)
+  const translated = codeKey && translate(codeKey, params)
+  if (translated && translated !== codeKey) return translated
   const text = Array.isArray(message) ? message.map((item) => item.msg).join(', ') : String(message || '')
   const locale = state.locale === 'en' ? 'en' : 'ru'
   const friendly = {
@@ -16,6 +21,10 @@ function apiErrorMessage(message) {
     'Pilot number is already taken in this championship': {
       ru: 'Этот номер уже занят в этом чемпионате. Выберите другой номер.',
       en: 'This pilot number is already taken in this championship. Choose another number.'
+    },
+    'A number in the results is out of range': {
+      ru: 'В результатах есть слишком большое число. Проверьте время и круги.',
+      en: 'A number in the results is too large. Check the times and laps.'
     },
     'Car is required': {
       ru: 'Выберите машину для заявки.',
@@ -90,6 +99,8 @@ function apiErrorMessage(message) {
   }
   const missingMods = text.match(/^Set the mod folder for these cars: (.+)$/)
   if (missingMods) return translate('crews.errors.acMissingMods', { cars: missingMods[1] })
+  const sharedCars = text.match(/^Cars are in several classes: (.+)$/)
+  if (sharedCars) return translate('carField.sharedCars', { cars: sharedCars[1] })
   if (text === 'There are no participants to export') return translate('crews.errors.acNoParticipants')
   const crewKey = crewErrorKey(text)
   if (crewKey) return translate(crewKey)
@@ -152,13 +163,17 @@ async function ensureOk(response) {
   }
   if (!response.ok) {
     let message = response.statusText
+    let code = ''
+    let params = {}
     try {
       const data = await response.json()
       message = data.detail || message
+      code = data.code || ''
+      params = data.params || {}
     } catch {
       // Keep status text.
     }
-    throw new Error(apiErrorMessage(message))
+    throw Object.assign(new Error(apiErrorMessage(message, code, params)), { code, params })
   }
 }
 

@@ -99,6 +99,40 @@ export function wallScale(word) {
   return length <= 6 ? 1 : Math.max(0.5, 6 / length)
 }
 
+/** The wall of a multiclass race is one line of text per class, so it may be drawn smaller than one name. */
+const CLASS_WALL_MIN_SCALE = 0.2
+
+/**
+ * The wall that shows the winners of all classes at once: every class has its
+ * own band of rows and its accent, the class name and the winner, every other
+ * row around the middle. The longest line sets the size, and a smaller wall
+ * gets more rows, so it is as tall as the WINNER one.
+ * @param {{ className: string, firstName: string }[]} winners
+ * @param {{ rows?: number }} [options]  rows of a wall at full size
+ */
+export function classWall(winners, { rows = 9 } = {}) {
+  const longest = Math.max(...winners.map((winner) => Array.from(`${winner.className} ${winner.firstName}`).length))
+  const scale = Math.min(1, Math.max(CLASS_WALL_MIN_SCALE, 6 / longest))
+  const count = Math.max(Math.ceil(rows / scale), winners.length * 2 + 1) | 1
+  const middle = Math.floor(count / 2)
+  const first = middle - winners.length + 1
+  return {
+    scale,
+    rows: wallRows({ rows: count }).map((row) => {
+      const place = Math.min(winners.length - 1, Math.max(0, Math.round((row.id - first) / 2)))
+      const isAccent = row.id === first + place * 2
+      return {
+        ...row,
+        // The lights reach the edges in the same time however many rows there are.
+        far: row.far * scale,
+        word: winners[place].firstName,
+        tag: isAccent ? winners[place].className : '',
+        words: row.words.map((item, index) => ({ ...item, look: index === 2 && isAccent ? 'accent' : ['solid', 'accent'].includes(item.look) ? 'ghost' : item.look }))
+      }
+    })
+  }
+}
+
 /**
  * The word split for the accent: its first letter and the rest. Letters, not
  * UTF-16 halves, so a name never breaks inside a character.

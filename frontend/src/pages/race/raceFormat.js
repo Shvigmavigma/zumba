@@ -14,7 +14,7 @@ export const WEATHER_ICONS = {
 }
 
 // Times are told from "no time" in one place (raceTime.js); they are passed on here for the sections that import this module.
-export { ACC_MAX_TIME_MS, formatDuration, isAccMaxTime, timeLabel, validTimeMs } from './raceTime'
+export { ACC_MAX_TIME_MS, formatDuration, isAccMaxTime, longTimeLabel, timeLabel, validTimeMs } from './raceTime'
 
 export function normalizeAccPlayerId(value) {
   const raw = String(value || '').trim()

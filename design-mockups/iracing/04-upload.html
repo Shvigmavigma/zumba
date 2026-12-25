@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Макет 4: загрузка результатов iRacing</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Onest:wght@400;500;600;700;800&family=Unbounded:wght@300;500;600;700;800;900&display=swap">
+<link rel="stylesheet" href="../../frontend/src/design/index.css">
+<style>
+*{box-sizing:border-box}
+.mk{position:sticky;top:0;z-index:100;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:10px 16px;background:var(--c-surface-solid);border-bottom:1px solid var(--c-line-strong);font-size:13px}
+.mk label{display:flex;gap:8px;align-items:center;color:var(--c-text-2)}
+.mk select{min-height:36px;padding:0 10px;border-radius:10px;border:1px solid var(--c-line-strong);background:var(--c-elevated);color:var(--c-text);font:inherit;max-width:100%}
+.wrap{width:min(1080px,100%);margin-inline:auto;padding:28px 16px 60px}
+.staff{border-style:dashed;border-color:color-mix(in srgb,var(--bm-amber) 30%,var(--c-line-strong));gap:18px;min-width:0}
+.staff>*{min-width:0}
+.block{display:grid;gap:14px;padding:16px;border:1px solid var(--c-line);border-radius:var(--r-lg);background:var(--c-sunken);min-width:0}
+.block>*{min-width:0}
+.block h3{margin:0;font-size:15px}
+.hint{margin:0;color:var(--c-text-3);font-size:13px;line-height:1.45}
+.file{display:block;width:100%;padding:10px 12px;border:1px dashed var(--c-line-strong);border-radius:var(--r-md);background:var(--c-surface-solid);color:var(--c-text-2);font-size:13px}
+.filebar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.filebar b{overflow-wrap:anywhere}.filebar .ui-btn{margin-left:auto}
+.sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;margin:0;border:1px solid var(--c-line);border-radius:var(--r-md);overflow:hidden;background:var(--c-line)}
+.sum div{padding:12px 14px;background:var(--c-surface-solid)}.sum dt{color:var(--c-text-3);font-size:12.5px}.sum dd{margin:2px 0 0;font:700 20px var(--font-mono)}
+.warn{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+.warn li{display:flex;gap:10px;font-size:14px;color:var(--c-text-2)}.warn svg{color:var(--bm-amber);margin-top:2px}
+.fix{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 16px;align-items:center;padding:14px;border:1px solid var(--c-line-strong);border-radius:var(--r-md);background:var(--c-surface-solid)}
+.fix.done{border-color:color-mix(in srgb,var(--bm-green) 40%,transparent)}
+.fix.bad{border-color:color-mix(in srgb,var(--bm-red) 45%,transparent)}
+.fix strong{display:block;font-size:15px;overflow-wrap:anywhere}.fix small{color:var(--c-text-3);font-size:12.5px}
+.fix .ui-select{min-height:44px}.fix .full{grid-column:1/-1}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.tools .ui-input{flex:1 1 200px;min-height:40px;width:auto}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}.tabs button{cursor:pointer;min-height:34px}
+.tw{max-height:480px;overflow:auto}
+.ui-table td,.ui-table th{padding:9px 12px}
+.ui-table tr.q td{background:color-mix(in srgb,var(--bm-amber) 9%,transparent)}
+.drv{display:block}.drv+.drv{margin-top:2px}.drv i{font-style:normal;color:var(--bm-amber);font-weight:600}
+:root[data-theme=light] .drv i{color:color-mix(in srgb,var(--bm-amber) 45%,var(--c-text))}
+.foot{position:sticky;bottom:12px;z-index:5;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;padding:12px 14px;border:1px solid var(--c-line-strong);border-radius:var(--r-lg);background:var(--c-elevated);box-shadow:var(--shadow-2)}
+.steps{display:flex;flex-wrap:wrap;gap:6px}
+svg.i{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.more{display:none}.opts .ui-btn{white-space:normal;min-height:38px;padding-block:6px;line-height:1.2}
+@media(max-width:680px){
+ .more{display:flex}.tw:not(.all) tbody tr:nth-child(n+9){display:none}.fix .ui-alert{padding:12px;gap:8px}
+ .sum{grid-template-columns:repeat(2,minmax(0,1fr))}.fix{grid-template-columns:minmax(0,1fr)}
+ .foot .ui-btn{flex:1 1 100%}.filebar .ui-btn{margin-left:0}
+ .tw{max-height:none;border:0;background:none;overflow:visible}
+ .ui-table,.ui-table tbody{display:block}.ui-table thead{display:none}
+ .ui-table tr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;padding:10px 12px;margin-bottom:6px;border:1px solid var(--c-line);border-radius:var(--r-md);background:var(--c-surface-solid)}
+ .ui-table td{padding:0;border:0;background:none!important}.ui-table td.car{grid-column:2/-1;grid-row:2;color:var(--c-text-3);font-size:13px}.ui-table td.best{display:none}
+ .ui-table td.who{grid-column:2;grid-row:1}.ui-table td.num{display:none}.ui-table td.laps{grid-column:2;grid-row:3;text-align:left}.ui-table td.gap{grid-column:3;grid-row:3}
+}
+</style>
+</head>
+<body>
+<nav class="mk" aria-label="Управление макетом">
+  <b>Макет</b>
+  <label>Вариант <select id="v"><option value="a">A. Одна большая таблица</option><option value="b">B. Сначала вопросы, ниже таблица</option><option value="c">C. По шагам</option></select></label>
+  <label>Состояние <select id="s"><option value="file">Выбор файла</option><option value="ask">Предпросмотр</option><option value="again">Повторная загрузка</option><option value="err">Не тот файл</option></select></label>
+  <label>Тема <select id="t"><option value="dark">Тёмная</option><option value="light">Светлая</option></select></label>
+</nav>
+<main class="wrap"><section class="staff ui-card"><header class="ui-card__head"><div class="ui-card__title"><p class="ui-eyebrow ui-eyebrow--accent">Управление</p><h2>Инструменты гонки</h2></div><span class="ui-chip ui-chip--amber">Модератор</span></header><div id="app" style="display:grid;gap:18px;min-width:0"></div></section></main>
+<script>
+const ico={warn:'<path d="m12 3 10 18H2Z"/><path d="M12 10v4M12 17h.01"/>',ok:'<path d="m5 12 5 5L20 7"/>',file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/>'}
+const i=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ico[n]}</svg>`
+const F=['Марк','Лина','Глеб','Тая','Илья','Соня','Рэй','Ника','Юстас','Вера','Оскар','Майя','Дан','Эльза','Клим','Ада'],L=['Северин','Озёрская','Камнев','Клён','Соколенко','Гранд','Мельн','Вереск','Дорн','Лисова','Тундра','Песков','Берг','Ольхова','Ярун','Стриж','Метель']
+const CL=[['GTP',['Cadillac V-Series.R','BMW M Hybrid V8']],['LMP2',['Dallara P217']],['GT3',['Ferrari 296 GT3','Porsche 911 GT3 R','BMW M4 GT3 EVO']]]
+const T=ms=>`${Math.floor(ms/60000)}:${String((ms%60000/1000).toFixed(3)).padStart(6,'0')}`
+let n=0;const name=()=>{const k=n++;return F[k%16]+' '+L[(k*5+Math.floor(k/16))%17]}
+const ROWS=[];[14,16,32].forEach((cnt,c)=>{for(let p=1;p<=cnt;p++){const two=c<2?p<=7:0;const lead=[88,84,79][c],down=Math.floor(p/5);ROWS.push({c,p,num:String((c*200+p*7)%999).padStart(3,'0'),car:CL[c][1][p%CL[c][1].length],d:two?[name(),name()]:[name()],laps:lead-down,gap:p===1?'2:00:'+(11+c)+'.482':down?'+'+down+' кр.':'+'+(p*7.318).toFixed(3),best:T([96000,101000,109000][c]+p*137),st:p===cnt?'DQ':''})}})
+const Q=[{id:1,name:'Mark Severyn2',cid:'7000021',car:'#014 · GT3',r:46},{id:2,name:'L Ozerskaya',cid:'7000022',car:'#207 · LMP2',r:14},{id:3,name:'Guest Racer',cid:'7000023',car:'#421 · GT3',r:32},{id:4,name:'Ilya Sokol',cid:'7000024',car:'#435 · GT3',r:34}]
+Q.forEach(q=>{ROWS[q.r].q=q;ROWS[q.r].d[0]=q.name;q.car='#'+ROWS[q.r].num+' · '+CL[ROWS[q.r].c][0]})
+const PIL=[['s','Марк Северин (Sever), ID 7000001',1],['o','Лина Озёрская (Ozera)',0],['i','Илья Соколенко (Sokol)',0],['g','Соня Гранд (Grand)',0]]
+const link={},ok={};let cls='all',only=false,find='',step=1
+const state=q=>!link[q.id]?'open':link[q.id]==='s'&&!ok[q.id]?'bad':'done'
+const left=()=>Q.filter(q=>state(q)!=='done').length
+const taken=(p,q)=>Object.entries(link).some(([k,v])=>v===p&&+k!==q.id)
+const sel=q=>`<select class="ui-select" aria-label="Пилот для ${q.name}" onchange="link[${q.id}]=this.value;ok[${q.id}]=false;draw()"><option value="">Кто это?</option><optgroup label="Записаны на гонку, нет в файле">${PIL.map(p=>`<option value="${p[0]}" ${link[q.id]===p[0]?'selected':''} ${taken(p[0],q)?'disabled':''}>${p[1]}</option>`).join('')}</optgroup><option value="none" ${link[q.id]==='none'?'selected':''}>Оставить без профиля</option></select>`
+const fix=q=>{const s=state(q);return `<div class="fix ${s==='open'?'':s}"><div><strong>${q.name}</strong><small class="ui-num">ID ${q.cid} · ${q.car} · ${ROWS[q.r].laps} кр.</small></div>${sel(q)}${s==='bad'?`<div class="full ui-alert"><span>${i('warn')}</span><div style="display:grid;gap:10px"><span><b>ID не совпадает.</b> У Марка Северина подтверждён 7000001, а в файле ${q.cid}. Похоже, он ехал с другого аккаунта, или это другой человек.</span><div class="opts"><button class="ui-btn ui-btn--outline ui-btn--sm" type="button" onclick="ok[${q.id}]=true;draw()">Связать только в этой гонке</button><button class="ui-btn ui-btn--ghost ui-btn--sm" type="button" onclick="delete link[${q.id}];draw()">Выбрать другого</button></div></div></div>`:''}${s==='done'&&link[q.id]==='none'?'<small class="full">Останется в таблице без ссылки на профиль, рейтинг не начислится.</small>':''}${s==='done'&&ok[q.id]?'<small class="full">Связан только в этой гонке. ID в профиле не изменится.</small>':''}</div>`}
+const rows=()=>ROWS.filter(r=>(cls==='all'||r.c===+cls)&&(!only||r.q)&&(!find||(r.d.join(' ')+r.num+r.car).toLowerCase().includes(find.toLowerCase())))
+const body=inl=>rows().map(r=>`<tr class="${r.q&&state(r.q)!=='done'?'q':''}"><td class="pos"><span class="ui-pos ${r.p<4?'ui-pos--'+r.p:''}">${r.st||r.p}</span></td><td class="num ui-num">${r.num}</td><td class="who">${r.d.map((d,k)=>`<span class="drv">${!k&&r.q?(state(r.q)==='done'?d+' '+(link[r.q.id]==='none'?'':'→ '+PIL.find(p=>p[0]===link[r.q.id])[1].split(' (')[0]):d+' <i>не найден</i>'):d}</span>`).join('')}${inl&&r.q?sel(r.q)+(state(r.q)==='bad'?`<button class="ui-btn ui-btn--danger ui-btn--sm" style="margin-top:6px" type="button" onclick="ok[${r.q.id}]=true;draw()">ID не совпадает: всё равно связать</button>`:''):''}</td><td class="car"><span class="ui-chip">${CL[r.c][0]}</span> ${r.car}</td><td class="laps is-num">${r.laps} кр.</td><td class="gap is-num">${r.st?'DQ':r.gap}</td><td class="best is-num">${r.best}</td></tr>`).join('')||'<tr><td colspan="7">Ничего не нашлось</td></tr>'
+const table=inl=>`<div class="tools"><div class="tabs">${[['all','Все 62'],['0','GTP 14'],['1','LMP2 16'],['2','GT3 32']].map(c=>`<button type="button" class="ui-chip ${cls===c[0]?'ui-chip--solid':''}" aria-pressed="${cls===c[0]}" onclick="cls='${c[0]}';draw()">${c[1]}</button>`).join('')}</div><input class="ui-input" type="search" id="find" placeholder="Пилот, номер, машина" value="${find}" oninput="find=this.value;document.querySelector('tbody').innerHTML=body(${inl})"><label class="ui-check"><input type="checkbox" ${only?'checked':''} onchange="only=this.checked;draw()">Только не найденные</label></div><div class="ui-table-wrap tw" tabindex="0" aria-label="Предпросмотр результатов"><table class="ui-table"><thead><tr><th>Место</th><th>№</th><th>Пилоты</th><th>Машина</th><th>Круги</th><th>Отрыв</th><th>Лучший круг</th></tr></thead><tbody>${body(inl)}</tbody></table></div><button class="ui-btn ui-btn--outline ui-btn--sm more" type="button" onclick="document.querySelector('.tw').classList.add('all');this.remove()">Показать все машины</button>`
+const head=s=>`<div class="filebar">${i('file')}<b>event-demo-results.json</b><span class="hint">Spa-Francorchamps, эндюранс 2 ч</span><button class="ui-btn ui-btn--ghost ui-btn--sm" type="button" onclick="el('s').value='file';draw()">Другой файл</button></div>${s==='again'?`<div class="ui-alert"><span>${i('warn')}</span><span><b>Результаты уже загружены.</b> Новый файл заменит их целиком, рейтинг пересчитается.</span></div>`:''}`
+const sum=()=>`<dl class="sum"><div><dt>Машин</dt><dd>62</dd></div><div><dt>Пилотов</dt><dd>${ROWS.reduce((a,r)=>a+r.d.length,0)}</dd></div><div><dt>Классов</dt><dd>3</dd></div><div><dt>Осталось связать</dt><dd>${left()}</dd></div></dl>`
+const warn=`<ul class="warn"><li>${i('warn')}<span>3 экипажа записались, но в файле их нет: #118, #240, #511. Попадут в «Не стартовал».</span></li><li>${i('warn')}<span>Машина Dallara P217 не входит в список машин гонки. Возьмём название из файла.</span></li></ul>`
+const foot=()=>`<div class="foot"><span>${left()?`Осталось решить: <b>${left()}</b>`:'Все пилоты разобраны'}</span><button class="ui-btn ui-btn--primary" type="button" ${left()?'disabled':''}>Сохранить результаты</button></div>`
+const pick=(err)=>`<div class="block"><div><h3>Результаты iRacing</h3><p class="hint">JSON из iRacing: страница результатов, «Export», формат JSON. Сначала покажем предпросмотр, на сайте ничего не изменится.</p></div>${err?`<div class="ui-alert" role="alert"><span>${i('warn')}</span><span><b>Это не результаты iRacing.</b> В файле нет списка машин. Проверьте, что выгрузили JSON всей сессии, а не CSV.</span></div>`:''}<input class="file" type="file" accept=".json" aria-label="Файл результатов" onchange="el('s').value='ask';draw()"><div><button class="ui-btn ui-btn--primary" type="button" onclick="el('s').value='ask';draw()">Показать предпросмотр</button></div></div>`
+const asks=()=>`<div class="block"><div><h3>Кто это? Не нашли по iRacing ID: ${Q.length}</h3><p class="hint">Выбрать можно только пилота, записанного на гонку.</p></div>${Q.map(fix).join('')}</div>`
+const q0=new URLSearchParams(location.hash.slice(1)), el=k=>document.getElementById(k)
+function draw(){const v=el('v').value,s=el('s').value,t=el('t').value;document.documentElement.dataset.theme=t
+  const y=document.querySelector('.tw')?.scrollTop
+  el('app').innerHTML=s==='file'?pick():s==='err'?pick(1):v==='a'?head(s)+sum()+warn+table(true)+foot():v==='b'?head(s)+sum()+`<div class="block"><h3>На что обратить внимание</h3>${warn}</div>`+asks()+`<div class="block"><h3>Предпросмотр</h3>${table(false)}</div>`+foot()
+   :`<div class="steps">${['1. Файл','2. Пилоты','3. Проверка'].map((x,k)=>`<button type="button" class="ui-chip ${k===step?'ui-chip--solid':''}" onclick="step=${k||1};draw()">${x}</button>`).join('')}</div>`+head(s)+(step===1?asks()+`<div class="foot"><span>Осталось решить: <b>${left()}</b></span><button class="ui-btn ui-btn--primary" type="button" ${left()?'disabled':''} onclick="step=2;draw()">Дальше</button></div>`:sum()+warn+table(false)+foot())
+  const tw=document.querySelector('.tw');if(tw&&y)tw.scrollTop=y
+  history.replaceState(null,'',`#v=${v}&s=${s}&t=${t}`)}
+el('v').value=q0.get('v')||'b'; el('s').value=q0.get('s')||'ask'; el('t').value=q0.get('t')||'dark'
+for(const k of 'vst')el(k).onchange=draw
+draw()
+</script>
+</body>
+</html>

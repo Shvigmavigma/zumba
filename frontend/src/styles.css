@@ -2889,6 +2889,10 @@ textarea {
   background: color-mix(in srgb, var(--panel-muted) 46%, var(--panel));
 }
 
+.race-classes {
+  margin: 0;
+}
+
 .race-car-picker-head {
   display: flex;
   align-items: center;

@@ -7,6 +7,7 @@ import { useI18n } from 'vue-i18n'
 import { AlertCircle, ArrowRight, CheckCircle2, Clock3, LogIn, Lock, Send, Users, XCircle } from 'lucide-vue-next'
 import Countdown from '../../ui/fx/Countdown.vue'
 import FormField from '../../ui/FormField.vue'
+import CarField from '../../components/CarField.vue'
 import LiveryField from '../../components/LiveryField.vue'
 import { liveryForCar } from '../../livery'
 import { formatPilotNumber } from '../../pilotDisplay'
@@ -17,6 +18,8 @@ import { registrationPhase } from './helpers'
 const props = defineProps({
   championship: { type: Object, required: true },
   allowedCars: { type: Array, default: () => [] },
+  /** The championship's classes with their cars, [{ name, cars }]. */
+  carClasses: { type: Array, default: () => [] },
   myRegistration: { type: Object, default: null },
   canChangeMyCar: { type: Boolean, default: false }
 })
@@ -144,7 +147,8 @@ function shortDate(value) {
         </template>
       </FormField>
 
-      <FormField :label="t('championships.car')" :hint="carHint" required>
+      <CarField v-if="carClasses.length > 1" v-model="car" :classes="carClasses" />
+      <FormField v-else :label="t('championships.car')" :hint="carHint" required>
         <template #default="{ id, describedBy }">
           <select v-if="allowedCars.length" :id="id" v-model="car" class="ui-select" required :aria-describedby="describedBy">
             <option value="" disabled>{{ t('championships.chooseCar') }}</option>
@@ -163,7 +167,8 @@ function shortDate(value) {
     </form>
 
     <form v-if="canChangeMyCar" class="reg__form reg__form--car" @submit.prevent="emit('change-car')">
-      <FormField :label="t('championships.myCar')" :hint="t('champPage.reg.myCarHint')">
+      <CarField v-if="carClasses.length > 1" v-model="myCar" :classes="carClasses" />
+      <FormField v-else :label="t('championships.myCar')" :hint="t('champPage.reg.myCarHint')">
         <template #default="{ id, describedBy }">
           <select v-if="allowedCars.length" :id="id" v-model="myCar" class="ui-select" required :aria-describedby="describedBy">
             <option value="" disabled>{{ t('championships.chooseCar') }}</option>

@@ -40,6 +40,7 @@ const profileFields = computed(() => {
     { label: t('fields.team'), value: user.value.team_name || t('common.none') },
     { label: t('fields.discord'), value: user.value.discord },
     { label: t('fields.games'), value: gameList.value },
+    { label: t('fields.iracingId'), value: user.value.iracing_id },
     { label: t('profile.favoriteCar'), value: user.value.favorite_car },
     { label: t('common.role'), value: roleLabel(t, user.value.role) },
     { label: t('common.status'), value: statusLabel(t, user.value.status) },
@@ -76,6 +77,7 @@ function profileFieldLabel(key) {
     country: t('fields.country'),
     discord: t('fields.discord'),
     games: t('fields.games'),
+    iracing_id: t('fields.iracingId'),
     favorite_car: t('profile.favoriteCar')
   }
   return labels[key] || key.replaceAll('_', ' ')

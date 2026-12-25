@@ -8,10 +8,14 @@ import { useI18n } from 'vue-i18n'
 import { AlertTriangle, Car, Check, Hash, Info, Mail, Pencil, Send, ShieldCheck, Trash2, UserPlus, Users, X } from 'lucide-vue-next'
 import FormField from '../../ui/FormField.vue'
 import EmptyState from '../../ui/EmptyState.vue'
+import CarField from '../CarField.vue'
+import IracingGate from '../IracingGate.vue'
 import LiveryField from '../LiveryField.vue'
 import CrewCard from './CrewCard.vue'
 import PilotPicker from './PilotPicker.vue'
+import { defaultCar } from '../../carClasses'
 import { formatPilotNumber } from '../../pilotDisplay'
+import { iracingBlockedPilots, iracingEntryBlock } from '../../iracing'
 import { liveryForCar, liveryIssue, liveryValue } from '../../livery'
 import { state } from '../../store'
 import { CREW_NAME_MAX_LENGTH, crewApi, crewNameIssue, crewPilotName, normalizeCrewName } from '../../crews'
@@ -20,6 +24,8 @@ const props = defineProps({
   kind: { type: String, default: 'race' },
   eventId: { type: [Number, String], required: true },
   allowedCars: { type: Array, default: () => [] },
+  /** Classes of a multiclass event with their cars, [{ name, cars }]. */
+  carClasses: { type: Array, default: () => [] },
   game: { type: String, default: 'ACC' },
   canManage: { type: Boolean, default: false },
   maxCrews: { type: Number, default: 0 }
@@ -54,7 +60,7 @@ const staffRenameValue = ref('')
 const staffAddId = ref(null)
 
 function emptyForm() {
-  return { name: '', car: props.allowedCars[0] || '', number: '', livery: '' }
+  return { name: '', car: defaultCar(props.allowedCars, props.carClasses), number: '', livery: '' }
 }
 
 const maxPilots = computed(() => Number(data.value?.event?.crew_max_pilots) || 0)
@@ -68,6 +74,9 @@ const registrationOpen = computed(() => Boolean(data.value?.registration_open))
 const changesOpen = computed(() => Boolean(data.value?.changes_open))
 const cars = computed(() => props.allowedCars || [])
 const isAc = computed(() => props.game === 'AC')
+
+// Without a confirmed iRacing ID a pilot can neither register a crew nor accept a place in one.
+const iracingBlock = computed(() => iracingEntryBlock({ game: props.game, championship_id: props.kind === 'championship' ? props.eventId : null }, state.user))
 
 function activeSeats(crew) {
   return crew.members.filter((member) => ['accepted', 'invited', 'queued'].includes(member.status))
@@ -111,8 +120,20 @@ async function load() {
   }
 }
 
-/** Runs a crew action: the list comes back from the server after every change. */
-async function run(action, success = '') {
+/** The error to show; a missing iRacing ID is told with the names of the pilots it is about. */
+function errorText(err, pilots) {
+  const known = [...pilots, state.user, ...crews.value.flatMap((crew) => crew.members.map((member) => member.user))]
+  const blocked = iracingBlockedPilots(err, (id) => crewPilotName(known.find((pilot) => Number(pilot?.id) === id), `ID ${id}`))
+  if (!blocked) return err.message
+  return [
+    blocked.missing && t('iracing.crew.missing', { names: blocked.missing }),
+    blocked.pending && t('iracing.crew.pending', { names: blocked.pending }),
+    t('iracing.crew.outcome')
+  ].filter(Boolean).join(' ')
+}
+
+/** Runs a crew action on these pilots: the list comes back from the server after every change. */
+async function run(action, success = '', pilots = []) {
   error.value = ''
   notice.value = ''
   busy.value = true
@@ -124,7 +145,7 @@ async function run(action, success = '') {
     emit('changed')
     return true
   } catch (err) {
-    error.value = err.message
+    error.value = errorText(err, pilots)
     return false
   } finally {
     busy.value = false
@@ -145,11 +166,11 @@ async function registerCrew() {
   if (!formValid.value) return
   const ok = await run(() => crewApi.register(props.kind, props.eventId, {
     name: normalizeCrewName(form.value.name),
-    car_model: form.value.car || cars.value[0] || 'TBD',
+    car_model: form.value.car || 'TBD',
     race_number: Number(form.value.number),
     ...(isAc.value ? { livery: liveryValue(form.value.livery) } : {}),
     invite_user_ids: invitees.value.map((pilot) => pilot.id)
-  }), t('crews.notice.registered'))
+  }), t('crews.notice.registered'), invitees.value)
   if (ok) {
     form.value = emptyForm()
     invitees.value = []
@@ -173,7 +194,7 @@ async function saveRename() {
 }
 
 function startDetails() {
-  detailsCar.value = myCrew.value.car_model || cars.value[0] || ''
+  detailsCar.value = myCrew.value.car_model || defaultCar(cars.value, props.carClasses)
   detailsNumber.value = myCrew.value.race_number ? String(myCrew.value.race_number) : ''
   detailsLivery.value = myCrew.value.livery || ''
   detailsOpen.value = true
@@ -194,7 +215,7 @@ async function invite(pilot) {
   if (!myCrew.value) return
   const immediate = nextInviteIsImmediate.value
   if (!immediate && myCrew.value.status === 'approved' && !window.confirm(t('crews.confirm.inviteModeration'))) return
-  await run(() => crewApi.invite(myCrew.value.id, pilot.id), immediate ? t('crews.notice.invitedNow', { name: crewPilotName(pilot) }) : t('crews.notice.invitedLater', { name: crewPilotName(pilot) }))
+  await run(() => crewApi.invite(myCrew.value.id, pilot.id), immediate ? t('crews.notice.invitedNow', { name: crewPilotName(pilot) }) : t('crews.notice.invitedLater', { name: crewPilotName(pilot) }), [pilot])
 }
 
 async function removeMember(member) {
@@ -230,17 +251,17 @@ function addStaffMember(pilot) {
 }
 
 async function registerManually() {
-  if (crewNameIssue(staffForm.value.name) || !staffCreator.value || !staffForm.value.number || numberError(staffForm.value.number)) {
+  if (crewNameIssue(staffForm.value.name) || !staffCreator.value || !staffForm.value.number || numberError(staffForm.value.number) || (cars.value.length && !staffForm.value.car)) {
     error.value = t('crews.staff.fillAll')
     return
   }
   const ok = await run(() => crewApi.registerManually(props.kind, props.eventId, {
     name: normalizeCrewName(staffForm.value.name),
-    car_model: staffForm.value.car || cars.value[0] || 'TBD',
+    car_model: staffForm.value.car || 'TBD',
     race_number: Number(staffForm.value.number),
     creator_id: staffCreator.value.id,
     member_user_ids: staffMembers.value.map((pilot) => pilot.id)
-  }), t('crews.notice.registeredByStaff'))
+  }), t('crews.notice.registeredByStaff'), [staffCreator.value, ...staffMembers.value])
   if (ok) {
     staffForm.value = emptyForm()
     staffCreator.value = null
@@ -260,7 +281,7 @@ async function saveStaffRename(crew) {
 }
 
 async function staffAdd(crew, pilot) {
-  await run(() => crewApi.staffAddMember(crew.id, pilot.id), t('crews.notice.added', { name: crewPilotName(pilot) }))
+  await run(() => crewApi.staffAddMember(crew.id, pilot.id), t('crews.notice.added', { name: crewPilotName(pilot) }), [pilot])
   staffAddId.value = null
 }
 
@@ -277,8 +298,8 @@ const title = computed(() => {
 })
 
 watch(() => props.allowedCars, () => {
-  if (!form.value.car) form.value.car = props.allowedCars[0] || ''
-  if (!staffForm.value.car) staffForm.value.car = props.allowedCars[0] || ''
+  if (!form.value.car) form.value.car = defaultCar(props.allowedCars, props.carClasses)
+  if (!staffForm.value.car) staffForm.value.car = defaultCar(props.allowedCars, props.carClasses)
 })
 watch(() => props.eventId, load)
 onMounted(load)
@@ -308,8 +329,9 @@ defineExpose({ reload: load })
         <p v-if="myCrew" class="ui-alert ui-alert--info"><Info :size="18" />{{ t('crews.invite.alreadyInCrew', { name: myCrew.display_name }) }}</p>
         <CrewCard v-for="invitation in invitations" :key="invitation.member_id" :crew="invitation.crew" :max-pilots="maxPilots">
           <p class="crews__lead">{{ t('crews.invite.from', { name: crewPilotName(invitation.invited_by, t('crews.invite.someone')) }) }}</p>
+          <IracingGate v-if="iracingBlock && !myCrew" :reason="iracingBlock" invitation />
           <div class="crews__actions">
-            <button class="ui-btn ui-btn--primary ui-btn--sm" type="button" :disabled="busy || Boolean(myCrew) || !changesOpen" @click="accept(invitation)"><Check :size="16" />{{ t('crews.invite.accept') }}</button>
+            <button class="ui-btn ui-btn--primary ui-btn--sm" type="button" :disabled="busy || Boolean(myCrew) || Boolean(iracingBlock) || !changesOpen" @click="accept(invitation)"><Check :size="16" />{{ t('crews.invite.accept') }}</button>
             <button class="ui-btn ui-btn--outline ui-btn--sm" type="button" :disabled="busy || !changesOpen" @click="decline(invitation)"><X :size="16" />{{ t('crews.invite.decline') }}</button>
           </div>
           <p class="ui-faint crews__note">{{ t('crews.invite.ignoreNote') }}</p>
@@ -342,12 +364,7 @@ defineExpose({ reload: load })
             <!-- Car and number -->
             <form v-else-if="detailsOpen" class="crews__inline" @submit.prevent="saveDetails">
               <div class="crews__row">
-                <FormField v-slot="{ id }" :label="t('common.car')" :icon="Car">
-                  <select :id="id" v-model="detailsCar" class="ui-select">
-                    <option v-if="!cars.length" value="">TBD</option>
-                    <option v-for="item in cars" :key="item">{{ item }}</option>
-                  </select>
-                </FormField>
+                <CarField v-model="detailsCar" :cars="cars" :classes="carClasses" />
                 <FormField v-slot="{ id, invalid }" :label="t('crews.form.number')" :error="detailsNumberError" :icon="Hash" required>
                   <input :id="id" v-model="detailsNumber" class="ui-input crews__number" inputmode="numeric" maxlength="3" required :aria-invalid="invalid" />
                 </FormField>
@@ -380,7 +397,8 @@ defineExpose({ reload: load })
 
       <!-- A new crew -->
       <template v-else-if="state.user && registrationOpen">
-        <form class="crews__form" novalidate @submit.prevent="registerCrew">
+        <IracingGate v-if="iracingBlock" :reason="iracingBlock" />
+        <form v-else class="crews__form" novalidate @submit.prevent="registerCrew">
           <p class="crews__lead">{{ t('crews.form.lead', { max: maxPilots }) }}</p>
           <FormField
             v-slot="{ id, describedBy, invalid }"
@@ -395,12 +413,7 @@ defineExpose({ reload: load })
             <input :id="id" v-model="form.name" class="ui-input" :maxlength="CREW_NAME_MAX_LENGTH + 8" autocomplete="off" :aria-describedby="describedBy" :aria-invalid="invalid" @blur="formTouched = true" />
           </FormField>
           <div class="crews__row">
-            <FormField v-slot="{ id, describedBy }" :label="t('common.car')" :hint="t('racePage.form.carHint')" :icon="Car">
-              <select :id="id" v-model="form.car" class="ui-select" :aria-describedby="describedBy">
-                <option v-if="!cars.length" value="">TBD</option>
-                <option v-for="item in cars" :key="item">{{ item }}</option>
-              </select>
-            </FormField>
+            <CarField v-model="form.car" :cars="cars" :classes="carClasses" :hint="t('racePage.form.carHint')" />
             <FormField v-slot="{ id, describedBy, invalid }" :label="t('crews.form.number')" :hint="t('crews.form.numberHint')" :error="formNumberError" :icon="Hash" required>
               <input :id="id" v-model="form.number" class="ui-input crews__number" inputmode="numeric" maxlength="3" placeholder="001" required :aria-describedby="describedBy" :aria-invalid="invalid" />
             </FormField>
@@ -475,12 +488,7 @@ defineExpose({ reload: load })
             <input :id="id" v-model="staffForm.name" class="ui-input" :aria-invalid="invalid" />
           </FormField>
           <div class="crews__row">
-            <FormField v-slot="{ id }" :label="t('common.car')" :icon="Car">
-              <select :id="id" v-model="staffForm.car" class="ui-select">
-                <option v-if="!cars.length" value="">TBD</option>
-                <option v-for="item in cars" :key="item">{{ item }}</option>
-              </select>
-            </FormField>
+            <CarField v-model="staffForm.car" :cars="cars" :classes="carClasses" />
             <FormField v-slot="{ id, invalid }" :label="t('crews.form.number')" :error="numberError(staffForm.number)" :icon="Hash" required>
               <input :id="id" v-model="staffForm.number" class="ui-input crews__number" inputmode="numeric" maxlength="3" :aria-invalid="invalid" />
             </FormField>

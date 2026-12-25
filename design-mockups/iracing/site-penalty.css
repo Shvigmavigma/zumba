@@ -1,0 +1,360 @@
+/* Стили живых компонентов сайта, выгружены из .vue для макетов. Руками не править. */
+
+.pm {
+  gap: 18px;
+}
+
+.pm__title {
+  display: grid;
+  gap: 6px;
+}
+
+.pm__title h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(18px, 2vw, 24px);
+  text-transform: uppercase;
+}
+
+.pm__count {
+  margin: 0;
+  color: var(--c-text-3);
+  font-size: 13px;
+}
+
+.pm__tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pm__create {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--bm-red) 30%, var(--c-line));
+  border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--bm-red) 6%, var(--c-sunken));
+}
+
+.pm__create-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.pm__create-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.pm__list {
+  display: grid;
+  gap: 10px;
+}
+
+.pm__card {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-lg);
+  background: var(--c-surface-solid);
+  scroll-margin: 20px;
+  transition: border-color var(--dur-2), box-shadow var(--dur-3);
+}
+
+.pm__card.is-own {
+  border-color: var(--c-blue-line);
+}
+
+.pm__card.is-focused {
+  border-color: var(--bm-red);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--bm-red) 18%, transparent);
+  animation: pm-focus 1.4s var(--ease-out) 2;
+}
+
+@keyframes pm-focus {
+  50% {
+    box-shadow: 0 0 0 8px color-mix(in srgb, var(--bm-red) 10%, transparent);
+  }
+}
+
+.pm__card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pm__who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.pm__who-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pm__name {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 14.5px;
+}
+
+.pm__sub {
+  color: var(--c-text-3);
+  font-size: 12.5px;
+}
+
+.pm__badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.pm__impact {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: var(--c-sunken);
+}
+
+.pm__value {
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--bm-red) 14%, transparent);
+  color: color-mix(in srgb, var(--bm-red) 85%, var(--c-text));
+  font-size: 14px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.pm__impact-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pm__impact-text strong {
+  font-size: 13.5px;
+}
+
+.pm__impact-text span,
+.pm__date {
+  color: var(--c-text-3);
+  font-size: 12px;
+}
+
+.pm__desc {
+  margin: 0;
+  color: var(--c-text-2);
+  font-size: 14px;
+  line-height: 1.55;
+  white-space: pre-line;
+}
+
+.pm__appeal {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+
+.pm__reason {
+  margin: 0;
+  color: var(--c-text-2);
+  font-size: 13px;
+}
+
+.pm__appeal-form {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--c-blue-line);
+  border-radius: var(--r-md);
+  background: var(--c-blue-soft);
+}
+
+.pm__appeal-lead {
+  margin: 0;
+  color: var(--c-text-2);
+  font-size: 13px;
+}
+
+.pm-enter-active,
+.pm-leave-active {
+  transition: opacity var(--dur-2) var(--ease-out);
+}
+
+.pm-enter-active .pm,
+.pm-leave-active .pm {
+  transition: transform var(--dur-3) var(--ease-ios), filter var(--dur-2) var(--ease-out);
+}
+
+.pm-enter-from,
+.pm-leave-to {
+  opacity: 0;
+}
+
+.pm-enter-from .pm,
+.pm-leave-to .pm {
+  filter: blur(6px);
+  transform: translateY(18px) scale(0.97);
+}
+
+.pm-drop-enter-active,
+.pm-drop-leave-active {
+  transition: opacity var(--dur-2) var(--ease-out), transform var(--dur-3) var(--ease-ios);
+}
+
+.pm-drop-enter-from,
+.pm-drop-leave-to {
+  opacity: 0;
+  transform: translateY(-8px) scale(0.98);
+}
+
+@media (max-width: 640px) {
+  .pm-backdrop {
+    align-items: end;
+    padding: 0;
+  }
+
+  .pm {
+    max-height: 92dvh;
+    border-radius: var(--r-xl) var(--r-xl) 0 0;
+  }
+
+  .pm__create-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pm__impact {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .pm__date {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pm-enter-active,
+  .pm-leave-active,
+  .pm-enter-active .pm,
+  .pm-leave-active .pm,
+  .pm-drop-enter-active,
+  .pm-drop-leave-active {
+    transition: none;
+  }
+
+  .pm__card.is-focused {
+    animation: none;
+  }
+}
+
+.field {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.field__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.field__label {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--c-text);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.field__req {
+  color: var(--bm-blue-bright);
+  font-weight: 700;
+}
+
+.field__opt {
+  color: var(--c-text-3);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.field__count {
+  color: var(--c-text-3);
+  font-size: 11px;
+}
+
+.field__count.is-near {
+  color: var(--bm-amber);
+}
+
+.field__control {
+  position: relative;
+  display: grid;
+}
+
+.field__icon {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  z-index: 1;
+  color: var(--c-text-3);
+  pointer-events: none;
+  transform: translateY(-50%);
+  transition: color var(--dur-2);
+}
+
+.field.has-icon :slotted(.ui-input),
+.field.has-icon :slotted(.ui-select) {
+  padding-left: 44px;
+}
+
+.field:focus-within .field__icon {
+  color: var(--c-accent-text);
+}
+
+.field.has-success :slotted(.ui-input) {
+  border-color: color-mix(in srgb, var(--bm-green) 55%, transparent);
+}
+
+.field__hint {
+  margin: 0;
+  color: var(--c-text-3);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.field__msg {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 550;
+}
+
+.field__msg--error {
+  color: color-mix(in srgb, var(--bm-red) 85%, var(--c-text));
+}
+
+.field__msg--ok {
+  color: color-mix(in srgb, var(--bm-green) 85%, var(--c-text));
+}

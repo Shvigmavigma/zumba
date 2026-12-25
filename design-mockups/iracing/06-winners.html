@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Макет 6: победители классов</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Onest:wght@400;500;600;700;800&family=Unbounded:wght@300;500;600;700;800;900&display=swap">
+<link rel="stylesheet" href="../../frontend/src/design/index.css">
+<link rel="stylesheet" href="site-winners.css">
+<style>
+*{box-sizing:border-box}
+.mk{position:sticky;top:0;z-index:100;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:10px 16px;background:var(--c-surface-solid);border-bottom:1px solid var(--c-line-strong);font-size:13px}
+.mk label{display:flex;gap:8px;align-items:center;color:var(--c-text-2)}
+.mk select{min-height:36px;padding:0 10px;border-radius:10px;border:1px solid var(--c-line-strong);background:var(--c-elevated);color:var(--c-text);font:inherit;max-width:100%}
+.wrap{display:grid;gap:22px;width:min(1180px,100%);margin-inline:auto;padding:28px 16px 60px}.wrap>*{min-width:0}
+.two{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:22px;align-items:start}.two>*{min-width:0}
+.note{margin:0;color:var(--c-text-3);font-size:13px}
+.hero__finish.multi{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.hero__stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.cls{padding:1px 7px;border-radius:6px;background:var(--c-blue-soft);color:var(--c-accent-text);font:700 11px var(--font-mono);white-space:nowrap}
+.results__cls{display:inline-flex;gap:6px;align-items:center}
+.av{display:grid;place-items:center;border-radius:50%;color:#fff;font-weight:700}
+.tag{margin-right:.32em}
+.intro__word.is-accent{display:inline-flex;align-items:center}
+/* B: три имени в среднем ряду и через один от него */
+.intro.is-c .intro__wall--name{animation:none}
+svg.i{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}.hero__finish.multi .is-winner{grid-column:auto}}
+@media(max-width:520px){.hero__finish.multi{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<nav class="mk" aria-label="Управление макетом">
+  <b>Макет</b>
+  <label>Вариант <select id="v"><option value="a">A. Анимация только абсолютному победителю</option><option value="b">B. Все победители на одном экране</option><option value="c">C. Победители по очереди</option></select></label>
+  <label>Гонка <select id="s"><option value="solo">Личная, 3 класса</option><option value="crew">Экипажи, 3 класса</option><option value="one">Один класс, как сейчас</option></select></label>
+  <label>Тема <select id="t"><option value="dark">Тёмная</option><option value="light">Светлая</option></select></label>
+  <button class="ui-btn ui-btn--primary ui-btn--sm" type="button" id="play">Повторить анимацию</button>
+</nav>
+<main class="wrap">
+  <div id="hero"></div>
+  <div class="two"><div id="prof"></div><div id="home"></div></div>
+</main>
+<script type="module">
+import{INTRO_END_MS,INTRO_TIMING,PIXEL_BLOCK,WINNER_WORD,accentParts,pixelOrder,wallRows,wallScale}from'../../frontend/src/pages/race/winnerIntro.js'
+const svg=p=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`
+const CUP=svg('<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0ZM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/>'),TIMER=svg('<path d="M10 2h4M12 14l3-3"/><circle cx="12" cy="14" r="8"/>'),FLAG=svg('<path d="M5 22V4h13l-3 4 3 4H5"/>')
+const W={solo:[['GTP','Марк','Северин','1:30:13.482','Cadillac V-Series.R GTP'],['LMP2','Ада','Клён','1:30:15.619','Dallara P217'],['GT3','Лина','Озёрская','1:30:17.756','Ferrari 296 GT3']],
+ crew:[['GTP','Полярный круг','','6:00:13.482','Cadillac V-Series.R GTP'],['LMP2','Северный апекс','','6:00:15.619','Dallara P217'],['GT3','Ночной бокс','','6:00:17.756','Ferrari 296 GT3']]}
+W.one=[['GT3','Лина','Озёрская','0:53:24.618','Ferrari 296 GT3']]
+const el=k=>document.getElementById(k),full=w=>(w[1]+' '+w[2]).trim()
+const STEP=1050
+let timer,raf
+function intro(host,v,ws){
+ const multi=ws.length>1,rows=wallRows({rows:17}),id='h'+Date.now()
+ const seq=v==='c'&&multi?ws:[ws[0]],extra=(seq.length-1)*STEP,T={...INTRO_TIMING,clearAt:INTRO_TIMING.clearAt+extra,revealAt:INTRO_TIMING.revealAt+extra},end=INTRO_END_MS+extra
+ const word=(w,look,tag)=>{const a=accentParts(w);return look==='accent'?`<span class="intro__word is-accent">${tag?`<span class="intro__word is-solid tag">${tag}</span>`:''}<b>${a.first}</b><span class="intro__hollow" style="filter:url(#${id}) drop-shadow(0 0 14px rgba(255,255,255,.3))">${a.rest}</span></span>`:`<span class="intro__word is-${look}">${w}</span>`}
+ const wall=(key,rowWord,scale,style='',tagOf=()=>'')=>`<div class="intro__wall intro__wall--${key}" style="--scale:${scale};${style}">${rows.map(r=>{const w=rowWord(r.id);return`<div class="intro__row" style="--dir:${r.dir};--far:${r.far}"><div class="intro__track">${r.words.map((x,i)=>{const acc=tagOf(r.id)!==''&&i===2;return word(w,acc||x.look==='accent'?'accent':x.look==='solid'&&key==='name'&&multi?'ghost':x.look,acc?tagOf(r.id):'')}).join('')}</div></div>`}).join('')}</div>`
+ let names
+ if(v==='b'&&multi){const band=id=>id<=7?ws[0]:id>=9?ws[2]:ws[1],mid={6:0,8:1,10:2}
+  names=wall('name',id=>band(id)[1],Math.min(...ws.map(w=>wallScale(w[0]+w[1]))),'',id=>id in mid?ws[mid[id]][0]:'')}
+ else names=seq.map((w,k)=>{const at=T.nameAt+k*STEP,last=k===seq.length-1;return wall('name',()=>w[1],wallScale(multi&&v==='c'?w[0]+w[1]:w[1]),`--name-at:${at}ms;${last?'':`--clear-at:${at+STEP-60}ms;--clear-ms:180ms`}`,id=>id===8&&multi&&v==='c'?w[0]:'')}).join('')
+ const n=document.createElement('div');n.className='intro';n.setAttribute('aria-hidden','true')
+ n.style.cssText=`--pixels-at:${T.pixelsAt}ms;--pixels-ms:${T.pixelsMs}ms;--name-at:${T.nameAt}ms;--clear-at:${T.clearAt}ms;--clear-ms:${T.clearMs}ms;--total:${end}ms`
+ n.innerHTML=`<svg class="intro__defs" width="0" height="0"><filter id="${id}" x="-4%" y="-12%" width="108%" height="124%" color-interpolation-filters="sRGB"><feMorphology in="SourceAlpha" operator="dilate" radius="2" result="wide"/><feComposite in="wide" in2="SourceAlpha" operator="out" result="ring"/><feFlood flood-color="#fff"/><feComposite in2="ring" operator="in"/></filter></svg><canvas class="intro__pixels"></canvas>`+wall('winner',()=>WINNER_WORD,1)+names
+ host.append(n);const stop=()=>{clearTimeout(timer);cancelAnimationFrame(raf);n.remove()};n.onclick=()=>{host.classList.add('is-intro-skipped');stop()};timer=setTimeout(stop,end)
+ const c=n.querySelector('canvas'),b=host.getBoundingClientRect(),x=c.getContext('2d'),cols=Math.ceil(b.width/PIXEL_BLOCK)|1,rw=Math.ceil(b.height/PIXEL_BLOCK)|1;c.width=cols;c.height=rw;c.style.width=cols*PIXEL_BLOCK+'px';c.style.height=rw*PIXEL_BLOCK+'px'
+ const ord=pixelOrder(cols,rw),clock=c.getAnimations()[0];let shown=-1;(function d(){const p=Math.floor((clock?.effect.getComputedTiming().progress??1)*16)/16;if(p!==shown){shown=p;x.clearRect(0,0,cols,rw);x.fillStyle='#020409';ord.forEach((o,i)=>{if(o<p)x.fillRect(i%cols,Math.floor(i/cols),1,1)})}raf=requestAnimationFrame(d)})()
+ host.style.setProperty('--intro-reveal',T.revealAt+'ms')}
+function hero(v,ws,play){const multi=ws.length>1
+ const tile=(w,l)=>`<a href="#" onclick="return false" class="hero__finish-tile is-winner"><span class="hero__finish-label">${CUP}${l}</span><strong>${full(w)}</strong><span class="ui-num">${w[3]}</span></a>`
+ const fast=`<div class="hero__finish-tile is-fastest"><span class="hero__finish-label">${TIMER}Лучший круг</span><strong class="ui-num">1:36.206</strong><span>${full(ws[0])}</span></div><div class="hero__finish-tile is-count"><span class="hero__finish-label">${FLAG}Финишировали</span><strong class="hero__count">${multi?41:22}</strong></div>`
+ const sur=!multi||v==='a'?ws[0][2]||ws[0][1]:''
+ el('hero').innerHTML=`<section class="hero is-finished ${play?'has-intro':''}"><div class="hero__media"><div class="hero__art hero__art--fallback"></div></div><div class="hero__shade"></div>${sur?`<div class="hero__surname" aria-hidden="true">${sur}</div>`:''}<div class="hero__body"><a class="hero__back" href="#" onclick="return false">К календарю</a><div class="hero__chips"><span class="ui-chip ui-chip--solid">iRacing</span><span class="ui-chip">Завершена</span>${ws.map(w=>`<span class="ui-chip ui-chip--blue">${w[0]}</span>`).join('')}</div><h1 class="hero__title ui-display">Ночь на старом аэродроме</h1><ul class="hero__meta"><li>Sebring International Raceway</li><li>28 ноября, 19:00</li></ul>${multi?`<div><div class="hero__finish multi">${ws.map(w=>tile(w,'Победитель '+w[0])).join('')}</div><div class="hero__stats">${fast}</div></div>`:`<div class="hero__finish">${tile(ws[0],'Победитель')}${fast}</div>`}<footer class="hero__actions"><button class="ui-btn ui-btn--primary ui-btn--lg" type="button">Смотреть результаты</button></footer></div></section>`
+ if(play)intro(el('hero').firstChild,v,ws)}
+const R=[[1,'GT3','Ночь на старом аэродроме','Sebring · 28 ноя.','Ferrari 296 GT3','1:30:17','+18'],[4,'GTP','Вечер прототипов','Daytona · 21 ноя.','BMW M Hybrid V8','2:00:40','+3'],[2,'','Кубок одного класса','Monza · 14 ноя.','Porsche 911 GT3 R (992)','45:12','+9']]
+const profile=()=>`<section class="stats ui-card"><header class="stats__head"><div class="ui-card__title"><p class="ui-eyebrow ui-eyebrow--accent">Профиль пилота</p><h2>Последние результаты</h2></div></header><ul class="results">${R.map(r=>`<li><a class="results__row" href="#" onclick="return false"><span class="ui-pos ${r[0]<4?'ui-pos--'+r[0]:''}">P${r[0]}</span><span class="results__main"><strong>${r[2]}</strong><small>${r[1]?`<span class="cls">${r[1]}</span> `:''}${r[3]} · iRacing</small></span><span class="results__car">${r[4]}</span><span class="results__finish ui-num">${r[5]}</span><span class="results__delta ui-num is-positive">${r[6]}</span></a></li>`).join('')}</ul><p class="note">Место всегда в классе. Метка класса есть только у гонок с несколькими классами.</p></section>`
+const HUE=['#1652d8','#a83279','#0f766e']
+const home=ws=>{const m=ws.length>1,list=m?ws.map((w,i)=>[full(w),1,w[0],HUE[i]]):[['Глеб Камнев',2,'P2',HUE[2]],[full(ws[0]),1,'P1',HUE[0]],['Соня Гранд',3,'P3',HUE[1]]]
+ return`<section class="latest ui-glass"><header class="latest__head"><div><p class="ui-eyebrow ui-eyebrow--accent">Главная страница</p><h2 class="ui-title latest__title">Последняя гонка</h2></div></header><div class="latest__race"><strong class="latest__name">Ночь на старом аэродроме</strong><span class="latest__meta">Sebring · iRacing · 28 ноя.</span></div><div class="latest__podium">${list.map(p=>`<a class="latest__step is-p${p[1]}" href="#" onclick="return false"><span class="user-avatar latest__avatar av" style="background:${p[3]}">${p[0].split(' ').map(x=>x[0]).join('')}</span><span class="latest__driver">${p[0]}</span><span class="latest__block"><b class="ui-num">${p[2]}</b></span></a>`).join('')}</div>${m?'<p class="note">Победители классов вместо первой тройки.</p>':''}</section>`}
+function draw(play=true){clearTimeout(timer);cancelAnimationFrame(raf);const v=el('v').value,s=el('s').value,t=el('t').value;document.documentElement.dataset.theme=t
+ hero(v,W[s],play);el('prof').innerHTML=profile();el('home').innerHTML=home(W[s]);history.replaceState(null,'',`#v=${v}&s=${s}&t=${t}`)}
+window.draw=draw
+const q0=new URLSearchParams(location.hash.slice(1));el('v').value=q0.get('v')||'b';el('s').value=q0.get('s')||'solo';el('t').value=q0.get('t')||'dark'
+for(const k of 'vst')el(k).onchange=()=>draw();el('play').onclick=()=>{scrollTo(0,0);draw()}
+draw(q0.get('p')!=='0')
+</script>
+</body>
+</html>

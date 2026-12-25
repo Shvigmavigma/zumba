@@ -47,7 +47,7 @@ const props = defineProps({
   trackFrame: { type: Object, default: null },
   /** open | full | registered | owner-only | login | external | soon | closed | live | finished */
   cta: { type: String, default: 'closed' },
-  summary: { type: Object, default: () => ({ winner: null, fastest: null, finishers: 0 }) },
+  summary: { type: Object, default: () => ({ winner: null, winners: [], fastest: null, finishers: 0 }) },
   hasResults: { type: Boolean, default: false }
 })
 // Staff-entered server links: only web links ever reach the href.
@@ -84,10 +84,15 @@ const weatherKey = computed(() => dominantWeatherKey(props.race))
 const weatherIcon = computed(() => WEATHER_ICONS[weatherKey.value] || WEATHER_ICONS.clear)
 const weatherChance = computed(() => Math.round(Number(props.race.weather_chances?.[weatherKey.value] || 0)))
 const hasTemperature = computed(() => Number.isFinite(Number(props.race.track_temperature)) && props.race.track_temperature !== null)
+/** One tile for the winner, or one for the winner of every class. */
+const winnerTiles = computed(() => {
+  if (!props.summary.winners.length) return props.summary.winner ? [{ ...props.summary.winner, label: t('racePage.hero.winner') }] : []
+  return props.summary.winners.map((winner) => ({ ...winner, label: t('iracing.results.classWinner', { name: winner.className }) }))
+})
 const joinLabel = computed(() => (props.race.championship_id ? t('raceDetails.championshipStageRegister') : t('racePage.hero.join')))
 
 // Decided once, as the header opens: the graphic plays for a finished race with a winner.
-const hasIntro = isFinished.value && Boolean(props.summary.winner?.firstName) && !prefersReducedMotion()
+const hasIntro = isFinished.value && Boolean(props.summary.winners.length || props.summary.winner?.firstName) && !prefersReducedMotion()
 const introPlaying = ref(hasIntro)
 const introSkipped = ref(false)
 const introStyle = hasIntro ? { '--intro-reveal': `${INTRO_TIMING.revealAt}ms` } : null
@@ -141,8 +146,8 @@ onBeforeUnmount(() => window.clearInterval(clock))
     <RacingLines class="hero__lines" :count="12" flip />
     <div class="hero__shade" aria-hidden="true"></div>
     <div class="hero__sweep" aria-hidden="true"></div>
-    <div v-if="isFinished && summary.winner?.surname" class="hero__surname" aria-hidden="true">{{ summary.winner.surname }}</div>
-    <WinnerIntro v-if="introPlaying" :name="summary.winner.firstName" @done="introPlaying = false" @skip="skipIntro" />
+    <div v-if="isFinished && !summary.winners.length && summary.winner?.surname" class="hero__surname" aria-hidden="true">{{ summary.winner.surname }}</div>
+    <WinnerIntro v-if="introPlaying" :name="summary.winner?.firstName" :winners="summary.winners" @done="introPlaying = false" @skip="skipIntro" />
 
     <div class="hero__body">
       <RouterLink class="hero__back" to="/calendar"><ArrowLeft :size="15" />{{ t('racePage.hero.back') }}</RouterLink>
@@ -203,15 +208,17 @@ onBeforeUnmount(() => window.clearInterval(clock))
         </div>
       </div>
 
-      <div v-else-if="summary.winner" v-reveal="{ delay: 200, y: 12 }" class="hero__finish">
+      <div v-else-if="winnerTiles.length" v-reveal="{ delay: 200, y: 12 }" class="hero__finish" :class="{ 'is-multiclass': summary.winners.length }">
         <component
-          :is="summary.winner.pilotId ? 'RouterLink' : 'div'"
+          :is="winner.pilotId ? 'RouterLink' : 'div'"
+          v-for="winner in winnerTiles"
+          :key="winner.label"
           class="hero__finish-tile is-winner"
-          :to="summary.winner.pilotId ? `/pilots/${summary.winner.pilotId}` : undefined"
+          :to="winner.pilotId ? `/pilots/${winner.pilotId}` : undefined"
         >
-          <span class="hero__finish-label"><Trophy :size="14" />{{ t('racePage.hero.winner') }}</span>
-          <strong>{{ summary.winner.name }}</strong>
-          <span class="ui-num">{{ summary.winner.time }}</span>
+          <span class="hero__finish-label"><Trophy :size="14" />{{ winner.label }}</span>
+          <strong>{{ winner.name }}</strong>
+          <span class="ui-num">{{ winner.time }}</span>
         </component>
         <div v-if="summary.fastest" class="hero__finish-tile is-fastest">
           <span class="hero__finish-label"><Timer :size="14" />{{ t('racePage.hero.fastestLap') }}</span>
@@ -656,6 +663,11 @@ onBeforeUnmount(() => window.clearInterval(clock))
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 0.7fr);
   gap: 8px;
+}
+
+/* The winners of all classes side by side, the race's numbers after them. */
+.hero__finish.is-multiclass {
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
 }
 
 .hero__finish-tile {

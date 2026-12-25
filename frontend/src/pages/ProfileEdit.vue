@@ -2,11 +2,13 @@
 import { computed, onMounted, ref } from 'vue'
 import { ArrowLeft, AtSign, CheckCircle2, Clock3, ImageUp, LoaderCircle, Mail, MessageCircle, Save, Upload, UserRound } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
 import { api } from '../api'
 import AvatarViewer from '../components/AvatarViewer.vue'
 import CardLookPicker from '../components/CardLookPicker.vue'
 import CountryCombobox from '../components/CountryCombobox.vue'
 import GameCheckboxGroup from '../components/GameCheckboxGroup.vue'
+import IracingIdCard from '../components/IracingIdCard.vue'
 import PilotLicenseCard from '../components/PilotLicenseCard.vue'
 import UserAvatar from '../components/UserAvatar.vue'
 import FormField from '../ui/FormField.vue'
@@ -16,14 +18,17 @@ import EmptyState from '../ui/EmptyState.vue'
 import { countryOptionsWithCurrent } from '../countries'
 import { DEFAULT_LICENSE_TIERS, ratingForGame, ratingLicenseTier } from '../pilotDisplay'
 import { cardLooks, validCardLook, withCardLook } from '../pilotTitle'
+import { IRACING_GAME } from '../iracing'
 import { changedProfileFields, editableProfile } from '../profileChanges'
 import { setSession, state } from '../store'
 
 const { t } = useI18n()
+const route = useRoute()
 const initial = editableProfile(state.user)
 const form = ref({
   ...initial,
   country: initial.country || '',
+  iracing_id: initial.iracing_id || '',
   show_pilot_roles: initial.show_pilot_roles !== false,
   games: initial.games?.length ? [...initial.games] : ['ACC']
 })
@@ -66,7 +71,15 @@ const previewGame = computed(() => {
 })
 const previewTier = computed(() => ratingLicenseTier(ratingForGame(state.user, previewGame.value), state.licenseTiers || DEFAULT_LICENSE_TIERS))
 
+// The entry forms link here for the ID: the simulator is ticked, so its card is open.
+const IRACING_ANCHOR = '#iracing'
+// The router scrolls to the top once the previous page has faded out.
+const ANCHOR_SCROLL_MS = 300
+if (route.hash === IRACING_ANCHOR && !form.value.games.includes(IRACING_GAME)) form.value.games.push(IRACING_GAME)
+const showIracing = computed(() => form.value.games.includes(IRACING_GAME))
+
 onMounted(async () => {
+  if (route.hash === IRACING_ANCHOR) window.setTimeout(() => document.querySelector(IRACING_ANCHOR)?.scrollIntoView(), ANCHOR_SCROLL_MS)
   try {
     raceAssets.value = await api('/race-assets')
   } catch {
@@ -85,7 +98,9 @@ async function submit() {
   saving.value = true
   // Favourite car, role badges and the card's look apply at once; the rest goes to a moderator,
   // so only fields that really changed are sent for review.
-  const changes = changedProfileFields(form.value, state.user)
+  // An ID typed and then hidden with its simulator is not sent.
+  const values = showIracing.value ? form.value : { ...form.value, iracing_id: editableProfile(state.user).iracing_id }
+  const changes = changedProfileFields(values, state.user)
   try {
     const user = await api('/users/me', {
       method: 'PATCH',
@@ -100,7 +115,8 @@ async function submit() {
     pickedLook.value = null
     saved.value = true
     savedKind.value = 'profile'
-    savedForReview.value = Object.keys(changes).length > 0 && user.role !== 'admin'
+    // Taking back a request leaves nothing to review.
+    savedForReview.value = Object.keys(changes).length > 0 && user.role !== 'admin' && Boolean(user.pending_profile_changes)
   } catch (err) {
     error.value = err.message
   } finally {
@@ -230,6 +246,8 @@ async function uploadAvatar() {
                 </select>
               </FormField>
             </section>
+
+            <IracingIdCard v-if="showIracing" v-model="form.iracing_id" :user="state.user" />
 
             <section v-reveal class="ui-card">
               <header class="ui-card__title"><h2>{{ t('profileEdit.sections.privacy') }}</h2></header>

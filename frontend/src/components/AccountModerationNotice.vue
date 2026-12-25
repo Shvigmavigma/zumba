@@ -38,6 +38,7 @@ const fieldLabels = computed(() => ({
   country: t('fields.country'),
   discord: t('fields.discord'),
   games: t('fields.games'),
+  iracing_id: t('fields.iracingId'),
   favorite_car: t('profile.favoriteCar'),
   avatar_color: t('fields.avatarColor'),
   show_pilot_roles: t('profile.showRoles')

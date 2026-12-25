@@ -3,6 +3,7 @@
 // until the race starts).
 import { useI18n } from 'vue-i18n'
 import { Search, UserPlus } from 'lucide-vue-next'
+import CarField from '../../components/CarField.vue'
 import FormField from '../../ui/FormField.vue'
 import { formatPilotNumber } from '../../pilotDisplay'
 import { personName } from './raceFormat'
@@ -11,7 +12,8 @@ defineProps({
   candidates: { type: Array, default: () => [] },
   loading: { type: Boolean, default: false },
   pending: { type: Boolean, default: false },
-  allowedCars: { type: Array, default: () => [] }
+  allowedCars: { type: Array, default: () => [] },
+  carClasses: { type: Array, default: () => [] }
 })
 const emit = defineEmits(['submit', 'pilot-change'])
 const search = defineModel('search', { type: String, default: '' })
@@ -57,12 +59,7 @@ function pilotLabel(pilot) {
           </option>
         </select>
       </FormField>
-      <FormField v-slot="{ id }" :label="t('common.car')">
-        <select :id="id" v-model="car" class="ui-select" :disabled="pending">
-          <option v-if="!allowedCars.length" value="">TBD</option>
-          <option v-for="item in allowedCars" :key="item" :value="item">{{ item }}</option>
-        </select>
-      </FormField>
+      <CarField v-model="car" :cars="allowedCars" :classes="carClasses" :disabled="pending" />
       <FormField v-slot="{ id }" :label="t('fields.pilotNumber')" :hint="t('racePage.staff.forceNumberHint')" required>
         <input :id="id" v-model="number" class="ui-input force__number" inputmode="numeric" pattern="[0-9]{3}" minlength="3" maxlength="3" placeholder="001" required :disabled="pending" />
       </FormField>
