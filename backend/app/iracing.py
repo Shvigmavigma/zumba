@@ -18,6 +18,11 @@ from app.errors import CodedError
 MAX_NAME_LENGTH = 120
 # Beyond any real value; keeps a broken file from reaching the database or float math.
 MAX_NUMBER = 10**12
+# Far above any event; an average lap times the laps must stay a number JSON can carry.
+MAX_LAPS = 10_000
+MAX_SESSIONS = 50
+MAX_CARS = 500
+MAX_DRIVERS = 2000
 REASON_DISQUALIFIED = "disqualified"
 
 
@@ -29,11 +34,11 @@ def invalid_field(path: str) -> CodedError:
     return CodedError(400, "iracing_invalid_field", f"iRacing result has no valid field: {path}", field=path)
 
 
-def number(item: dict, key: str, path: str, required: bool = True, minimum: int = -MAX_NUMBER) -> int | None:
+def number(item: dict, key: str, path: str, required: bool = True, minimum: int = -MAX_NUMBER, maximum: int = MAX_NUMBER) -> int | None:
     value = item.get(key)
     if value is None and not required:
         return None
-    if not isinstance(value, int) or isinstance(value, bool) or not minimum <= value <= MAX_NUMBER:
+    if not isinstance(value, int) or isinstance(value, bool) or not minimum <= value <= maximum:
         raise invalid_field(f"{path}.{key}")
     return value
 
@@ -46,9 +51,9 @@ def words(item: dict, key: str) -> str | None:
     return " ".join("".join(char if char.isprintable() else " " for char in value).split())[:MAX_NAME_LENGTH] or None
 
 
-def items(item: dict, key: str, path: str) -> list[tuple[str, dict]]:
+def items(item: dict, key: str, path: str, maximum: int = MAX_CARS) -> list[tuple[str, dict]]:
     value = item.get(key)
-    if not isinstance(value, list):
+    if not isinstance(value, list) or len(value) > maximum:
         raise invalid_field(f"{path}.{key}")
     for index, child in enumerate(value):
         if not isinstance(child, dict):
@@ -70,11 +75,13 @@ def car_drivers(row: dict, path: str) -> list[tuple[str, dict]]:
 
 
 def parse_car(row: dict, path: str) -> dict:
+    if row.get("driver_results") == []:
+        raise invalid_field(f"{path}.driver_results")
     drivers = [
         {
             "cust_id": number(driver, "cust_id", driver_path),
             "name": words(driver, "display_name"),
-            "laps": number(driver, "laps_complete", driver_path, minimum=0),
+            "laps": number(driver, "laps_complete", driver_path, minimum=0, maximum=MAX_LAPS),
             "best_lap_ms": to_ms(number(driver, "best_lap_time", driver_path, required=False)),
         }
         for driver_path, driver in car_drivers(row, path)
@@ -89,7 +96,7 @@ def parse_car(row: dict, path: str) -> dict:
         "class_id": number(row, "car_class_id", path),
         "class_name": words(row, "car_class_name") or words(row, "car_class_short_name"),
         "finish_position": number(row, "finish_position", path, minimum=0),
-        "lap_count": number(row, "laps_complete", path, minimum=0),
+        "lap_count": number(row, "laps_complete", path, minimum=0, maximum=MAX_LAPS),
         "average_lap": number(row, "average_lap", path),
         "class_interval": number(row, "class_interval" if "class_interval" in row else "interval", path),
         "best_lap_ms": to_ms(number(row, "best_lap_time", path)),
@@ -180,7 +187,7 @@ def parse_event_result(content: bytes) -> dict:
     if not isinstance(data, dict):
         raise invalid_field("data")
 
-    sessions = items(data, "session_results", "data")
+    sessions = items(data, "session_results", "data", MAX_SESSIONS)
 
     def session_type(session: dict) -> str:
         return f"{words(session, 'simsession_type_name') or ''} {words(session, 'simsession_name') or ''}".casefold()
@@ -205,6 +212,8 @@ def parse_event_result(content: bytes) -> dict:
         if driver["cust_id"] in seen:
             raise CodedError(400, "iracing_duplicate_driver", "A driver is in the results twice", cust_id=driver["cust_id"])
         seen.add(driver["cust_id"])
+    if len(seen) > MAX_DRIVERS:
+        raise invalid_field(f"{path}.results.driver_results")
     if len({car["row_id"] for car in cars}) != len(cars):
         raise invalid_field(f"{path}.results.team_id")
 

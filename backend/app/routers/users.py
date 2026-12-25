@@ -1719,6 +1719,10 @@ async def approve_user(user_id: int, request: Request, moderator: User = Depends
     )
     if blacklist_entry is not None and moderator.role != Role.admin:
         raise HTTPException(status_code=403, detail="Только администратор может одобрить заявку из чёрного списка Steam")
+    requested_iracing_id = pending_iracing_id(user)
+    if requested_iracing_id:
+        # Before the history row, which locks the user: an iRacing import takes the two locks in this order.
+        await ensure_iracing_id_free(session, requested_iracing_id, user.id, include_pending=False)
     if user.status == UserStatus.unapproved or user.pending_profile_changes is not None:
         add_moderation_history(
             session,
@@ -1735,9 +1739,6 @@ async def approve_user(user_id: int, request: Request, moderator: User = Depends
             )
             if existing_email is not None:
                 raise HTTPException(status_code=409, detail="Email already exists")
-        requested_iracing_id = pending_changes.get("iracing_id")
-        if requested_iracing_id:
-            await ensure_iracing_id_free(session, requested_iracing_id, user.id, include_pending=False)
         for field, value in pending_changes.items():
             setattr(user, field, value)
         user.pending_profile_changes = None
