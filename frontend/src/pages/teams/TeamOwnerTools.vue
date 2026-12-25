@@ -387,7 +387,7 @@ watch(() => props.avatarFile, (file) => {
 }
 
 .tools-tab-leave-active {
-  transition: opacity var(--dur-1) ease-in, transform var(--dur-1) ease-in;
+  transition: opacity var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out);
 }
 
 .tools-tab-enter-from {

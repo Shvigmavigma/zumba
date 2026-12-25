@@ -61,6 +61,45 @@
   opacity: 0;
 }
 
+/* Full-screen dialogs: the scrim fades, the panel inside it rises. Leaving is faster. */
+.ui-modal-enter-active,
+.ui-modal-enter-active > * {
+  transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-ios);
+}
+
+.ui-modal-leave-active,
+.ui-modal-leave-active > * {
+  transition: opacity 140ms var(--ease-out), transform 140ms var(--ease-out);
+}
+
+.ui-modal-leave-active {
+  pointer-events: none;
+}
+
+.ui-modal-enter-from,
+.ui-modal-leave-to {
+  opacity: 0;
+}
+
+.ui-modal-enter-from > *,
+.ui-modal-leave-to > * {
+  transform: translateY(8px) scale(0.98);
+}
+
+/* Tabs that are switched often: a short crossfade, no slide. */
+.ui-swap-enter-active {
+  transition: opacity 200ms var(--ease-out);
+}
+
+.ui-swap-leave-active {
+  transition: opacity 100ms var(--ease-out);
+}
+
+.ui-swap-enter-from,
+.ui-swap-leave-to {
+  opacity: 0;
+}
+
 .ui-sheet-enter-active,
 .ui-sheet-leave-active {
   transition: transform 520ms var(--ease-ios), opacity var(--dur-2) var(--ease-out);
@@ -106,6 +145,12 @@
   .route-leave-active,
   .ui-pop-enter-active,
   .ui-pop-leave-active,
+  .ui-modal-enter-active,
+  .ui-modal-enter-active > *,
+  .ui-modal-leave-active,
+  .ui-modal-leave-active > *,
+  .ui-swap-enter-active,
+  .ui-swap-leave-active,
   .ui-sheet-enter-active,
   .ui-sheet-leave-active,
   .ui-list-move,

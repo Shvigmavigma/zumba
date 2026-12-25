@@ -85,7 +85,7 @@ function yearTime(value) {
         <h2 v-split class="hero__title ui-display">{{ championship.name }}</h2>
 
         <div class="hero__about">
-          <p class="hero__desc" :class="{ 'is-clamped': isLong && !expanded }">{{ description || t('championships.noDescription') }}</p>
+          <p v-glide-height="expanded" class="hero__desc" :class="{ 'is-clamped': isLong && !expanded }">{{ description || t('championships.noDescription') }}</p>
           <button v-if="isLong" class="hero__more ui-link" type="button" :aria-expanded="expanded" @click="expanded = !expanded">
             {{ expanded ? t('champPage.hero.less') : t('champPage.hero.more') }}
           </button>

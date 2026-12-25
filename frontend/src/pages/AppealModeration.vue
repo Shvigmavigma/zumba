@@ -127,6 +127,7 @@ onMounted(load)
       <div v-if="!appeals.length" class="empty-row">{{ t('appeals.empty') }}</div>
     </div>
 
+    <Transition name="ui-modal">
     <PenaltyDetailsModal
       v-if="selectedPenalty || penaltyLoading || penaltyError"
       :penalty="selectedPenalty"
@@ -134,5 +135,6 @@ onMounted(load)
       :error="penaltyError"
       @close="closePenalty"
     />
+    </Transition>
   </section>
 </template>

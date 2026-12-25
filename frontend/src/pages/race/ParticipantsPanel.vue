@@ -10,6 +10,7 @@ import PaginationControls from '../../components/PaginationControls.vue'
 import PilotRoles from '../../components/PilotRoles.vue'
 import UserAvatar from '../../components/UserAvatar.vue'
 import EmptyState from '../../ui/EmptyState.vue'
+import { glideHeight } from '../../ui/motion/height'
 import { carWithClass } from '../../carClasses'
 import { countryLabel } from '../../i18nLabels'
 import { filterPilots, formatPilotNumber, formatRating, ratingForGame, sortPilots, teamHref, teamShortName } from '../../pilotDisplay'
@@ -40,6 +41,10 @@ const { t } = useI18n()
 const { rankOf } = useRanks(() => props.game)
 
 const expanded = ref(false)
+// The new view starts at the height of the one that left, so the page below does not jump.
+let leavingHeight = 0
+const rememberHeight = (el) => { leavingHeight = el.offsetHeight }
+const glideIn = (el) => glideHeight(el, leavingHeight)
 const search = ref('')
 const sort = ref('rating_desc')
 const page = ref(1)
@@ -122,7 +127,7 @@ watch(visible, () => {
 
     <EmptyState v-if="!total" :icon="Users" compact :title="isTeamEvent ? t('raceDetails.noRegisteredTeams') : t('raceDetails.noRegisteredPilots')" :text="t('racePage.grid.emptyText')" />
 
-    <Transition v-else name="race-swap" mode="out-in">
+    <Transition v-else name="race-swap" mode="out-in" @before-leave="rememberHeight" @enter="glideIn">
       <button v-if="!expanded" key="stack" class="entries__stack" type="button" @click="expanded = true">
         <span class="entries__avatars">
           <UserAvatar v-for="(item, index) in stack" :key="item.key" class="entries__stack-avatar" :style="{ '--i': index }" :src="item.src || ''" :color="item.color" :label="item.label" />

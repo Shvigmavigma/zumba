@@ -480,9 +480,9 @@ watch(selected, () => {
 
 .champ-swap-leave-active {
   transition:
-    opacity 180ms ease-in,
-    transform 200ms ease-in,
-    filter 180ms ease-in;
+    opacity 180ms var(--ease-out),
+    transform 200ms var(--ease-out),
+    filter 180ms var(--ease-out);
 }
 
 .champ-swap-enter-from {

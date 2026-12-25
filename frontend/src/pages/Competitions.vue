@@ -515,7 +515,8 @@ onBeforeUnmount(() => {
       <article v-if="viewer.status === 'complete'" class="card competition-results-card"><h2>Итоги</h2><ol><li v-for="result in viewer.results" :key="result.participant_id"><strong>{{ viewer.participants.find((item) => item.id === result.participant_id)?.name || 'Участник' }}</strong><span>{{ result.votes }} голосов</span></li></ol></article>
     </template>
   </section>
-  <div v-if="imageViewer" class="competition-image-viewer" role="dialog" aria-modal="true" :aria-label="imageViewer.title" @click.self="closeImageViewer">
+  <Transition name="ui-fade">
+  <div v-if="imageViewer" v-dialog="closeImageViewer" class="competition-image-viewer" role="dialog" aria-modal="true" :aria-label="imageViewer.title" @click.self="closeImageViewer">
     <div class="competition-image-viewer-backdrop" aria-hidden="true" @click="closeImageViewer"></div>
     <article class="competition-image-viewer-dialog" @click.stop>
       <header class="competition-image-viewer-toolbar">
@@ -530,6 +531,7 @@ onBeforeUnmount(() => {
       <footer class="competition-image-viewer-caption">{{ imageViewer.index + 1 }} / {{ imageViewer.images.length }} · Нажмите Esc для закрытия</footer>
     </article>
   </div>
+  </Transition>
 </template>
 
 <style scoped>

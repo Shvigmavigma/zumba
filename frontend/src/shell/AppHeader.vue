@@ -179,7 +179,7 @@ watch(() => route.fullPath, () => { hidden.value = false })
         <StaffMenu v-if="staffItems.length" class="hdr__staff" :items="staffItems" />
         <SettingsMenu class="hdr__settings" />
         <NotificationBell v-if="state.user" />
-        <UserMenu v-if="state.user" />
+        <UserMenu v-if="state.user" class="hdr__account" />
         <template v-else>
           <RouterLink class="ui-btn ui-btn--ghost ui-btn--sm hdr__login" to="/login"><LogIn :size="16" />{{ t('nav.login') }}</RouterLink>
           <RouterLink v-magnet="4" class="ui-btn ui-btn--primary ui-btn--sm hdr__join" to="/register"><UserPlus :size="16" />{{ t('ui.nav.join') }}</RouterLink>
@@ -340,6 +340,9 @@ watch(() => route.fullPath, () => { hidden.value = false })
   left: 0;
   display: flex;
   gap: 2px;
+  /* The copy is wider than the bar: clipped, it no longer widens the page. */
+  width: 0;
+  overflow: hidden;
   visibility: hidden;
   pointer-events: none;
 }
@@ -441,8 +444,19 @@ watch(() => route.fullPath, () => { hidden.value = false })
     display: none;
   }
 
+  /* A long nickname gives way, so the tools never stick out of the bar. */
   .hdr__tools {
+    flex: 0 1 auto;
+    min-width: 0;
     margin-left: auto;
+  }
+
+  .hdr__tools > :not(.hdr__account) {
+    flex: none;
+  }
+
+  .hdr__account {
+    min-width: 0;
   }
 
   .hdr__logo {

@@ -2225,6 +2225,8 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
       </div>
     </div>
 
+    <Teleport to="body">
+    <Transition name="ui-modal">
     <AdminDialog v-if="pilotRoleEditDialog" :error="error" :title="t('adminUsers.editRoleTitle')" :subtitle="t('adminUsers.editRoleHint')" :busy="pilotRoleEditSaving" @close="closePilotRoleEditor" @submit="savePilotRoleEdit">
       <div class="adm-role-sample"><PilotRoles :roles="[{ ...pilotRoleEditDialog, ...pilotRoleEditForm, image_url: pilotRoleEditPreview || pilotRoleEditDialog.image_url }]" /></div>
       <div class="adm-fields">
@@ -2257,7 +2259,9 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
         <button class="ui-btn ui-btn--primary" type="submit" :disabled="pilotRoleEditSaving">{{ pilotRoleEditSaving ? t('common.saving') : t('common.save') }}</button>
       </template>
     </AdminDialog>
+    </Transition>
 
+    <Transition name="ui-modal">
     <AdminDialog v-if="relatedAccountsDialog" size="lg" :title="t('adminUsers.relatedAccountsTitle')" :subtitle="`${relatedAccountsDialog.sourceUser.login} · #${formatPilotNumber(relatedAccountsDialog.sourceUser.pilot_number)}`" @close="closeRelatedAccounts">
       <p v-if="relatedAccountsLoading" class="adm-note" role="status">{{ t('adminUsers.relatedLookupLoading') }}</p>
       <p v-if="relatedAccountsError" class="ui-alert" role="status">{{ relatedAccountsError }}</p>
@@ -2282,7 +2286,9 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
         </section>
       </template>
     </AdminDialog>
+    </Transition>
 
+    <Transition name="ui-modal">
     <AdminDialog v-if="activeDangerAction" :error="error" :title="t(activeDangerAction.titleKey)" :subtitle="t(activeDangerAction.descriptionKey)" :busy="dangerSaving" @close="closeDangerDialog" @submit="runDangerAction">
       <p class="ui-alert">{{ t('adminUsers.dangerModalHint', { phrase: activeDangerAction.code }) }}</p>
       <div v-if="activeDangerAction.kind === 'restore'" class="adm-field">
@@ -2301,7 +2307,9 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
         </button>
       </template>
     </AdminDialog>
+    </Transition>
 
+    <Transition name="ui-modal">
     <AdminDialog v-if="timeoutDialogUser" :error="error" size="sm" :title="t('adminUsers.timeoutTitle')" :subtitle="t('adminUsers.timeoutUser', { login: timeoutDialogUser.login })" :busy="timeoutSaving" @close="closeTimeoutDialog" @submit="issueTimeout">
       <label class="adm-field">
         <span>{{ t('adminUsers.timeoutUntil') }}</span>
@@ -2315,7 +2323,9 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
         <button class="ui-btn ui-btn--primary" type="submit" :disabled="timeoutSaving"><Timer :size="16" />{{ t('adminUsers.issueTimeout') }}</button>
       </template>
     </AdminDialog>
+    </Transition>
 
+    <Transition name="ui-modal">
     <AdminDialog v-if="pilotRoleDialogUser" :error="error" :title="t('adminUsers.rolesOfPilot')" :subtitle="`${pilotRoleDialogUser.first_name} ${pilotRoleDialogUser.last_name} · @${pilotRoleDialogUser.login}`" :busy="pilotRoleAssignSaving" @close="closePilotRoleDialog" @submit="savePilotRoles">
       <div v-if="pilotRoles.length" class="adm-list">
         <label v-for="role in pilotRoles" :key="role.id" class="adm-row adm-role-option">
@@ -2329,7 +2339,9 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
         <button class="ui-btn ui-btn--primary" type="submit" :disabled="pilotRoleAssignSaving">{{ pilotRoleAssignSaving ? t('common.saving') : t('common.save') }}</button>
       </template>
     </AdminDialog>
+    </Transition>
 
+    <Transition name="ui-modal">
     <AdminDialog v-if="editDialogUser" :error="error" size="lg" :title="t('adminUsers.editProfileTitle')" :subtitle="`${editDialogUser.login} · #${formatPilotNumber(editDialogUser.pilot_number)}`" :busy="editSaving || editAvatarSaving" @close="closeEditDialog" @submit="saveUserProfile">
       <template v-if="returnPilotId" #tools>
         <button class="ui-btn ui-btn--sm" type="button" @click="returnToPilotCard"><ArrowLeft :size="15" />{{ t('adminUsers.backToPilotProfile') }}</button>
@@ -2434,6 +2446,8 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
         <button class="ui-btn ui-btn--primary" type="submit" :disabled="editSaving"><Save :size="16" />{{ editSaving ? t('common.saving') : t('common.save') }}</button>
       </template>
     </AdminDialog>
+    </Transition>
+    </Teleport>
     <AvatarViewer
       v-if="editDialogUser"
       :open="editAvatarViewerOpen"
@@ -2446,11 +2460,11 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
     <!-- Last, and over the dialogs: a role's picture is cropped from inside one. -->
     <Teleport to="body">
       <div class="adm-croppers">
-        <ImageCropper v-if="logoCropper" :source-url="logoCropper.sourceUrl" :title="t('adminUsers.logoCropTitle')" :hint="t('adminUsers.logoCropHint')" :target-width="780" :target-height="200" :saving="logoSaving[logoCropper.theme]" :error="logoCropper.error" @close="closeLogoCropper" @crop="uploadCroppedLogo" />
-        <ImageCropper v-if="browserIconCropper" :source-url="browserIconCropper.sourceUrl" :title="t('adminUsers.browserIconCropTitle')" :hint="t('adminUsers.browserIconCropHint')" :target-width="256" :target-height="256" output-type="image/png" :saving="browserIconSaving" :error="browserIconCropper.error" @close="closeBrowserIconCropper" @crop="uploadCroppedBrowserIcon" />
-        <ImageCropper v-if="defaultAvatarCropper" :source-url="defaultAvatarCropper.sourceUrl" :title="t('adminUsers.defaultAvatarCropTitle')" :hint="t('adminUsers.defaultAvatarCropHint')" :target-width="320" :target-height="320" :saving="defaultAvatarSaving" :error="defaultAvatarCropper.error" @close="closeDefaultAvatarCropper" @crop="uploadCroppedDefaultAvatar" />
-        <ImageCropper v-if="pilotRoleEditCropper" :source-url="pilotRoleEditCropper.sourceUrl" :title="t('adminUsers.roleImageCropTitle')" :hint="t('adminUsers.roleImageCropHint')" :target-width="256" :target-height="256" :saving="pilotRoleEditSaving" :error="pilotRoleEditCropper.error" @close="closePilotRoleEditCropper" @crop="uploadCroppedPilotRoleEdit" />
-        <ImageCropper v-if="pilotRoleCropper" :source-url="pilotRoleCropper.sourceUrl" :title="t('adminUsers.roleImageCropTitle')" :hint="t('adminUsers.roleImageCropHint')" :target-width="256" :target-height="256" :saving="pilotRoleSaving" :error="pilotRoleCropper.error" @close="closePilotRoleCropper" @crop="uploadCroppedPilotRole" />
+        <Transition name="ui-modal"><ImageCropper v-if="logoCropper" :source-url="logoCropper.sourceUrl" :title="t('adminUsers.logoCropTitle')" :hint="t('adminUsers.logoCropHint')" :target-width="780" :target-height="200" :saving="logoSaving[logoCropper.theme]" :error="logoCropper.error" @close="closeLogoCropper" @crop="uploadCroppedLogo" /></Transition>
+        <Transition name="ui-modal"><ImageCropper v-if="browserIconCropper" :source-url="browserIconCropper.sourceUrl" :title="t('adminUsers.browserIconCropTitle')" :hint="t('adminUsers.browserIconCropHint')" :target-width="256" :target-height="256" output-type="image/png" :saving="browserIconSaving" :error="browserIconCropper.error" @close="closeBrowserIconCropper" @crop="uploadCroppedBrowserIcon" /></Transition>
+        <Transition name="ui-modal"><ImageCropper v-if="defaultAvatarCropper" :source-url="defaultAvatarCropper.sourceUrl" :title="t('adminUsers.defaultAvatarCropTitle')" :hint="t('adminUsers.defaultAvatarCropHint')" :target-width="320" :target-height="320" :saving="defaultAvatarSaving" :error="defaultAvatarCropper.error" @close="closeDefaultAvatarCropper" @crop="uploadCroppedDefaultAvatar" /></Transition>
+        <Transition name="ui-modal"><ImageCropper v-if="pilotRoleEditCropper" :source-url="pilotRoleEditCropper.sourceUrl" :title="t('adminUsers.roleImageCropTitle')" :hint="t('adminUsers.roleImageCropHint')" :target-width="256" :target-height="256" :saving="pilotRoleEditSaving" :error="pilotRoleEditCropper.error" @close="closePilotRoleEditCropper" @crop="uploadCroppedPilotRoleEdit" /></Transition>
+        <Transition name="ui-modal"><ImageCropper v-if="pilotRoleCropper" :source-url="pilotRoleCropper.sourceUrl" :title="t('adminUsers.roleImageCropTitle')" :hint="t('adminUsers.roleImageCropHint')" :target-width="256" :target-height="256" :saving="pilotRoleSaving" :error="pilotRoleCropper.error" @close="closePilotRoleCropper" @crop="uploadCroppedPilotRole" /></Transition>
       </div>
     </Teleport>
   </div>

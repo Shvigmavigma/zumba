@@ -28,3 +28,9 @@ try {
 } catch (error) {
   // The static colour in index.html stays.
 }
+// The web fonts. A stylesheet added by a script does not block the first paint:
+// until it comes, the matched fallbacks from src/design/base.css show the text.
+var fonts = document.createElement('link')
+fonts.rel = 'stylesheet'
+fonts.href = 'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Onest:wght@400;500;600;700;800&family=Unbounded:wght@300;500;600;700;800;900&display=swap'
+document.head.appendChild(fonts)

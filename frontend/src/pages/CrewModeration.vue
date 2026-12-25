@@ -241,6 +241,27 @@ onMounted(load)
   color: var(--c-accent-text);
 }
 
+/* Browsers without ::details-content just open it at once. */
+.crew-mod__history {
+  interpolate-size: allow-keywords;
+}
+
+.crew-mod__history::details-content {
+  height: 0;
+  overflow: clip;
+  transition: height 240ms var(--ease-ios), content-visibility 240ms allow-discrete;
+}
+
+.crew-mod__history[open]::details-content {
+  height: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crew-mod__history::details-content {
+    transition: none;
+  }
+}
+
 .crew-mod__history summary {
   color: var(--c-text-2);
   cursor: pointer;

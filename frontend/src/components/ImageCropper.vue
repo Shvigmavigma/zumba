@@ -151,25 +151,23 @@ async function applyCrop() {
   }
 }
 
-function handleKeydown(event) {
-  if (event.key === 'Escape' && !props.saving) emit('close')
+function close() {
+  if (!props.saving) emit('close')
 }
 
 watch(() => props.sourceUrl, reset, { immediate: true })
 watch(zoom, clampOffset)
 onMounted(() => {
   window.addEventListener('resize', updateFrameSize)
-  window.addEventListener('keydown', handleKeydown)
 })
 onBeforeUnmount(() => {
   window.removeEventListener('resize', updateFrameSize)
-  window.removeEventListener('keydown', handleKeydown)
 })
 </script>
 
 <template>
   <!-- Empty/loading states are N/A: this modal exists only for a selected image; saving uses the disabled action state. -->
-  <div class="banner-crop-lightbox" @click.self="!saving && emit('close')">
+  <div v-dialog="close" class="banner-crop-lightbox" @click.self="close">
     <section class="banner-crop-dialog" role="dialog" aria-modal="true" :aria-label="title">
       <header class="section-header compact">
         <div>

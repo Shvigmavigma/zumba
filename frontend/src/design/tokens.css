@@ -17,8 +17,8 @@
   --bm-silver: #c4cfdf;
   --bm-bronze: #d08a52;
 
-  --font-display: 'Unbounded', 'Onest', system-ui, sans-serif;
-  --font-body: 'Onest', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --font-display: 'Unbounded', 'Unbounded Fallback', 'Onest', system-ui, sans-serif;
+  --font-body: 'Onest', 'Onest Fallback', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
   --r-xs: 8px;

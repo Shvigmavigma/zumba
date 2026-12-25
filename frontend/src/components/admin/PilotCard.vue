@@ -155,7 +155,9 @@ watch(() => props.user.id, () => { if (root.value) root.value.scrollTop = 0 })
   transition: top 260ms var(--ease-ios);
 }
 
+/* Beside the list it only fades in: the list makes room for it at once. */
 .pilot-card:not(.is-overlay) .pilot-card__panel {
+  animation: pilot-card-fade 200ms var(--ease-out);
   max-height: calc(100dvh - var(--adm-card-top, 0px) - 16px);
   scrollbar-width: thin;
   /* Firefox draws the scrollbar over the rounded corners. */
@@ -322,6 +324,7 @@ watch(() => props.user.id, () => { if (root.value) root.value.scrollTop = 0 })
 @media (prefers-reduced-motion: reduce) {
   .pilot-card,
   .pilot-card.is-overlay,
+  .pilot-card .pilot-card__panel,
   .pilot-card.is-overlay .pilot-card__panel {
     animation: none;
     transition: none;

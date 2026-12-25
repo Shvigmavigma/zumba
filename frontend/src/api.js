@@ -92,6 +92,54 @@ function apiErrorMessage(message, code, params) {
       ru: 'Актуальных архивов ливрей пока нет.',
       en: 'No team livery archives are available.'
     },
+    'Race not found': {
+      ru: 'Гонка не найдена. Возможно, её удалили.',
+      en: 'Race not found. It may have been deleted.'
+    },
+    'User not found': {
+      ru: 'Пилот не найден.',
+      en: 'Driver not found.'
+    },
+    'Pilot not found': {
+      ru: 'Пилот не найден.',
+      en: 'Driver not found.'
+    },
+    'Active pilot not found': {
+      ru: 'Активный пилот не найден.',
+      en: 'Active driver not found.'
+    },
+    'Championship not found': {
+      ru: 'Чемпионат не найден.',
+      en: 'Championship not found.'
+    },
+    'Championship stage not found': {
+      ru: 'Этап чемпионата не найден.',
+      en: 'Championship stage not found.'
+    },
+    'Team not found': {
+      ru: 'Команда не найдена.',
+      en: 'Team not found.'
+    },
+    'Team member not found': {
+      ru: 'Участник команды не найден.',
+      en: 'Team member not found.'
+    },
+    'News item not found': {
+      ru: 'Новость не найдена.',
+      en: 'News item not found.'
+    },
+    'Banner not found': {
+      ru: 'Баннер не найден.',
+      en: 'Banner not found.'
+    },
+    'Appeal not found': {
+      ru: 'Апелляция не найдена.',
+      en: 'Appeal not found.'
+    },
+    'Penalty not found': {
+      ru: 'Штраф не найден.',
+      en: 'Penalty not found.'
+    },
   }
   const folderMismatch = text.match(/^Livery folder must be named exactly '(.+)', as specified by customSkinName in the car JSON$/)
   if (folderMismatch) {
@@ -173,7 +221,7 @@ async function ensureOk(response) {
     } catch {
       // Keep status text.
     }
-    throw Object.assign(new Error(apiErrorMessage(message, code, params)), { code, params })
+    throw Object.assign(new Error(apiErrorMessage(message, code, params)), { code, params, status: response.status })
   }
 }
 

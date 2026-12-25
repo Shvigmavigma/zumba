@@ -227,7 +227,7 @@ onMounted(load)
 
 <template>
   <AdminBlock :class="{ 'race-assets--dirty': dirty }" tag="form" novalidate :title="t('adminUsers.raceAssetsTitle')" :hint="t('adminUsers.raceAssetsHint')" :collapsed="isCollapsed" @toggle="isCollapsed = !isCollapsed" @submit="save" @input="saved = false; problem = null">
-    <EmptyState v-if="loading" loading :title="t('ui.common.loading')" />
+    <EmptyState v-if="loading" class="race-assets__loading" loading :title="t('ui.common.loading')" />
     <EmptyState v-else-if="!draft" :title="t('adminUsers.raceAssets.loadFailed')"><button class="ui-btn" type="button" @click="load">{{ t('adminUsers.raceAssets.retry') }}</button></EmptyState>
     <div v-else ref="root" class="race-assets">
       <div class="race-assets__bar">
@@ -319,6 +319,11 @@ onMounted(load)
 </template>
 
 <style scoped>
+/* The next blocks wait under the fold until the lists come, instead of jumping there. */
+.race-assets__loading {
+  min-height: 80vh;
+}
+
 .race-assets {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

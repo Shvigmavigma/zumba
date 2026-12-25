@@ -124,6 +124,10 @@ onMounted(() => {
 .app__main {
   flex: 1 0 auto;
   min-width: 0;
+  /* The footer starts below the first screen: a page still loading is short, and
+     the footer used to show under it and jump away when the data came. */
+  min-height: 100vh;
+  min-height: 100svh;
 }
 
 .app__notice {

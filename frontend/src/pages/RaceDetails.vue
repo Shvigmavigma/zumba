@@ -765,6 +765,7 @@ onBeforeUnmount(() => {
       <TrackLightbox :open="trackImageOpen" :src="raceTrackImage" :title="race.track" :badge="gameLabel(t, race.game)" @close="closeTrackImage" />
 
       <!-- Staff: the frame the hero shows the artwork in. The file itself is not changed. -->
+      <Transition name="ui-modal">
       <ImageCropper
         v-if="trackFramingOpen && raceTrackImage"
         view-mode
@@ -779,6 +780,7 @@ onBeforeUnmount(() => {
         @close="closeTrackFraming"
         @view="saveTrackFrame"
       />
+      </Transition>
 
       <RacePenaltyListModal
         v-model:create-open="penaltyCreateOpen"

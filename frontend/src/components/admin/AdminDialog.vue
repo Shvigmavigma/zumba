@@ -2,7 +2,8 @@
 // Every dialog of the admin panel: a form over the page with its name on top
 // and its buttons at the bottom, both in view while the middle scrolls.
 // Escape and a click outside close it; Tab stays inside; focus goes back to
-// where it was.
+// where it was. The page wraps it in a Teleport and a Transition: one inside
+// would go with the dialog and never play its leave.
 import { nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue'
 import { AlertTriangle, X } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
@@ -58,27 +59,25 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <Teleport to="body">
-    <div class="adm-dialog adm" @mousedown.self="close">
-      <form ref="panel" class="adm-dialog__panel" :class="`is-${size}`" role="dialog" aria-modal="true" :aria-labelledby="titleId" tabindex="-1" @submit.prevent="emit('submit')">
-        <header class="adm-dialog__head">
-          <div>
-            <h2 :id="titleId">{{ title }}</h2>
-            <p v-if="subtitle" class="adm-note">{{ subtitle }}</p>
-          </div>
-          <div class="adm-dialog__tools">
-            <slot name="tools" />
-            <button class="ui-btn ui-btn--ghost ui-btn--icon ui-btn--sm" type="button" :title="t('common.close')" :aria-label="t('common.close')" :disabled="busy" @click="close"><X :size="18" /></button>
-          </div>
-        </header>
-        <div class="adm-dialog__body"><slot /></div>
-        <footer v-if="$slots.actions" class="adm-dialog__foot">
-          <p v-if="error" class="ui-alert adm-dialog__error" role="alert"><AlertTriangle :size="18" aria-hidden="true" />{{ error }}</p>
-          <slot name="actions" />
-        </footer>
-      </form>
-    </div>
-  </Teleport>
+  <div class="adm-dialog adm" @mousedown.self="close">
+    <form ref="panel" class="adm-dialog__panel" :class="`is-${size}`" role="dialog" aria-modal="true" :aria-labelledby="titleId" tabindex="-1" @submit.prevent="emit('submit')">
+      <header class="adm-dialog__head">
+        <div>
+          <h2 :id="titleId">{{ title }}</h2>
+          <p v-if="subtitle" class="adm-note">{{ subtitle }}</p>
+        </div>
+        <div class="adm-dialog__tools">
+          <slot name="tools" />
+          <button class="ui-btn ui-btn--ghost ui-btn--icon ui-btn--sm" type="button" :title="t('common.close')" :aria-label="t('common.close')" :disabled="busy" @click="close"><X :size="18" /></button>
+        </div>
+      </header>
+      <div class="adm-dialog__body"><slot /></div>
+      <footer v-if="$slots.actions" class="adm-dialog__foot">
+        <p v-if="error" class="ui-alert adm-dialog__error" role="alert"><AlertTriangle :size="18" aria-hidden="true" />{{ error }}</p>
+        <slot name="actions" />
+      </footer>
+    </form>
+  </div>
 </template>
 
 <style scoped>
@@ -90,7 +89,6 @@ onBeforeUnmount(() => {
   place-items: center;
   padding: 20px;
   background: var(--c-overlay);
-  animation: adm-dialog-fade 160ms var(--ease-out);
 }
 
 .adm-dialog__panel {
@@ -104,7 +102,6 @@ onBeforeUnmount(() => {
   background: var(--c-elevated);
   box-shadow: var(--shadow-2);
   outline: none;
-  animation: adm-dialog-in 200ms var(--ease-out);
 }
 
 .adm-dialog__panel.is-sm {
@@ -156,19 +153,6 @@ onBeforeUnmount(() => {
   border-top: 1px solid var(--c-line);
 }
 
-@keyframes adm-dialog-fade {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes adm-dialog-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-}
-
 @media (max-width: 560px) {
   .adm-dialog {
     align-items: end;
@@ -204,12 +188,5 @@ onBeforeUnmount(() => {
 .adm-dialog__error {
   flex: 1 1 100%;
   margin: 0;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .adm-dialog,
-  .adm-dialog__panel {
-    animation: none;
-  }
 }
 </style>

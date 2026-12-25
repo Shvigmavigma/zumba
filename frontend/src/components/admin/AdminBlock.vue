@@ -24,7 +24,7 @@ function onSubmit(event) {
 </script>
 
 <template>
-  <component :is="tag" class="adm-block" :class="{ 'is-collapsed': collapsed }" v-on="tag === 'form' ? { submit: onSubmit } : {}">
+  <component :is="tag" v-glide-height="collapsed" class="adm-block" :class="{ 'is-collapsed': collapsed }" v-on="tag === 'form' ? { submit: onSubmit } : {}">
     <header class="adm-block__head">
       <h2>
         <button class="adm-block__toggle" type="button" :aria-expanded="!collapsed" :aria-controls="bodyId" :title="collapsed ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" @click="emit('toggle')">

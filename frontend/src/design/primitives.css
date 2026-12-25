@@ -194,6 +194,13 @@ p.error,
   padding: clamp(20px, 3vw, 32px) var(--gutter) clamp(40px, 6vw, 72px);
 }
 
+/* Long Russian words in the wide display face must not break mid-word on a phone (as in PageHeader). */
+@media (max-width: 480px) {
+  .page h1 {
+    font-size: min(var(--h1-size), 6vw);
+  }
+}
+
 .page h2,
 .page h3 {
   font-family: var(--font-body);
