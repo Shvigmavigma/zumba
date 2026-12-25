@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, Copy, Download, ExternalLink, ImagePlus, Play, Plus, Save, Trash2, Trophy, Users, Vote, X } from 'lucide-vue-next'
 import { api, apiDownload } from '../api'
+import { askConfirm } from '../ui/confirm'
 
 const route = useRoute()
 const router = useRouter()
@@ -262,7 +263,7 @@ async function saveParticipant(participant) {
 }
 
 async function removeParticipant(participant) {
-  if (!window.confirm(`Удалить карточку «${participant.name}»?`)) return
+  if (!await askConfirm(`Удалить карточку «${participant.name}»?`)) return
   try {
     await api(`/competitions/${selected.value.id}/participants/${participant.id}`, { method: 'DELETE' })
     selected.value.participants = selected.value.participants.filter((item) => item.id !== participant.id)
@@ -337,7 +338,7 @@ async function exportCompetition(item = selected.value) {
 }
 
 async function deleteCompetition(item) {
-  if (!window.confirm(`Удалить соревнование «${item.name}»?`)) return
+  if (!await askConfirm(`Удалить соревнование «${item.name}»?`)) return
   try {
     await api(`/competitions/${item.id}`, { method: 'DELETE' })
     items.value = items.value.filter((entry) => entry.id !== item.id)

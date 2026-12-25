@@ -6,6 +6,7 @@ import { api } from '../api'
 import PenaltyDetailsModal from '../components/PenaltyDetailsModal.vue'
 import { statusLabel } from '../i18nLabels'
 import { state } from '../store'
+import { askConfirm } from '../ui/confirm'
 
 const { t } = useI18n()
 const appeals = ref([])
@@ -37,7 +38,7 @@ async function moderate(appeal, status) {
 }
 
 async function deleteAppeal(appeal) {
-  if (!window.confirm(t('appeals.confirmDelete'))) return
+  if (!await askConfirm(t('appeals.confirmDelete'))) return
   try {
     await api(`/appeals/${appeal.id}`, { method: 'DELETE' })
     appeals.value = appeals.value.filter((item) => item.id !== appeal.id)

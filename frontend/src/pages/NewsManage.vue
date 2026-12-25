@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { api } from '../api'
 import { isVideoUrl, mediaUploadAccept } from '../media'
 import { formatDateTime } from '../timezone'
+import { askConfirm } from '../ui/confirm'
 
 const { t } = useI18n()
 const items = ref([])
@@ -140,7 +141,7 @@ async function saveNewsSettings() {
 }
 
 async function deleteNews(item) {
-  if (!window.confirm(t('news.confirmDelete', { title: item.title }))) return
+  if (!await askConfirm(t('news.confirmDelete', { title: item.title }))) return
   error.value = ''
   busyItems.value = { ...busyItems.value, [item.id]: true }
   try {

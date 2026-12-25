@@ -47,6 +47,7 @@ import { useAcImport } from './race/useAcImport'
 import { useManualResults } from './race/useManualResults'
 import { useRaceResults } from './race/useRaceResults'
 import { useTrackImage } from './race/useTrackImage'
+import { askConfirm } from '../ui/confirm'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -426,7 +427,7 @@ async function runAction(action) {
 
 async function removePilotRegistration(item) {
   if (!race.value || !canRemovePilotRegistration.value) return
-  if (!window.confirm(t('raceDetails.removePilotConfirm', { name: participantName(item) }))) return
+  if (!await askConfirm(t('raceDetails.removePilotConfirm', { name: participantName(item) }))) return
   await runAction(async () => {
     race.value = await api(`/races/${race.value.id}/registrations/${item.user_id}`, { method: 'DELETE' })
   })
@@ -434,14 +435,14 @@ async function removePilotRegistration(item) {
 
 async function assignProfileNumbers() {
   if (!race.value || !canAssignProfileNumbers.value) return
-  if (!window.confirm(t('raceDetails.assignProfileNumbersConfirm', { name: race.value.name }))) return
+  if (!await askConfirm(t('raceDetails.assignProfileNumbersConfirm', { name: race.value.name }))) return
   await runAction(async () => {
     race.value = await api(`/races/${race.value.id}/registrations/assign-profile-numbers`, { method: 'POST' })
   })
 }
 
 async function closeRace() {
-  if (!race.value || !window.confirm(t('raceDetails.confirmClose'))) return
+  if (!race.value || !await askConfirm(t('raceDetails.confirmClose'))) return
   await runAction(async () => {
     race.value = await api(`/races/${race.value.id}/close`, { method: 'POST' })
     await refreshFanVote()
@@ -496,7 +497,7 @@ async function uploadManualResults() {
 }
 
 async function deleteRace() {
-  if (!race.value || !window.confirm(t('raceDetails.confirmDelete'))) return
+  if (!race.value || !await askConfirm(t('raceDetails.confirmDelete'))) return
   error.value = ''
   actionPending.value = true
   try {
@@ -523,7 +524,7 @@ async function uploadRaceVideo() {
 }
 
 async function deleteRaceVideo() {
-  if (!race.value?.video_url || !window.confirm(t('raceDetails.confirmDeleteVideo'))) return
+  if (!race.value?.video_url || !await askConfirm(t('raceDetails.confirmDeleteVideo'))) return
   await runAction(async () => {
     race.value = await api(`/races/${race.value.id}/video`, { method: 'DELETE' })
     raceVideoFile.value = null
@@ -548,7 +549,7 @@ async function createPenalty(form) {
 }
 
 async function deletePenalty(penalty) {
-  if (!window.confirm(t('raceDetails.confirmDeletePenalty'))) return
+  if (!await askConfirm(t('raceDetails.confirmDeletePenalty'))) return
   await runAction(async () => {
     await api(`/penalties/${penalty.id}/permanent`, { method: 'DELETE' })
     await load()

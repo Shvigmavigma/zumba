@@ -19,6 +19,7 @@ import { iracingBlockedPilots, iracingEntryBlock } from '../../iracing'
 import { liveryForCar, liveryIssue, liveryValue } from '../../livery'
 import { state } from '../../store'
 import { CREW_NAME_MAX_LENGTH, crewApi, crewNameIssue, crewPilotName, normalizeCrewName } from '../../crews'
+import { askConfirm } from '../../ui/confirm'
 
 const props = defineProps({
   kind: { type: String, default: 'race' },
@@ -189,7 +190,7 @@ async function saveRename() {
     renaming.value = false
     return
   }
-  if (myCrew.value.status === 'approved' && !window.confirm(t('crews.confirm.renameModeration'))) return
+  if (myCrew.value.status === 'approved' && !await askConfirm(t('crews.confirm.renameModeration'))) return
   if (await run(() => crewApi.update(myCrew.value.id, { name: normalizeCrewName(renameValue.value) }), t('crews.notice.renamed'))) renaming.value = false
 }
 
@@ -214,19 +215,19 @@ async function saveDetails() {
 async function invite(pilot) {
   if (!myCrew.value) return
   const immediate = nextInviteIsImmediate.value
-  if (!immediate && myCrew.value.status === 'approved' && !window.confirm(t('crews.confirm.inviteModeration'))) return
+  if (!immediate && myCrew.value.status === 'approved' && !await askConfirm(t('crews.confirm.inviteModeration'))) return
   await run(() => crewApi.invite(myCrew.value.id, pilot.id), immediate ? t('crews.notice.invitedNow', { name: crewPilotName(pilot) }) : t('crews.notice.invitedLater', { name: crewPilotName(pilot) }), [pilot])
 }
 
 async function removeMember(member) {
   const name = crewPilotName(member.user)
   const message = myCrew.value.status === 'approved' ? t('crews.confirm.removeModeration', { name }) : t('crews.confirm.remove', { name })
-  if (!window.confirm(message)) return
+  if (!await askConfirm(message)) return
   await run(() => crewApi.removeMember(myCrew.value.id, member.user_id), t('crews.notice.removed', { name }))
 }
 
 async function deleteCrew(crew) {
-  if (!window.confirm(t('crews.confirm.delete', { name: crew.display_name }))) return
+  if (!await askConfirm(t('crews.confirm.delete', { name: crew.display_name }))) return
   await run(async () => {
     await crewApi.remove(crew.id)
     return null
@@ -238,7 +239,7 @@ async function accept(invitation) {
 }
 
 async function decline(invitation) {
-  if (!window.confirm(t('crews.confirm.decline', { name: invitation.crew.display_name }))) return
+  if (!await askConfirm(t('crews.confirm.decline', { name: invitation.crew.display_name }))) return
   await run(() => crewApi.decline(invitation.member_id), t('crews.notice.declined'))
 }
 
@@ -287,7 +288,7 @@ async function staffAdd(crew, pilot) {
 
 async function staffRemove(crew, member) {
   const name = crewPilotName(member.user)
-  if (!window.confirm(t('crews.confirm.remove', { name }))) return
+  if (!await askConfirm(t('crews.confirm.remove', { name }))) return
   await run(() => crewApi.staffRemoveMember(crew.id, member.user_id), t('crews.notice.removed', { name }))
 }
 

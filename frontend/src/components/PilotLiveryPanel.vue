@@ -4,6 +4,7 @@ import { Download, FileJson, FolderOpen, Images, Trash2, Upload, X } from 'lucid
 import { useI18n } from 'vue-i18n'
 import { api } from '../api'
 import TeamLiveryViewer from './TeamLiveryViewer.vue'
+import { askConfirm } from '../ui/confirm'
 
 const props = defineProps({
   userId: { type: Number, required: true },
@@ -213,7 +214,7 @@ async function saveLivery() {
 }
 
 async function deleteLivery() {
-  if (!props.canManage || deleting.value || !livery.value || !window.confirm(t('profile.liveryDeleteConfirm'))) return
+  if (!props.canManage || deleting.value || !livery.value || !await askConfirm(t('profile.liveryDeleteConfirm'))) return
   deleting.value = true
   error.value = ''
   success.value = ''

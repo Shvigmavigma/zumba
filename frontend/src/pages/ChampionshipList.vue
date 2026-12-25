@@ -32,6 +32,7 @@ import {
 } from './championships/helpers'
 import { liveryValue } from '../livery'
 import { activeTimeZone, dateTimeToIso, toDateTimeInput } from '../timezone'
+import { askConfirm } from '../ui/confirm'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -201,7 +202,7 @@ async function updateChampionship() {
 }
 
 async function deleteChampionship() {
-  if (!selected.value || !window.confirm(t('championships.deleteConfirm', { name: selected.value.name }))) return
+  if (!selected.value || !await askConfirm(t('championships.deleteConfirm', { name: selected.value.name }))) return
   saving.value = true
   error.value = ''
   try {

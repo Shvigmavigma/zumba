@@ -24,6 +24,7 @@ import { state } from '../../store'
 import { findTrackLayout } from '../../ui/track/trackLayouts'
 import { lapsAnnulled } from '../race/raceClassification'
 import TrackRecordsHero from './TrackRecordsHero.vue'
+import { askConfirm } from '../../ui/confirm'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -327,7 +328,7 @@ async function chooseTrackImage(event) {
 }
 
 async function deleteTrackImage() {
-  if (!selectedTrack.value || !selectedTrackSummary.value?.image_url || !window.confirm(t('tracks.deleteImageConfirm'))) return
+  if (!selectedTrack.value || !selectedTrackSummary.value?.image_url || !await askConfirm(t('tracks.deleteImageConfirm'))) return
   trackError.value = ''
   trackImageUploading.value = true
   try {

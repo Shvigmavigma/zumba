@@ -8,6 +8,7 @@ import { useTimingPolling } from './liveTiming'
 import { brandingSettings, ensureBrandingSettings } from './brandingSettings'
 import { setSession, state } from './store'
 import AmbientBackground from './ui/fx/AmbientBackground.vue'
+import ConfirmDialog from './ui/ConfirmDialog.vue'
 import InkFilters from './ui/fx/InkFilters.vue'
 import AppHeader from './shell/AppHeader.vue'
 import AppFooter from './shell/AppFooter.vue'
@@ -111,6 +112,7 @@ onMounted(() => {
     <CommandPalette />
   </div>
   <ThemePilot v-if="themePilotWanted" />
+  <ConfirmDialog />
 </template>
 
 <style scoped>

@@ -13,6 +13,7 @@ import SegmentedControl from '../ui/SegmentedControl.vue'
 import { crewApi } from '../crews'
 import { notificationLink, notificationState, refreshUnread } from '../notifications'
 import { formatInTimeZone } from '../timezone'
+import { askConfirm } from '../ui/confirm'
 
 const PAGE_SIZE = 30
 const { t } = useI18n()
@@ -143,7 +144,7 @@ function toggleAll() {
 
 /** Deletes the given notifications, or every one of the pilot's without ids. */
 async function remove(ids = null) {
-  if (!window.confirm(ids ? t('notifications.confirmSelected', { count: ids.length }) : t('notifications.confirmAll'))) return
+  if (!await askConfirm(ids ? t('notifications.confirmSelected', { count: ids.length }) : t('notifications.confirmAll'))) return
   deleting.value = true
   error.value = ''
   try {

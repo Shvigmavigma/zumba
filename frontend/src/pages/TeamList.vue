@@ -23,6 +23,7 @@ import TeamStats from './teams/TeamStats.vue'
 import TeamSwitcher from './teams/TeamSwitcher.vue'
 import TeamToasts from './teams/TeamToasts.vue'
 import { DEFAULT_TEAM_COLOR, normalizeTeamAbbreviation } from './teams/teamUtils'
+import { askConfirm } from '../ui/confirm'
 
 const SAVED_TOAST_MS = 3500
 
@@ -360,7 +361,7 @@ async function requestJoin(team) {
 }
 
 async function leaveTeam() {
-  if (!selectedTeam.value || !window.confirm(t('teams.leaveConfirm', { name: selectedTeam.value.name }))) return
+  if (!selectedTeam.value || !await askConfirm(t('teams.leaveConfirm', { name: selectedTeam.value.name }))) return
   const teamId = selectedTeam.value.id
   setBusy(teamId, true)
   error.value = ''
@@ -403,7 +404,7 @@ async function transferOwnership() {
 }
 
 async function deleteTeam() {
-  if (!selectedTeam.value || !window.confirm(t('teams.deleteConfirm', { name: selectedTeam.value.name }))) return
+  if (!selectedTeam.value || !await askConfirm(t('teams.deleteConfirm', { name: selectedTeam.value.name }))) return
   const teamId = selectedTeam.value.id
   deleteSaving.value = true
   setBusy(teamId, true)
@@ -462,7 +463,7 @@ async function rejectApplication(application) {
 
 async function removeMember(member) {
   if (!selectedTeam.value || member.id === selectedTeam.value.owner_id) return
-  if (!window.confirm(t('teams.removeMemberConfirm', { name: memberTitle(member) }))) return
+  if (!await askConfirm(t('teams.removeMemberConfirm', { name: memberTitle(member) }))) return
   setMemberBusy(member.id, true)
   error.value = ''
   saved.value = false

@@ -50,6 +50,7 @@ import { MEDAL_BOXES, MEDAL_CODES, medalName } from '../medals/catalog'
 import TeamAvatar from '../components/TeamAvatar.vue'
 import { teamStyle } from './teams/teamUtils'
 import { logoFitsTheme, readLogoPixels } from '../shell/logoContrast'
+import { askConfirm } from '../ui/confirm'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -252,7 +253,7 @@ async function awardMedal() {
   }
 }
 async function revokeMedal(row) {
-  if (!window.confirm(t('medals.admin.revokeConfirm', { medal: medalName(t, row.medal), pilot: row.nickname }))) return
+  if (!await askConfirm(t('medals.admin.revokeConfirm', { medal: medalName(t, row.medal), pilot: row.nickname }))) return
   medalError.value = ''
   medalNotice.value = ''
   try {
@@ -754,7 +755,7 @@ async function saveSteamBlacklistEntry(entry) {
 }
 
 async function removeSteamBlacklistEntry(entry) {
-  if (!window.confirm(t('adminUsers.steamBlacklistDeleteConfirm', { steamId: entry.steam_id }))) return
+  if (!await askConfirm(t('adminUsers.steamBlacklistDeleteConfirm', { steamId: entry.steam_id }))) return
   error.value = ''
   try {
     await api(`/users/admin/steam-blacklist/${entry.id}`, { method: 'DELETE' })
@@ -1371,7 +1372,7 @@ async function endTimeout(user) {
 
 async function deleteAccount(user) {
   if (user.is_system_admin || user.id === state.user?.id) return
-  if (!window.confirm(t('adminUsers.deleteConfirm', { login: user.login }))) return
+  if (!await askConfirm(t('adminUsers.deleteConfirm', { login: user.login }))) return
   busyUsers.value = { ...busyUsers.value, [user.id]: true }
   try {
     await api(`/users/${user.id}`, { method: 'DELETE' })
@@ -1775,7 +1776,7 @@ async function savePilotRoleEdit() {
 }
 
 async function deletePilotRole(role) {
-  if (!window.confirm(t('adminUsers.deleteRoleConfirm', { name: role.name }))) return
+  if (!await askConfirm(t('adminUsers.deleteRoleConfirm', { name: role.name }))) return
   pilotRoleDeleting.value = { ...pilotRoleDeleting.value, [role.id]: true }
   try {
     await api(`/users/admin/pilot-roles/${role.id}`, { method: 'DELETE' })

@@ -10,6 +10,7 @@ import { gameLabel, gameOptions, isExternalRace, raceOpenHref, statusLabel } fro
 import { appendRaceTypeFilters, defaultRaceTypeFilters } from '../raceFilters'
 import { formatDateTime } from '../timezone'
 import { state } from '../store'
+import { askConfirm } from '../ui/confirm'
 
 const { t } = useI18n()
 const races = ref([])
@@ -73,7 +74,7 @@ function applyFilters() {
 }
 
 async function closeRace(race) {
-  if (!window.confirm(t('raceAdmin.confirmClose', { name: race.name }))) return
+  if (!await askConfirm(t('raceAdmin.confirmClose', { name: race.name }))) return
   busyRace.value = { ...busyRace.value, [race.id]: true }
   error.value = ''
   try {
@@ -87,7 +88,7 @@ async function closeRace(race) {
 }
 
 async function deleteRace(race) {
-  if (!window.confirm(t('raceAdmin.confirmDelete', { name: race.name }))) return
+  if (!await askConfirm(t('raceAdmin.confirmDelete', { name: race.name }))) return
   busyRace.value = { ...busyRace.value, [race.id]: true }
   error.value = ''
   try {
@@ -101,7 +102,7 @@ async function deleteRace(race) {
 }
 
 async function exportRegistrations(race) {
-  if (race.game === 'ACC' && !window.confirm(t('raceAdmin.accEntrylistWarning'))) return
+  if (race.game === 'ACC' && !await askConfirm(t('raceAdmin.accEntrylistWarning'))) return
   busyRace.value = { ...busyRace.value, [race.id]: true }
   error.value = ''
   try {

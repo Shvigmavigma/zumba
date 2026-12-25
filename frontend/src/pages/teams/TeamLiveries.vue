@@ -9,6 +9,7 @@ import { Download, Images, LoaderCircle, Upload } from 'lucide-vue-next'
 import { api } from '../../api'
 import TeamLiveryViewer from '../../components/TeamLiveryViewer.vue'
 import { readTeamLiveryCache, writeTeamLiveryCache } from './teamLiveryCache'
+import { askConfirm } from '../../ui/confirm'
 
 const MAX_LIVERIES = 4
 
@@ -93,7 +94,7 @@ async function upload(event) {
 }
 
 async function remove(image) {
-  if (!image || !window.confirm(t('teams.deleteLiveryConfirm'))) return
+  if (!image || !await askConfirm(t('teams.deleteLiveryConfirm'))) return
   saving.value = true
   emit('error', '')
   try {

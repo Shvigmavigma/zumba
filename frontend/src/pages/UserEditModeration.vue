@@ -13,6 +13,7 @@ import { formatPilotNumber, formatRating, teamShortName } from '../pilotDisplay'
 import { state } from '../store'
 import { formatDateTime as formatDateTimeInZone } from '../timezone'
 import { dropPendingUser, loadPendingUsers } from '../moderationCounts'
+import { askConfirm } from '../ui/confirm'
 
 // Inside the moderation page the title and tabs come from it.
 defineProps({ embedded: { type: Boolean, default: false } })
@@ -193,7 +194,7 @@ function closeRejectDialog() {
 }
 
 async function deleteRequest(user) {
-  if (!window.confirm(t('moderation.confirmDelete'))) return
+  if (!await askConfirm(t('moderation.confirmDelete'))) return
   try {
     await api(`/users/${user.id}/moderation`, { method: 'DELETE' })
     users.value = users.value.filter((item) => item.id !== user.id)

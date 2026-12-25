@@ -15,6 +15,7 @@ import { formatPilotNumber, formatRating, pilotName, ratingForGame, teamShortNam
 import { activeTimeZone, dateTimeToIso, formatDateTime, toDateTimeInput } from '../../timezone'
 import StageFields from './StageFields.vue'
 import { defaultStage, parseCar, parsePilotNumber, pilotNumberDraft, seasonProgress, stageDatePayload } from './helpers'
+import { askConfirm } from '../../ui/confirm'
 
 const props = defineProps({
   championship: { type: Object, required: true },
@@ -102,8 +103,8 @@ function removeParticipant(userId) {
 }
 
 /** Gives every participant the number from their profile; taken ones are replaced with free ones. */
-function assignProfileNumbers() {
-  if (props.championship.is_team_event || !window.confirm(t('championships.assignProfileNumbersConfirm', { name: props.championship.name }))) return null
+async function assignProfileNumbers() {
+  if (props.championship.is_team_event || !await askConfirm(t('championships.assignProfileNumbersConfirm', { name: props.championship.name }))) return null
   return run(() => api(`${base()}/registrations/assign-profile-numbers`, { method: 'POST' }))
 }
 
@@ -198,7 +199,7 @@ async function updateStage(stageId) {
 }
 
 async function deleteStage(stage) {
-  if (!window.confirm(t('championships.stageDeleteConfirm'))) return
+  if (!await askConfirm(t('championships.stageDeleteConfirm'))) return
   const updated = await run(() => api(`${base()}/stages/${stage.id}`, { method: 'DELETE' }))
   if (updated) resetStageEditForm()
 }
