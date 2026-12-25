@@ -72,15 +72,23 @@ export function iratingHistory(stats) {
   return stats.history.filter((item) => item.license_category === stats.license_category)
 }
 
+/** Races that still read as separate points on the small line. */
+const LINE_RACES = 8
+/** Smallest iRating range the line's height stands for: a few points must not look like a cliff. */
+const LINE_MIN_SPREAD = 50
+
 /**
- * The iRating line of a profile, oldest race first, as percents of its box.
+ * The iRating line of a profile: the latest races, oldest first, placed as
+ * percents of its box, each with its change since the league race before it.
  * @param {{ irating: number }[]} history
- * @returns {{ x: number, y: number }[]} empty until there are two races to join
+ * @returns {{ irating: number, change: number | null, x: number, y: number }[]} empty until there are two races to join
  */
 export function iratingLine(history) {
   if (!history || history.length < 2) return []
-  const values = history.map((item) => item.irating)
+  const races = history.map((item, index) => ({ ...item, change: index ? item.irating - history[index - 1].irating : null })).slice(-LINE_RACES)
+  const values = races.map((item) => item.irating)
   const min = Math.min(...values)
-  const spread = Math.max(...values) - min
-  return values.map((value, index) => ({ x: (index / (values.length - 1)) * 100, y: spread ? 100 - ((value - min) / spread) * 100 : 50 }))
+  const max = Math.max(...values)
+  const spread = Math.max(LINE_MIN_SPREAD, max - min)
+  return races.map((item, index) => ({ ...item, x: (index / (races.length - 1)) * 100, y: 50 - ((item.irating - (min + max) / 2) / spread) * 100 }))
 }

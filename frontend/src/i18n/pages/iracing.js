@@ -30,7 +30,7 @@ export default {
       stats: {
         asOf: 'После гонки {date}',
         licence: 'Лицензия iRacing: {value}',
-        since: 'С гонки {date}',
+        since: 'С прошлой гонки лиги',
         chart: 'iRating по гонкам лиги: от {from} до {to}',
         empty: 'iRating и лицензия появятся после вашей первой гонки лиги.'
       },
@@ -176,7 +176,7 @@ export default {
       stats: {
         asOf: 'After the race on {date}',
         licence: 'iRacing licence: {value}',
-        since: 'Since the race on {date}',
+        since: 'Since the previous league race',
         chart: 'iRating over league races: from {from} to {to}',
         empty: 'Your iRating and licence will appear after your first league race.'
       },

@@ -57,12 +57,19 @@ test('both languages have the same iRacing copy with the same parameters', () =>
   assert.equal(iracingErrorKey('constructor'), null)
 })
 
-test('the iRating line needs two races, runs from the lowest to the highest and is level without change', () => {
+test('the iRating line needs two races, fills its box and keeps small changes small', () => {
   const line = (...values) => iratingLine(values.map((irating) => ({ irating }))).map((point) => [point.x, point.y])
   assert.deepEqual(line(), [])
   assert.deepEqual(line(2400), [])
   assert.deepEqual(line(2300, 2400, 2350), [[0, 100], [50, 0], [100, 50]])
   assert.deepEqual(line(2400, 2400), [[0, 50], [100, 50]])
+  assert.deepEqual(line(2400, 2410), [[0, 60], [100, 40]])
+})
+
+test('the iRating line keeps the last eight races, each with its change since the race before', () => {
+  const points = iratingLine(Array.from({ length: 10 }, (_, index) => ({ irating: 2000 + index * index })))
+  assert.deepEqual(points.map((point) => point.change), [3, 5, 7, 9, 11, 13, 15, 17])
+  assert.deepEqual(iratingLine([{ irating: 2400 }, { irating: 2380 }]).map((point) => point.change), [null, -20])
 })
 
 test('only races of the licence category shown now are compared', () => {

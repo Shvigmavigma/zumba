@@ -23,7 +23,8 @@ import RankStrip from './RankStrip.vue'
 import UserAvatar from '../../components/UserAvatar.vue'
 import { countryCode } from '../../countries'
 import { countryLabel, roleLabel } from '../../i18nLabels'
-import { DEFAULT_LICENSE_TIERS, formatPilotNumber, pilotName, teamHref, teamShortName } from '../../pilotDisplay'
+import { DEFAULT_LICENSE_TIERS, formatPilotNumber, pilotName, ratingRaceCountForGame, teamHref, teamShortName } from '../../pilotDisplay'
+import { IRACING_GAME } from '../../iracing'
 import { isRerExcluded, overallRank } from '../../ranks'
 import { ENDURANCE_FINISH, pilotTitle } from '../../pilotTitle'
 import { formatShortDate } from '../../timezone'
@@ -98,7 +99,7 @@ const titleCopy = computed(() => (endurance.value ? 'profilePage.enduranceTitle'
         <div v-if="!excluded || iracing !== undefined || iracingPending" class="hero__ratings">
           <RankStrip v-if="!excluded" :rank="rank" :tiers="tiers" />
           <IracingStrip v-if="iracing !== undefined" :stats="iracing" />
-          <span v-else-if="iracingPending" class="ui-skeleton" aria-hidden="true"></span>
+          <span v-else-if="iracingPending" class="ui-skeleton" :class="{ 'has-line': ratingRaceCountForGame(pilot, IRACING_GAME) > 1 }" aria-hidden="true"></span>
         </div>
         <div v-if="$slots.actions" class="hero__actions"><slot name="actions" /></div>
       </div>
@@ -441,6 +442,11 @@ a.hero__chip:hover {
 
   .hero__ratings > * {
     flex-basis: 100%;
+  }
+
+  /* IracingStrip puts its line on a row of its own here. */
+  .hero__ratings > .has-line {
+    min-height: 146px;
   }
 }
 </style>
