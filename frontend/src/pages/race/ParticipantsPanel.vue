@@ -10,6 +10,7 @@ import PaginationControls from '../../components/PaginationControls.vue'
 import PilotRoles from '../../components/PilotRoles.vue'
 import UserAvatar from '../../components/UserAvatar.vue'
 import EmptyState from '../../ui/EmptyState.vue'
+import { carWithClass } from '../../carClasses'
 import { countryLabel } from '../../i18nLabels'
 import { filterPilots, formatPilotNumber, formatRating, ratingForGame, sortPilots, teamHref, teamShortName } from '../../pilotDisplay'
 import { state } from '../../store'
@@ -25,6 +26,8 @@ const props = defineProps({
   participants: { type: Array, default: () => [] },
   teamRegistrations: { type: Array, default: () => [] },
   isTeamEvent: { type: Boolean, default: false },
+  /** Classes of a multiclass race with their cars, [{ name, cars }]. */
+  carClasses: { type: Array, default: () => [] },
   maxPilots: { type: Number, default: 0 },
   game: { type: String, default: 'ACC' },
   canRemove: { type: Boolean, default: false },
@@ -140,7 +143,7 @@ watch(visible, () => {
                     <b class="ui-num">{{ order + 1 }}</b>{{ name(driver) }}<PilotRoles :roles="driver.pilot_roles" :limit="1" />
                   </li>
                 </ol>
-                <span class="team__car"><Car :size="14" />{{ item.car_model }}</span>
+                <span class="team__car"><Car :size="14" />{{ carWithClass(carClasses, item.car_model) }}</span>
               </div>
               <span class="plate ui-num">{{ formatPilotNumber(item.race_number) }}</span>
             </article>
@@ -188,7 +191,7 @@ watch(visible, () => {
                 <div><dt>SR</dt><dd class="ui-num">{{ item.sr ?? '-' }}</dd></div>
                 <div><dt>{{ t('fields.country') }}</dt><dd>{{ countryLabel(t, item.country) }}</dd></div>
               </dl>
-              <p class="pc__car"><Car :size="14" /><span>{{ item.car_model }}</span></p>
+              <p class="pc__car"><Car :size="14" /><span>{{ carWithClass(carClasses, item.car_model) }}</span></p>
               <button
                 v-if="canRemove"
                 class="pc__remove"

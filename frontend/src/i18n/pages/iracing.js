@@ -108,7 +108,7 @@ export default {
         classWinner: 'Победитель {name}',
         penaltyHint: 'Место меняется только среди тех, кто проехал столько же кругов. В экипаже время добавляется всей машине.',
         unrated: 'Вне рейтинга: {reason}',
-        reasons: { not_linked: 'не привязан к аккаунту', not_registered: 'не записан на гонку', no_laps: 'нет кругов', no_crew: 'нет экипажа на сайте' }
+        reasons: { not_linked: 'не привязан к аккаунту', not_registered: 'не записан на гонку', no_laps: 'нет кругов', no_crew: 'нет экипажа на сайте', unknown_class: 'машина не из классов гонки' }
       },
       errors: {
         iracing_id_taken: 'Этот iRacing ID уже указан у другого пилота.',
@@ -246,7 +246,7 @@ export default {
         classWinner: '{name} winner',
         penaltyHint: 'The place changes only among cars with the same number of laps. In a crew the time is added to the whole car.',
         unrated: 'Unrated: {reason}',
-        reasons: { not_linked: 'no linked account', not_registered: 'not entered in the race', no_laps: 'no laps', no_crew: 'no crew on the site' }
+        reasons: { not_linked: 'no linked account', not_registered: 'not entered in the race', no_laps: 'no laps', no_crew: 'no crew on the site', unknown_class: 'the car is in no class of the race' }
       },
       errors: {
         iracing_id_taken: 'Another pilot already has this iRacing ID.',

@@ -30,6 +30,7 @@ import RacingLines from '../../ui/fx/RacingLines.vue'
 import StartLights from '../../ui/fx/StartLights.vue'
 import WarningPulse from '../../ui/fx/WarningPulse.vue'
 import { prefersReducedMotion } from '../../ui/motion/env'
+import { raceClassNames } from '../../carClasses'
 import { gameLabel, statusLabel } from '../../i18nLabels'
 import { dominantWeatherKey, fillPercent, raceStatusTone, registeredCount, weatherLabelKey } from '../../raceDisplay'
 import { formatInTimeZone, timeZoneShortName } from '../../timezone'
@@ -158,7 +159,7 @@ onBeforeUnmount(() => window.clearInterval(clock))
           <span class="ui-dot" :class="[tone ? `ui-dot--${tone}` : '', { 'ui-dot--live': isLive || status === 'registration_open' }]"></span>
           {{ statusLabel(t, status) }}
         </span>
-        <span v-if="race.car_class" class="ui-chip ui-chip--blue">{{ race.car_class }}</span>
+        <span v-for="name in raceClassNames(race)" :key="name" class="ui-chip ui-chip--blue">{{ name }}</span>
         <span v-if="race.championship_round" class="ui-chip"><Trophy :size="12" />{{ t('racePage.hero.round', { round: race.championship_round }) }}</span>
         <span v-if="race.is_official" class="ui-chip ui-chip--amber"><Flag :size="12" />{{ t('racePage.hero.official') }}</span>
         <span v-if="race.is_team_event" class="ui-chip"><Users :size="12" />{{ t('raceFilters.teamBadge') }}</span>

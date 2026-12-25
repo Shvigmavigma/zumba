@@ -8,7 +8,14 @@ export default {
       classHint: 'В этой гонке несколько классов, у каждого свой зачёт.',
       carHint: 'Только машины выбранного класса.',
       noClass: 'Без класса',
-      sharedCars: 'Эти машины стоят сразу в нескольких классах: {cars}. Снимите их здесь или оставьте каждую в одном классе в списках машин игры.',
+      staleResults: 'У гонки уже есть результаты. Правка классов их не пересчитает: после сохранения загрузите файл или протокол заново.',
+      errors: {
+        multiclass_ac_only: 'Несколько классов можно задать только гонке Assetto Corsa.',
+        multiclass_championship_not_supported: 'У этапа чемпионата может быть только один класс.',
+        multiclass_too_few_classes: 'Выберите хотя бы два класса.',
+        multiclass_duplicate_class: 'Класс {class_name} выбран дважды.',
+        multiclass_car_in_two_classes: 'Машина {car} попала сразу в два класса: {classes}. Снимите её здесь или оставьте в одном классе в списках машин игры.'
+      },
       editorClasses: 'Классы',
       editorClassesHint: 'Отметьте несколько, чтобы сделать гонку мультиклассовой: пилот сначала выберет класс, потом машину.'
     }
@@ -21,7 +28,14 @@ export default {
       classHint: 'This race has several classes, each with its own standings.',
       carHint: 'Only the cars of the chosen class.',
       noClass: 'No class',
-      sharedCars: 'These cars are in several classes: {cars}. Untick them here, or keep each in one class in the car lists of the game.',
+      staleResults: 'This race already has results. Changing the classes does not recount them: upload the file or enter the results again after saving.',
+      errors: {
+        multiclass_ac_only: 'Only an Assetto Corsa race can have several classes.',
+        multiclass_championship_not_supported: 'A championship stage can have one class only.',
+        multiclass_too_few_classes: 'Choose at least two classes.',
+        multiclass_duplicate_class: 'The class {class_name} is chosen twice.',
+        multiclass_car_in_two_classes: 'The car {car} is in two classes: {classes}. Untick it here, or keep it in one class in the car lists of the game.'
+      },
       editorClasses: 'Classes',
       editorClassesHint: 'Tick several to make a multiclass race: the pilot picks a class first, then a car.'
     }

@@ -2893,6 +2893,10 @@ textarea {
   margin: 0;
 }
 
+.race-classes .error {
+  padding: 8px 12px;
+}
+
 .race-car-picker-head {
   display: flex;
   align-items: center;

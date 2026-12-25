@@ -7,12 +7,15 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Car, Crown, Paintbrush, UserMinus } from 'lucide-vue-next'
 import UserAvatar from '../UserAvatar.vue'
+import { carWithClass } from '../../carClasses'
 import { formatPilotNumber } from '../../pilotDisplay'
 import { crewPilotName } from '../../crews'
 
 const props = defineProps({
   crew: { type: Object, required: true },
   maxPilots: { type: Number, default: 0 },
+  /** Classes of a multiclass event with their cars, [{ name, cars }]. */
+  carClasses: { type: Array, default: () => [] },
   showStatus: { type: Boolean, default: false },
   removable: { type: Boolean, default: false },
   busy: { type: Boolean, default: false },
@@ -37,7 +40,7 @@ const members = computed(() => props.crew.members.filter((member) => member.stat
         <span v-if="showStatus" class="ui-chip" :class="`ui-chip--${STATUS_TONES[crew.status]}`">{{ t(`crews.status.${crew.status}`) }}</span>
         <span v-if="maxPilots" class="ui-faint ui-num crew__seats" :title="t('crews.card.seatsTitle')">{{ t('crews.card.seats', { used: seats, max: maxPilots }) }}</span>
       </div>
-      <span v-if="crew.car_model" class="crew__car"><Car :size="14" />{{ crew.car_model }}</span>
+      <span v-if="crew.car_model" class="crew__car"><Car :size="14" />{{ carWithClass(carClasses, crew.car_model) }}</span>
       <span v-if="mine && crew.livery" class="crew__car crew__livery" :title="t('liveryField.label')"><Paintbrush :size="14" />{{ crew.livery }}</span>
       <TransitionGroup tag="ul" name="ui-list" class="crew__members">
         <li v-for="member in members" :key="member.id" class="crew__member">

@@ -10,3 +10,22 @@ export function classOfCar(classes, car) {
 export function defaultCar(cars, classes) {
   return classes?.length > 1 ? '' : cars?.[0] || ''
 }
+
+/** The classes of a race: a multiclass race keeps only the first one in car_class. */
+export function raceClassNames(race) {
+  return race?.car_classes?.length ? race.car_classes.map((item) => item.name) : [race?.car_class].filter(Boolean)
+}
+
+export function raceClassLabel(race) {
+  return raceClassNames(race).join(' / ')
+}
+
+/** A car of an entry, with its class first in a multiclass race. */
+export function carWithClass(classes, car) {
+  return [classOfCar(classes || [], car), car].filter(Boolean).join(' · ')
+}
+
+/** The messages key of an error about the classes of a race or null for any other code. */
+export function multiclassErrorKey(code) {
+  return /^multiclass_[a-z_]+$/.test(code || '') ? `carField.errors.${code}` : null
+}

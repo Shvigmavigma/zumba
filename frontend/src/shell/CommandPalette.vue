@@ -8,6 +8,7 @@ import { onKeyStroke, useDebounceFn } from '@vueuse/core'
 import { ArrowRight, CornerDownLeft, Flag, Search, UserRound } from 'lucide-vue-next'
 import UserAvatar from '../components/UserAvatar.vue'
 import { api } from '../api'
+import { raceClassLabel } from '../carClasses'
 import { formatPilotNumber, formatRating, pilotName, ratingForGame } from '../pilotDisplay'
 import { formatShortDate } from '../timezone'
 import { closePalette, paletteOpen } from './commandPalette'
@@ -33,7 +34,7 @@ const sections = computed(() => [...publicItems.value, ...staffItems.value]
   .map((item) => ({ id: `nav-${item.key}`, kind: 'nav', icon: item.icon, title: item.label, to: item.to })))
 
 const raceResults = computed(() => (needle.value.length < 2 ? [] : races.value
-  .filter((race) => `${race.name} ${race.track} ${race.car_class}`.toLowerCase().includes(needle.value))
+  .filter((race) => `${race.name} ${race.track} ${raceClassLabel(race)}`.toLowerCase().includes(needle.value))
   .slice(0, 5)
   .map((race) => ({ id: `race-${race.id}`, kind: 'race', title: race.name, meta: `${race.track} · ${formatShortDate(race.datetime_start)}`, to: `/races/${race.id}` }))))
 

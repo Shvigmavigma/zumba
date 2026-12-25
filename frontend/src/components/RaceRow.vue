@@ -5,6 +5,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { ArrowRight, ExternalLink } from 'lucide-vue-next'
+import { raceClassLabel } from '../carClasses'
 import { gameLabel, isExternalRace, raceOpenHref, statusLabel } from '../i18nLabels'
 import { dominantWeatherKey, fillPercent, isRaceRegistered, raceStatusTone, registeredCount, trackImageFor, weatherImageUrl, weatherLabelKey } from '../raceDisplay'
 import { formatInTimeZone } from '../timezone'
@@ -67,12 +68,12 @@ function open(event) {
         </div>
         <div class="row__meta">
           <span class="row__sub">{{ race.track }} · {{ gameLabel(t, race.game) }}</span>
-          <span v-if="race.car_class" class="ui-chip ui-chip--blue row__class">{{ race.car_class }}</span>
+          <span v-if="raceClassLabel(race)" class="ui-chip ui-chip--blue row__class" :title="raceClassLabel(race)">{{ raceClassLabel(race) }}</span>
         </div>
       </div>
 
       <div class="row__tags">
-        <span v-if="race.car_class" class="ui-chip ui-chip--blue">{{ race.car_class }}</span>
+        <span v-if="raceClassLabel(race)" class="ui-chip ui-chip--blue" :title="raceClassLabel(race)">{{ raceClassLabel(race) }}</span>
         <span v-if="race.is_team_event" class="ui-chip">{{ t('raceFilters.teamShort') }}</span>
         <span v-if="race.is_crew_event" class="ui-chip">{{ t('crews.chip') }}</span>
       </div>
