@@ -13,6 +13,7 @@ import EmptyState from '../../ui/EmptyState.vue'
 import Popover from '../../ui/Popover.vue'
 import SegmentedControl from '../../ui/SegmentedControl.vue'
 import SwitchToggle from '../../ui/SwitchToggle.vue'
+import { glideHeight } from '../../ui/motion/height'
 import { gameOptions } from '../../i18nLabels'
 import { loadRaceAssets } from '../../raceDisplay'
 import { appendRaceTypeFilters, defaultRaceTypeFilters } from '../../raceFilters'
@@ -48,7 +49,14 @@ const gameChoices = computed(() => gameOptions(t, true).map((option) => ({ ...op
 const activeTypeFilters = computed(() => Object.values(typeFilters.value).filter(Boolean).length)
 const visibleRaces = computed(() => (isUpcoming.value ? races.value.slice((page.value - 1) * PAGE_SIZE, page.value * PAGE_SIZE) : races.value))
 const hasNext = computed(() => (isUpcoming.value ? page.value * PAGE_SIZE < races.value.length : races.value.length === PAGE_SIZE))
+const listKey = computed(() => visibleRaces.value.map((race) => race.id).join())
 const hasFilters = computed(() => game.value !== 'all' || myGamesOnly.value || activeTypeFilters.value > 0)
+
+// The old list leaves before the new one arrives, so no row waits under an empty
+// gap, and the sections below glide to the new height instead of jumping.
+let leavingHeight = 0
+const rememberHeight = (el) => { leavingHeight = el.offsetHeight }
+const glideIn = (el) => glideHeight(el, leavingHeight)
 
 async function load() {
   loading.value = true
@@ -130,13 +138,17 @@ watch([status, game, myGamesOnly, typeFilters], () => {
 
     <p v-if="error" class="ui-alert">{{ error }}</p>
 
-    <TransitionGroup v-if="visibleRaces.length" tag="div" name="ui-list" class="races__list" :class="{ 'is-loading': loading }">
-      <RaceRow v-for="(race, index) in visibleRaces" :key="race.id" v-reveal="{ delay: index * 70, y: 14, blur: 4 }" :race="race" :assets="assets" :weather-settings="weatherSettings" />
-    </TransitionGroup>
-    <EmptyState v-else-if="loading" loading :title="t('ui.common.loading')" compact />
-    <EmptyState v-else :icon="CalendarSearch" :title="t('home.calendar.emptyTitle')" :text="t('home.calendar.emptyText')">
-      <button v-if="hasFilters" class="ui-btn ui-btn--outline ui-btn--sm" type="button" @click="resetFilters">{{ t('home.calendar.reset') }}</button>
-    </EmptyState>
+    <div class="races__body" :class="{ 'is-loading': loading && visibleRaces.length }">
+      <Transition name="ui-swap" mode="out-in" @before-leave="rememberHeight" @enter="glideIn">
+        <div v-if="visibleRaces.length" :key="listKey" class="races__list">
+          <RaceRow v-for="(race, index) in visibleRaces" :key="race.id" v-reveal="{ delay: index * 70, y: 14, blur: 4 }" :race="race" :assets="assets" :weather-settings="weatherSettings" />
+        </div>
+        <EmptyState v-else-if="loading" key="loading" loading :title="t('ui.common.loading')" compact />
+        <EmptyState v-else key="empty" :icon="CalendarSearch" :title="t('home.calendar.emptyTitle')" :text="t('home.calendar.emptyText')">
+          <button v-if="hasFilters" class="ui-btn ui-btn--outline ui-btn--sm" type="button" @click="resetFilters">{{ t('home.calendar.reset') }}</button>
+        </EmptyState>
+      </Transition>
+    </div>
 
     <PaginationControls
       v-model:page="page"
@@ -188,14 +200,17 @@ watch([status, game, myGamesOnly, typeFilters], () => {
   padding: 6px;
 }
 
-.races__list {
-  position: relative;
-  display: grid;
-  gap: 10px;
+.races__body {
+  min-width: 0;
   transition: opacity var(--dur-2);
 }
 
-.races__list.is-loading {
+.races__body.is-loading {
   opacity: 0.55;
+}
+
+.races__list {
+  display: grid;
+  gap: 10px;
 }
 </style>
