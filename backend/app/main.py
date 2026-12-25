@@ -14,6 +14,7 @@ from app.config import get_settings
 from app.db import SessionLocal, db_initialization_lock, init_db
 from app.models import ModerationHistory, utc_now
 from app.errors import CodedError, coded_error_response
+from app.notifications import purge_expired_notifications
 from app.privacy import MODERATION_HISTORY_RETENTION_DAYS
 from app.rate_limit import check_dynamic_rate_limit, limiter
 from sqlalchemy import delete
@@ -27,17 +28,18 @@ settings = get_settings()
 Path(settings.upload_dir).mkdir(parents=True, exist_ok=True)
 
 
-async def purge_expired_moderation_history() -> None:
+async def purge_expired_records() -> None:
     cutoff = utc_now() - timedelta(days=MODERATION_HISTORY_RETENTION_DAYS)
     async with SessionLocal() as session:
         await session.execute(delete(ModerationHistory).where(ModerationHistory.resolved_at < cutoff))
+        await purge_expired_notifications(session)
         await session.commit()
 
 
-async def moderation_history_retention_loop() -> None:
+async def retention_loop() -> None:
     while True:
         await asyncio.sleep(24 * 60 * 60)
-        await purge_expired_moderation_history()
+        await purge_expired_records()
 
 
 @asynccontextmanager
@@ -48,8 +50,8 @@ async def lifespan(_: FastAPI):
             async with SessionLocal() as session:
                 await seed_defaults(session)
                 await app_settings.load_runtime_settings(session)
-    await purge_expired_moderation_history()
-    retention_task = asyncio.create_task(moderation_history_retention_loop())
+    await purge_expired_records()
+    retention_task = asyncio.create_task(retention_loop())
     try:
         yield
     finally:

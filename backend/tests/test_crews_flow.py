@@ -35,6 +35,7 @@ from app.models import (
     UserStatus,
 )
 from app.deps import require_admin
+from app.notifications import purge_expired_notifications
 from app.routers import championships, crews, notifications, race_assets, races
 from app.schemas import (
     AcCarModsUpdate,
@@ -49,6 +50,7 @@ from app.schemas import (
     CrewRejectRequest,
     CrewUpdate,
     ManualCrewResultsUpload,
+    NotificationDeleteRequest,
     RaceCreate,
     RaceRegisterRequest,
     TeamRaceRegisterRequest,
@@ -224,6 +226,46 @@ class CrewFlowTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((await handler(notifications.unread_notification_count)(request=REQUEST, user=second, session=session))["unread"], 0)
             with self.assertRaises(HTTPException):
                 await handler(notifications.mark_notification_read)(notification_id=note.id, request=REQUEST, user=first, session=session)
+
+    async def add_notices(self, user: User, *ages: tuple[int, int | None]) -> list[int]:
+        """Notifications by (days since created, days since read or None)."""
+        async with self.Session() as session:
+            notes = [
+                Notification(
+                    user_id=user.id,
+                    kind="crew_approved",
+                    created_at=now() - timedelta(days=created),
+                    read_at=None if read is None else now() - timedelta(days=read),
+                )
+                for created, read in ages
+            ]
+            session.add_all(notes)
+            await session.commit()
+            return [note.id for note in notes]
+
+    async def test_old_notifications_are_purged(self):
+        pilot = self.pilots[0]
+        ids = await self.add_notices(pilot, (29, 29), (31, 31), (59, None), (61, None), (90, 1))
+        async with self.Session() as session:
+            await purge_expired_notifications(session)
+            await session.commit()
+        self.assertEqual([note.id for note in await self.notices(pilot)], [ids[0], ids[2], ids[4]])
+
+    async def test_a_pilot_deletes_only_their_own_notifications(self):
+        pilot, other = self.pilots[0], self.pilots[1]
+        first, second, third = await self.add_notices(pilot, (1, None), (1, None), (1, 0))
+        [foreign] = await self.add_notices(other, (1, None))
+
+        result = await self.call(notifications.delete_notifications, payload=NotificationDeleteRequest(ids=[first, foreign]), user=pilot)
+        self.assertEqual(result, {"unread": 1})
+        self.assertEqual([note.id for note in await self.notices(pilot)], [second, third])
+        self.assertEqual(len(await self.notices(other)), 1)
+        with self.assertRaises(ValidationError):
+            NotificationDeleteRequest(ids=[])
+
+        self.assertEqual(await self.call(notifications.delete_all_notifications, user=pilot), {"unread": 0})
+        self.assertEqual(await self.notices(pilot), [])
+        self.assertEqual(len(await self.notices(other)), 1)
 
     async def test_a_crew_whose_change_is_being_checked_still_competes(self):
         race = await self.create_race(crew_max=3)

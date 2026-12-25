@@ -1,10 +1,11 @@
 <script setup>
 // The pilot's notifications: crew invitations (accept or decline right here),
 // answers to their invitations and moderation results. Opening the page does
-// not mark anything read; reading one, or "mark all read", does.
+// not mark anything read; reading one, or "mark all read", does. Selection
+// mode picks notifications to delete, like photos in a gallery.
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { AlertTriangle, Bell, BellOff, Check, CheckCheck, ExternalLink, X } from 'lucide-vue-next'
+import { AlertTriangle, Bell, BellOff, Check, CheckCheck, ExternalLink, ListChecks, Trash2, X } from 'lucide-vue-next'
 import { api } from '../api'
 import EmptyState from '../ui/EmptyState.vue'
 import PageHeader from '../ui/PageHeader.vue'
@@ -24,6 +25,9 @@ const busyId = ref(null)
 const filter = ref('all')
 // Invitations answered on this page: their buttons give way to the answer.
 const answered = ref({})
+const selecting = ref(false)
+const selected = ref(new Set())
+const deleting = ref(false)
 
 const filterOptions = computed(() => [
   { value: 'all', label: t('notifications.filterAll') },
@@ -50,6 +54,7 @@ async function load(append = false) {
 
 function setFilter(value) {
   filter.value = value
+  selected.value = new Set()
   load()
 }
 
@@ -119,6 +124,44 @@ async function answer(item, accept) {
   }
 }
 
+const allSelected = computed(() => items.value.length > 0 && items.value.every((item) => selected.value.has(item.id)))
+
+function setSelecting(value) {
+  selecting.value = value
+  selected.value = new Set()
+}
+
+function toggle(item) {
+  const next = new Set(selected.value)
+  if (!next.delete(item.id)) next.add(item.id)
+  selected.value = next
+}
+
+function toggleAll() {
+  selected.value = new Set(allSelected.value ? [] : items.value.map((item) => item.id))
+}
+
+/** Deletes the given notifications, or every one of the pilot's without ids. */
+async function remove(ids = null) {
+  if (!window.confirm(ids ? t('notifications.confirmSelected', { count: ids.length }) : t('notifications.confirmAll'))) return
+  deleting.value = true
+  error.value = ''
+  try {
+    const result = ids
+      ? await api('/notifications/delete', { method: 'POST', body: JSON.stringify({ ids }) })
+      : await api('/notifications', { method: 'DELETE' })
+    notificationState.unread = Number(result?.unread) || 0
+    items.value = ids ? items.value.filter((item) => !ids.includes(item.id)) : []
+    if (!ids) hasMore.value = false
+    setSelecting(false)
+    if (!items.value.length && hasMore.value) await load()
+  } catch (err) {
+    error.value = err.message
+  } finally {
+    deleting.value = false
+  }
+}
+
 const unreadCount = computed(() => notificationState.unread)
 
 onMounted(async () => {
@@ -132,10 +175,20 @@ onMounted(async () => {
     <PageHeader :eyebrow="t('notifications.eyebrow')" :title="t('notifications.title')" :lead="t('notifications.lead')">
       <template #actions>
         <button class="ui-btn ui-btn--outline" type="button" :disabled="!unreadCount" @click="markAllRead"><CheckCheck :size="16" />{{ t('notifications.markAll') }}</button>
+        <button class="ui-btn ui-btn--danger" type="button" :disabled="loading || deleting || !items.length" @click="remove()"><Trash2 :size="16" />{{ t('notifications.deleteAll') }}</button>
       </template>
     </PageHeader>
 
-    <SegmentedControl :model-value="filter" :options="filterOptions" :aria-label="t('notifications.filterAria')" @update:model-value="setFilter" />
+    <div class="notes__bar" :class="{ 'is-selecting': selecting }">
+      <SegmentedControl v-if="!selecting" :model-value="filter" :options="filterOptions" :aria-label="t('notifications.filterAria')" @update:model-value="setFilter" />
+      <button v-if="!selecting" class="ui-btn ui-btn--outline" type="button" :disabled="loading || !items.length" @click="setSelecting(true)"><ListChecks :size="16" />{{ t('notifications.select') }}</button>
+      <template v-else>
+        <strong class="notes__count" aria-live="polite">{{ t('notifications.selected', { count: selected.size }) }}</strong>
+        <button class="ui-btn ui-btn--ghost ui-btn--sm" type="button" :disabled="deleting" @click="toggleAll">{{ allSelected ? t('notifications.selectNone') : t('notifications.selectAll') }}</button>
+        <button class="ui-btn ui-btn--danger ui-btn--sm" type="button" :disabled="deleting || !selected.size" @click="remove([...selected])"><Trash2 :size="15" />{{ t('notifications.deleteSelected') }}</button>
+        <button class="ui-btn ui-btn--outline ui-btn--sm" type="button" :disabled="deleting" @click="setSelecting(false)">{{ t('notifications.cancelSelect') }}</button>
+      </template>
+    </div>
 
     <Transition name="ui-fade"><p v-if="error" class="ui-alert" role="alert"><AlertTriangle :size="18" />{{ error }}</p></Transition>
 
@@ -143,8 +196,10 @@ onMounted(async () => {
     <Transition v-else name="notes-empty"><EmptyState v-if="!items.length" :icon="BellOff" :title="filter === 'unread' ? t('notifications.emptyUnread') : t('notifications.empty')" :text="t('notifications.emptyText')" /></Transition>
 
     <TransitionGroup v-if="!loading" tag="ul" name="ui-list" class="notes__list">
-      <li v-for="item in items" :key="item.id" class="note" :class="{ 'is-unread': !item.read_at }">
-        <span class="note__icon" aria-hidden="true"><Bell :size="18" /></span>
+      <li v-for="item in items" :key="item.id" class="note" :class="{ 'is-unread': !item.read_at, 'is-selected': selected.has(item.id) }">
+        <!-- In selection mode the checkbox's label covers the whole card. -->
+        <label v-if="selecting" class="note__pick"><input type="checkbox" :checked="selected.has(item.id)" :disabled="deleting" :aria-label="t('notifications.selectItem', { title: title(item) })" @change="toggle(item)" /></label>
+        <span v-else class="note__icon" aria-hidden="true"><Bell :size="18" /></span>
         <div class="note__main">
           <div class="note__head">
             <strong>{{ title(item) }}</strong>
@@ -153,7 +208,7 @@ onMounted(async () => {
           <p class="note__text">{{ text(item) }}</p>
           <p v-if="item.kind === 'crew_rejected' && item.params.reason" class="note__reason">{{ t('notifications.reason') }}: {{ item.params.reason }}</p>
 
-          <div class="note__actions">
+          <div v-if="!selecting" class="note__actions">
             <Transition v-if="item.kind === 'crew_invitation' && item.params.member_id" name="ui-pop" mode="out-in">
               <span v-if="answered[item.id]" class="ui-chip note__answered" :class="answered[item.id] === 'accepted' ? 'ui-chip--green' : ''">{{ t(`notifications.answered.${answered[item.id]}`) }}</span>
               <span v-else-if="item.actionable" class="note__choice">
@@ -181,6 +236,30 @@ onMounted(async () => {
   max-width: 820px;
 }
 
+.notes__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 46px;
+}
+
+/* The selection's buttons stay in reach on a long list. */
+.notes__bar.is-selecting {
+  position: sticky;
+  top: calc(var(--header-h, 72px) + 8px);
+  z-index: 5;
+  padding: 6px 8px 6px 16px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-lg);
+  background: var(--c-elevated);
+}
+
+.notes__count {
+  margin-right: auto;
+}
+
 .notes__list {
   position: relative;
   display: grid;
@@ -191,6 +270,7 @@ onMounted(async () => {
 }
 
 .note {
+  position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 12px;
@@ -244,6 +324,31 @@ onMounted(async () => {
 .note.is-unread {
   border-color: var(--c-blue-line);
   background: var(--c-blue-soft);
+}
+
+.note.is-selected {
+  border-color: var(--bm-blue);
+}
+
+.note__pick {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  cursor: pointer;
+}
+
+.note__pick input {
+  height: 18px;
+  min-height: 0;
+  box-shadow: none;
+}
+
+.note__pick::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  content: '';
 }
 
 .note__icon {

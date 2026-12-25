@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_session
@@ -10,7 +10,7 @@ from app.models import Crew, CrewMember, CrewMemberStatus, Notification, TeamApp
 from app.notifications import NotificationKind
 from app.routers.crews import crew_event
 from app.rate_limit import limiter
-from app.schemas import NotificationRead, NotificationUnreadCount
+from app.schemas import NotificationDeleteRequest, NotificationRead, NotificationUnreadCount
 
 
 router = APIRouter()
@@ -81,10 +81,39 @@ async def unread_notification_count(
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ):
+    return await unread_count(session, user)
+
+
+async def unread_count(session: AsyncSession, user: User) -> dict:
     count = await session.scalar(
         select(func.count()).select_from(Notification).where(Notification.user_id == user.id, Notification.read_at.is_(None))
     )
     return {"unread": int(count or 0)}
+
+
+@router.delete("", response_model=NotificationUnreadCount)
+@limiter.limit("120/minute")
+async def delete_all_notifications(
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+):
+    await session.execute(delete(Notification).where(Notification.user_id == user.id))
+    await session.commit()
+    return await unread_count(session, user)
+
+
+@router.post("/delete", response_model=NotificationUnreadCount)
+@limiter.limit("120/minute")
+async def delete_notifications(
+    request: Request,
+    payload: NotificationDeleteRequest,
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+):
+    await session.execute(delete(Notification).where(Notification.user_id == user.id, Notification.id.in_(payload.ids)))
+    await session.commit()
+    return await unread_count(session, user)
 
 
 @router.post("/read-all", response_model=NotificationUnreadCount)
