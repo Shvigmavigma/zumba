@@ -1,6 +1,7 @@
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.errors import CodedError
 from app.models import AppSetting, Race
 from app.schemas import RaceAssetGameConfig, RaceAssetsConfig
 
@@ -310,32 +311,70 @@ def validate_asset_selection(config: RaceAssetsConfig, game: str, track: str, ca
     return selected_cars
 
 
+def validate_car_classes(config: RaceAssetsConfig, game: str, track: str, car_classes: list[dict]) -> dict:
+    """The fields of a multiclass race. Its cars are saved with it, so a later
+    change of the race assets does not move an entered car to another class."""
+    if len(car_classes) < 2:
+        raise CodedError(400, "multiclass_too_few_classes", "Choose at least two classes")
+    classes: list[dict] = []
+    class_by_car: dict[str, str] = {}
+    for item in car_classes:
+        cars = validate_asset_selection(config, game, track, item["name"], item.get("cars"))
+        if any(item["name"].casefold() == other["name"].casefold() for other in classes):
+            raise CodedError(400, "multiclass_duplicate_class", "A class is chosen twice", class_name=item["name"])
+        for car in cars:
+            if car.casefold() in class_by_car:
+                raise CodedError(400, "multiclass_car_in_two_classes", "A car is in two classes", car=car, classes=[class_by_car[car.casefold()], item["name"]])
+        class_by_car.update({car.casefold(): item["name"] for car in cars})
+        classes.append({"name": item["name"], "cars": cars})
+    return {"car_classes": classes, "car_class": classes[0]["name"], "allowed_cars": [car for item in classes for car in item["cars"]]}
+
+
+def ensure_multiclass_supported(game: str | None, car_classes: list | None) -> None:
+    if car_classes and game != "AC":
+        raise CodedError(400, "multiclass_ac_only", "Classes can only be set for Assetto Corsa races")
+
+
 async def normalize_race_create_assets(session: AsyncSession, data: dict) -> dict:
     game = data.get("game")
+    ensure_multiclass_supported(game, data.get("car_classes"))
     if game not in RACE_ASSET_GAMES:
         return data
     config = await get_race_assets(session)
     game_config = assets_for_game(config, game)
-    data["allowed_cars"] = validate_asset_selection(config, game, data.get("track", ""), data.get("car_class", ""), data.get("allowed_cars"))
+    if data.get("car_classes"):
+        data.update(validate_car_classes(config, game, data.get("track", ""), data["car_classes"]))
+    else:
+        data["allowed_cars"] = validate_asset_selection(config, game, data.get("track", ""), data.get("car_class", ""), data.get("allowed_cars"))
     data["track_id"] = asset_track_id(game_config, data.get("track", ""))
     return data
 
 
 async def normalize_race_update_assets(session: AsyncSession, race: Race, data: dict) -> dict:
-    asset_fields = {"game", "track", "car_class", "allowed_cars"}
+    asset_fields = {"game", "track", "car_class", "allowed_cars", "car_classes"}
     if not asset_fields.intersection(data):
         return data
     game = data.get("game", race.game)
+    ensure_multiclass_supported(game, data.get("car_classes"))
+    if data.get("car_classes") and race.championship_id is not None:
+        raise CodedError(400, "multiclass_championship_not_supported", "Championship stages cannot be multiclass")
+    # Sent without the classes, the other fields do not make a multiclass race an ordinary one.
+    car_classes = (data["car_classes"] if "car_classes" in data else race.car_classes if game == "AC" else None) or []
+    data["car_classes"] = car_classes
     if game not in RACE_ASSET_GAMES:
         return data
     config = await get_race_assets(session)
     game_config = assets_for_game(config, game)
-    data["allowed_cars"] = validate_asset_selection(
-        config,
-        game,
-        data.get("track", race.track),
-        data.get("car_class", race.car_class),
-        data.get("allowed_cars", race.allowed_cars),
-    )
+    if car_classes:
+        data.update(validate_car_classes(config, game, data.get("track", race.track), car_classes))
+    else:
+        data["allowed_cars"] = validate_asset_selection(
+            config,
+            game,
+            data.get("track", race.track),
+            data.get("car_class", race.car_class),
+            # The cars of all the classes are not a choice within the one that is left.
+            data.get("allowed_cars", None if race.car_classes else race.allowed_cars),
+        )
     data["track_id"] = asset_track_id(game_config, data.get("track", race.track))
     return data
