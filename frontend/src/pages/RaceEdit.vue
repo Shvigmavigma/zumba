@@ -80,15 +80,21 @@ const currentRaceAssets = computed(() => {
   return raceAssets.value.games?.[form.value.game] || { tracks: [], classes: [] }
 })
 const trackChoices = computed(() => withCurrent(currentRaceAssets.value.tracks || [], form.value.track))
+// Names of the race's classes: two or more make it multiclass.
+const chosenClasses = ref([])
 const classChoices = computed(() => {
-  const current = form.value.car_class
   const classes = currentRaceAssets.value.classes || []
-  if (!current || classes.some((item) => item.name === current)) return classes
-  return [...classes, { name: current, cars: form.value.allowed_cars || [] }]
+  // Without a list for the game the classes of the saved race still show.
+  if (classes.length) return classes
+  return chosenClasses.value.map((name) => form.value.car_classes?.find((item) => item.name === name) || { name, cars: form.value.allowed_cars || [] })
 })
-const selectedClass = computed(() => classChoices.value.find((item) => item.name === form.value.car_class) || null)
-const selectedClassCars = computed(() => selectedClass.value?.cars || [])
-const allClassCarsSelected = computed(() => selectedClassCars.value.length > 0 && selectedClassCars.value.every((car) => form.value.allowed_cars.includes(car)))
+const selectedClasses = computed(() => classChoices.value.filter((item) => chosenClasses.value.includes(item.name)))
+const selectedClassCars = computed(() => selectedClasses.value.flatMap((item) => item.cars))
+/** LMU races take one class. */
+const singleClass = computed({
+  get: () => chosenClasses.value[0] || '',
+  set: (name) => { chosenClasses.value = [name] }
+})
 const weatherConditions = computed(() => [
   { key: 'clear', label: t('weather.clear') },
   { key: 'partly_cloudy', label: t('weather.partlyCloudy') },
@@ -130,8 +136,9 @@ function applyAssetDefaults({ forceCars = false } = {}) {
   if ((!form.value.track || !isKnownTrack(form.value.track)) && currentRaceAssets.value.tracks.length) {
     form.value.track = currentRaceAssets.value.tracks[0]
   }
-  if ((!form.value.car_class || !isKnownClass(form.value.car_class)) && currentRaceAssets.value.classes.length) {
-    form.value.car_class = currentRaceAssets.value.classes[0].name
+  if (currentRaceAssets.value.classes.length) {
+    chosenClasses.value = chosenClasses.value.filter(isKnownClass)
+    if (!chosenClasses.value.length) chosenClasses.value = [currentRaceAssets.value.classes[0].name]
   }
   if (forceCars || !form.value.allowed_cars.length) {
     form.value.allowed_cars = [...selectedClassCars.value]
@@ -145,7 +152,7 @@ function applyAssetDefaults({ forceCars = false } = {}) {
 
 function handleGameChange() {
   form.value.track = ''
-  form.value.car_class = ''
+  chosenClasses.value = []
   form.value.allowed_cars = []
   if (isLmuRace.value && !form.value.lmu_results_at) {
     form.value.lmu_results_at = form.value.datetime_start
@@ -158,8 +165,20 @@ function handleClassChange() {
   applyAssetDefaults({ forceCars: true })
 }
 
-function toggleAllClassCars() {
-  form.value.allowed_cars = allClassCarsSelected.value ? [] : [...selectedClassCars.value]
+/** A class comes with all its cars and leaves with them; the ticks of the others stay. */
+function toggleClass(item) {
+  const chosen = chosenClasses.value.includes(item.name)
+  chosenClasses.value = chosen ? chosenClasses.value.filter((name) => name !== item.name) : [...chosenClasses.value, item.name]
+  setClassCars(item, !chosen)
+}
+
+function pickedCars(item) {
+  return item.cars.filter((car) => form.value.allowed_cars.includes(car))
+}
+
+function setClassCars(item, picked) {
+  const others = form.value.allowed_cars.filter((car) => !item.cars.includes(car))
+  form.value.allowed_cars = picked ? [...others, ...item.cars] : others
 }
 
 async function submit() {
@@ -170,7 +189,7 @@ async function submit() {
       : isAssetRace.value
       ? form.value.allowed_cars.filter(Boolean)
       : carsText.value.split('\n').map((item) => item.trim()).filter(Boolean)
-    if (!isLmuRace.value && isAssetRace.value && !allowedCars.length) throw new Error(t('raceAssets.chooseCars'))
+    if (!isLmuRace.value && isAssetRace.value && (!allowedCars.length || selectedClasses.value.some((item) => !pickedCars(item).length))) throw new Error(t('raceAssets.chooseCars'))
     const body = {
       ...form.value,
       description: isLmuRace.value ? (form.value.description || '') : form.value.description,
@@ -190,7 +209,9 @@ async function submit() {
         : null,
       max_pilots: isLmuRace.value ? 1 : form.value.max_pilots,
       track: form.value.track,
-      car_class: form.value.car_class,
+      // The server names a multiclass race after all its classes.
+      car_class: isAssetRace.value ? selectedClasses.value[0]?.name : form.value.car_class,
+      car_classes: !isLmuRace.value && selectedClasses.value.length > 1 ? selectedClasses.value.map((item) => ({ name: item.name, cars: pickedCars(item) })) : [],
       mods_pack: isLmuRace.value ? [] : modsText.value.split('\n').map((item) => item.trim()).filter(Boolean),
       allowed_cars: allowedCars,
       has_qualification: isLmuRace.value ? false : form.value.has_qualification,
@@ -236,6 +257,7 @@ onMounted(async () => {
   dateOriginals.value = Object.fromEntries(DATE_KEYS.map((key) => [key, race[key] || null]))
   modsText.value = race.mods_pack?.join('\n') || ''
   carsText.value = race.allowed_cars?.join('\n') || ''
+  chosenClasses.value = race.car_classes?.length ? race.car_classes.map((item) => item.name) : [race.car_class]
   applyAssetDefaults()
 })
 </script>
@@ -255,11 +277,11 @@ onMounted(async () => {
         </label>
       </div>
       <label v-if="!isLmuRace" class="field"><span>{{ t('fields.description') }}</span><textarea v-model="form.description" required /></label>
-      <div class="form-row">
+      <div :class="{ 'form-row': isLmuRace || !isAssetRace }">
         <label class="field"><span>{{ isLmuRace ? t('fields.linkUrl') : t('fields.serverLink') }}</span><input v-model="form.server_link" required /></label>
-        <label class="field">
+        <label v-if="isLmuRace || !isAssetRace" class="field">
           <span>{{ t('fields.class') }}</span>
-          <select v-if="isAssetRace" v-model="form.car_class" required @change="handleClassChange">
+          <select v-if="isAssetRace" v-model="singleClass" required @change="handleClassChange">
             <option v-for="item in classChoices" :key="item.name" :value="item.name">{{ item.name }}</option>
           </select>
           <input v-else v-model="form.car_class" required />
@@ -329,21 +351,33 @@ onMounted(async () => {
         <label class="field"><span>{{ t('fields.modsUrls') }}</span><textarea v-model="modsText" /></label>
         <label v-if="!isAssetRace" class="field"><span>{{ t('fields.allowedCars') }}</span><textarea v-model="carsText" /></label>
       </div>
-      <div v-if="isAssetRace && !isLmuRace" class="field race-car-picker is-required">
-        <span>{{ t('fields.allowedCars') }}</span>
-        <div class="race-car-picker-head">
-          <button class="button small" type="button" :disabled="!selectedClassCars.length" @click="toggleAllClassCars">
-            {{ allClassCarsSelected ? t('common.clear') : t('raceAssets.selectAll') }}
-          </button>
-          <span class="pill">{{ t('raceAssets.selectedCars', { count: form.allowed_cars.length, total: selectedClassCars.length }) }}</span>
+      <template v-if="isAssetRace && !isLmuRace">
+        <fieldset class="field race-car-picker race-classes">
+          <legend>{{ t('carField.editorClasses') }}</legend>
+          <p class="muted">{{ t('carField.editorClassesHint') }}</p>
+          <div class="race-car-grid">
+            <label v-for="item in classChoices" :key="item.name" class="race-car-option">
+              <input type="checkbox" :checked="chosenClasses.includes(item.name)" :disabled="chosenClasses.length === 1 && chosenClasses[0] === item.name" @change="toggleClass(item)" />
+              <span>{{ item.name }}</span>
+            </label>
+          </div>
+        </fieldset>
+        <div v-for="item in selectedClasses" :key="item.name" class="field race-car-picker is-required">
+          <span>{{ t('fields.allowedCars') }}: {{ item.name }}</span>
+          <div class="race-car-picker-head">
+            <button class="button small" type="button" :disabled="!item.cars.length" @click="setClassCars(item, pickedCars(item).length < item.cars.length)">
+              {{ pickedCars(item).length === item.cars.length ? t('common.clear') : t('raceAssets.selectAll') }}
+            </button>
+            <span class="pill">{{ t('raceAssets.selectedCars', { count: pickedCars(item).length, total: item.cars.length }) }}</span>
+          </div>
+          <div class="race-car-grid">
+            <label v-for="car in item.cars" :key="car" class="race-car-option">
+              <input v-model="form.allowed_cars" type="checkbox" :value="car" />
+              <span>{{ car }}</span>
+            </label>
+          </div>
         </div>
-        <div class="race-car-grid">
-          <label v-for="car in selectedClassCars" :key="car" class="race-car-option">
-            <input v-model="form.allowed_cars" type="checkbox" :value="car" />
-            <span>{{ car }}</span>
-          </label>
-        </div>
-      </div>
+      </template>
       <label v-if="!isLmuRace"><input v-model="form.has_qualification" type="checkbox" /> {{ t('fields.qualification') }}</label>
       <div v-if="!isLmuRace" class="form-row">
         <label class="field">

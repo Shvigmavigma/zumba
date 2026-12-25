@@ -3,6 +3,7 @@
 // original race page.
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { api } from '../../api'
+import { defaultCar } from '../../carClasses'
 import { state } from '../../store'
 import { pilotNumberDraft } from './raceFormat'
 
@@ -30,7 +31,7 @@ export function useForceRegistration({ race, canForce, error, actionPending, par
   function updateForcePilotDefaults() {
     const pilot = forcePilotCandidates.value.find((item) => Number(item.id) === Number(forcePilotId.value)) || null
     forcePilotNumber.value = pilot ? pilotNumberDraft(pilot.pilot_number) : ''
-    forcePilotCar.value = race.value?.allowed_cars?.[0] || ''
+    forcePilotCar.value = defaultCar(race.value?.allowed_cars, race.value?.car_classes)
   }
 
   async function loadForcePilotCandidates(currentRace, search = forcePilotSearch.value) {
@@ -38,7 +39,7 @@ export function useForceRegistration({ race, canForce, error, actionPending, par
     forcePilotCandidates.value = []
     forcePilotId.value = ''
     forcePilotNumber.value = ''
-    forcePilotCar.value = currentRace?.allowed_cars?.[0] || ''
+    forcePilotCar.value = defaultCar(currentRace?.allowed_cars, currentRace?.car_classes)
     if (state.user?.role !== 'admin' || currentRace?.is_team_event || ['ongoing', 'finished'].includes(currentRace?.status)) return
     forcePilotLoading.value = true
     try {
@@ -64,7 +65,7 @@ export function useForceRegistration({ race, canForce, error, actionPending, par
       await api(`/races/${raceId}/registrations/${Number(forcePilotId.value)}`, {
         method: 'POST',
         body: {
-          car_model: forcePilotCar.value || race.value.allowed_cars?.[0] || 'TBD',
+          car_model: forcePilotCar.value || 'TBD',
           pilot_number: parsePilotNumber(forcePilotNumber.value)
         }
       })

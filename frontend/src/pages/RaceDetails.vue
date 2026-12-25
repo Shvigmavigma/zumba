@@ -37,6 +37,7 @@ import StaffResults from './race/StaffResults.vue'
 import StaffCrewResults from './race/StaffCrewResults.vue'
 import StaffVideo from './race/StaffVideo.vue'
 import TrackLightbox from './race/TrackLightbox.vue'
+import { defaultCar } from '../carClasses'
 import { IRACING_GAME } from '../iracing'
 import { liveryValue } from '../livery'
 import { parseDurationMs, parsePilotNumberValue, pilotNumberDraft } from './race/raceFormat'
@@ -327,7 +328,7 @@ async function load() {
       penalties.value = await api(`/penalties?race_id=${route.params.id}`)
       appeals.value = await api('/appeals')
     }
-    car.value = race.value.allowed_cars?.[0] || ''
+    car.value = defaultCar(race.value.allowed_cars, race.value.car_classes)
     pilotNumber.value = pilotNumberDraft(state.user?.pilot_number)
     const existingTeamRegistration = race.value.team_registrations?.find((item) => item.team_id === state.user?.team_id)
     teamRaceNumber.value = pilotNumberDraft(existingTeamRegistration?.race_number ?? state.user?.pilot_number)
@@ -592,6 +593,7 @@ onBeforeUnmount(() => {
             :kind="isChampionshipStage ? 'championship' : 'race'"
             :event-id="isChampionshipStage ? race.championship_id : race.id"
             :allowed-cars="race.allowed_cars || []"
+            :car-classes="race.car_classes || []"
             :game="raceRatingGame"
             :can-manage="canManageRace && race.status !== 'finished'"
             :max-crews="isChampionshipStage ? 0 : Number(race.max_pilots) || 0"
@@ -702,6 +704,7 @@ onBeforeUnmount(() => {
             :loading="forcePilotLoading"
             :pending="actionPending"
             :allowed-cars="race.allowed_cars || []"
+            :car-classes="race.car_classes || []"
             @submit="forceRegisterPilot"
             @pilot-change="updateForcePilotDefaults"
           />

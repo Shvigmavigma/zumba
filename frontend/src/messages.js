@@ -1236,7 +1236,7 @@ export const messages = {
       manageTitle: 'Управление трассами',
       selectAll: 'Выбрать все',
       selectedCars: 'Выбрано: {count}/{total}',
-      chooseCars: 'Выберите хотя бы одну машину'
+      chooseCars: 'Выберите хотя бы одну машину в каждом классе'
     },
     moderation: {
       tabs: {
@@ -2666,7 +2666,7 @@ export const messages = {
       manageTitle: 'Track management',
       selectAll: 'Select all',
       selectedCars: 'Selected: {count}/{total}',
-      chooseCars: 'Choose at least one car'
+      chooseCars: 'Choose at least one car in every class'
     },
     moderation: {
       tabs: {

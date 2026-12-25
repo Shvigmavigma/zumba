@@ -4,6 +4,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Car, CheckCircle2, ChevronDown, ChevronUp, Hash, Info, Paintbrush, Send, UserX } from 'lucide-vue-next'
+import CarField from '../../components/CarField.vue'
 import IracingGate from '../../components/IracingGate.vue'
 import LiveryField from '../../components/LiveryField.vue'
 import PilotRoles from '../../components/PilotRoles.vue'
@@ -40,7 +41,6 @@ const teamRaceNumber = defineModel('teamRaceNumber', { type: String, default: ''
 const { t } = useI18n()
 const { mods, seen: modsSeen, showMods } = useRaceMods(() => props.race)
 
-const cars = computed(() => props.race.allowed_cars || [])
 const isTeam = computed(() => Boolean(props.race.is_team_event))
 const iracingBlock = computed(() => iracingEntryBlock(props.race, state.user))
 const isAc = computed(() => props.race.game === 'AC')
@@ -123,12 +123,7 @@ const title = computed(() => {
         <template v-else>
           <p class="reg__lead">{{ t('racePage.form.teamLead') }}</p>
           <div class="reg__row">
-            <FormField v-slot="{ id, describedBy }" :label="t('common.car')" :hint="t('racePage.form.carHint')" :icon="Car">
-              <select :id="id" v-model="car" class="ui-select" :aria-describedby="describedBy">
-                <option v-if="!cars.length" value="">TBD</option>
-                <option v-for="item in cars" :key="item">{{ item }}</option>
-              </select>
-            </FormField>
+            <CarField v-model="car" :cars="race.allowed_cars || []" :classes="race.car_classes || []" :hint="t('racePage.form.carHint')" />
             <FormField v-slot="{ id, describedBy, invalid }" :label="t('racePage.form.teamNumber')" :hint="t('racePage.form.teamNumberHint')" :error="teamNumberError" :icon="Hash" required>
               <input
                 :id="id"
@@ -206,12 +201,7 @@ const title = computed(() => {
       <form v-else key="solo-form" class="reg__form" @submit.prevent="emit('register')">
         <p class="reg__lead">{{ isChampionshipStage ? t('raceDetails.championshipStageRegistrationHint') : t('racePage.form.lead') }}</p>
         <div class="reg__row" :class="{ 'is-single': isChampionshipStage }">
-          <FormField v-slot="{ id, describedBy }" :label="t('common.car')" :hint="t('racePage.form.carHint')" :icon="Car">
-            <select :id="id" v-model="car" class="ui-select" :aria-describedby="describedBy">
-              <option v-if="!cars.length" value="">TBD</option>
-              <option v-for="item in cars" :key="item">{{ item }}</option>
-            </select>
-          </FormField>
+          <CarField v-model="car" :cars="race.allowed_cars || []" :classes="race.car_classes || []" :hint="t('racePage.form.carHint')" />
           <FormField
             v-if="!isChampionshipStage"
             v-slot="{ id, describedBy, invalid }"

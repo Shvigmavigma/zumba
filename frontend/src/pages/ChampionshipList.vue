@@ -73,6 +73,7 @@ const formRaceAssets = computed(() => assetConfigForGame(raceAssets.value, form.
 const editRaceAssets = computed(() => assetConfigForGame(raceAssets.value, editForm.value.game))
 const selectedRaceAssets = computed(() => assetConfigForGame(raceAssets.value, selected.value?.game || 'ACC'))
 const selectedAllowedCars = computed(() => carsForClasses(selectedRaceAssets.value, new Set(selected.value?.classes || [])))
+const selectedCarClasses = computed(() => (selectedRaceAssets.value.classes || []).filter((item) => item.cars?.length && selected.value?.classes?.includes(item.name)))
 const standings = computed(() => selected.value?.standings || [])
 const approvedRegistrations = computed(() => selected.value?.registrations?.filter((item) => item.status === 'approved') || [])
 const myRegistration = computed(() => selected.value?.registrations?.find((item) => item.user_id === state.user?.id) || null)
@@ -332,6 +333,7 @@ watch(selected, () => {
               v-model:my-livery="myLiveryDraft"
               :championship="selected"
               :allowed-cars="selectedAllowedCars"
+              :car-classes="selectedCarClasses"
               :my-registration="myRegistration"
               :can-change-my-car="canChangeMyCar"
               @apply="applyToChampionship"
@@ -346,6 +348,7 @@ watch(selected, () => {
           kind="championship"
           :event-id="selected.id"
           :allowed-cars="selectedAllowedCars"
+          :car-classes="selectedCarClasses"
           :game="selected.game"
           :can-manage="canManage"
           @changed="refreshSelected"
