@@ -162,7 +162,7 @@ onBeforeUnmount(() => window.clearInterval(clock))
     </div>
   </article>
 
-  <div v-else class="next next--empty ui-glass">
+  <div v-else class="next next--empty ui-glass" :class="{ 'is-loading': loading }">
     <EmptyState v-if="loading" loading :title="t('ui.common.loading')" compact />
     <EmptyState v-else :icon="Flag" :title="error || t('home.next.noneTitle')" :text="error ? '' : t('home.next.noneText')">
       <RouterLink class="ui-btn ui-btn--outline ui-btn--sm" to="/calendar">{{ t('home.calendar.openCalendar') }}</RouterLink>
@@ -182,6 +182,11 @@ onBeforeUnmount(() => window.clearInterval(clock))
 .next--empty {
   min-height: 0;
   padding: 10px;
+}
+
+/* Holds the place of the race card, so what is below does not jump. */
+.next--empty.is-loading {
+  min-height: 540px;
 }
 
 /* A live race has no countdown block; let the card hug its content. */

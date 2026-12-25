@@ -97,7 +97,7 @@ onBeforeUnmount(() => window.clearInterval(clockInterval))
 </script>
 
 <template>
-  <section v-if="showNotice" class="mod-notice" :class="{ 'is-rejected': rejection }" role="status">
+  <section v-if="showNotice" v-glide-height="detailsOpen" class="mod-notice" :class="{ 'is-rejected': rejection }" role="status">
     <component :is="rejection ? ShieldAlert : Shield" class="mod-notice__icon" :size="19" />
     <div class="mod-notice__content">
       <strong class="mod-notice__title">

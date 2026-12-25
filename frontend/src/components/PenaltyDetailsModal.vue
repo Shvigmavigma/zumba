@@ -81,8 +81,8 @@ function userMetaWithRerStatus(rating, excludeFromRer, teamName, teamAbbreviatio
 </script>
 
 <template>
-  <div class="penalty-modal-backdrop" @click.self="$emit('close')">
-    <article class="card penalty-modal">
+  <div v-dialog="() => $emit('close')" class="penalty-modal-backdrop" @click.self="$emit('close')">
+    <article class="card penalty-modal" role="dialog" aria-modal="true" :aria-label="t('raceDetails.penaltyDetails')">
       <div class="section-header penalty-modal-head">
         <div>
           <h2>{{ t('raceDetails.penaltyDetails') }}</h2>

@@ -26,6 +26,7 @@ const Competitions = () => import('./pages/Competitions.vue')
 const CompetitionBracket = () => import('./pages/CompetitionBracket.vue')
 const LegalIndex = () => import('./pages/LegalIndex.vue')
 const LegalDocuments = () => import('./pages/LegalDocuments.vue')
+const NotFound = () => import('./pages/NotFound.vue')
 
 // Matches the leave phase of the route transition so the old page fades out in place.
 const ROUTE_LEAVE_MS = 200
@@ -85,7 +86,8 @@ const router = createRouter({
     { path: '/legal', component: LegalIndex, meta: { design: true } },
     { path: '/privacy-policy', component: LegalDocuments, meta: { design: true, legalDocument: 'privacy' } },
     { path: '/terms', component: LegalDocuments, meta: { design: true, legalDocument: 'terms' } },
-    { path: '/cookies', component: LegalDocuments, meta: { design: true, legalDocument: 'cookies' } }
+    { path: '/cookies', component: LegalDocuments, meta: { design: true, legalDocument: 'cookies' } },
+    { path: '/:pathMatch(.*)*', component: NotFound, meta: { design: true } }
   ]
 })
 

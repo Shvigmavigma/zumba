@@ -339,11 +339,6 @@ a.step__name:hover {
   color: var(--medal-ink);
   font-size: 22px;
   font-weight: 800;
-  transition: height var(--dur-4) var(--ease-spring);
-}
-
-.step:hover .step__plinth {
-  height: calc(var(--plinth) + 6px);
 }
 
 @media (max-width: 760px) {
@@ -387,10 +382,6 @@ a.step__name:hover {
     margin: -14px 0;
     padding: 0;
     font-size: 20px;
-  }
-
-  .step:hover .step__plinth {
-    height: auto;
   }
 
   .step__avatar,

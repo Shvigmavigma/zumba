@@ -75,7 +75,7 @@ const { t } = useI18n()
 }
 
 .toast-leave-active {
-  transition: opacity var(--dur-2) ease-in, transform var(--dur-2) ease-in;
+  transition: opacity var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-out);
 }
 
 .toast-enter-from,
