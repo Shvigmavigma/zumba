@@ -144,6 +144,7 @@ async function load() {
     emit('loaded', analytics.value)
   } catch (err) {
     error.value = err.message
+    emit('loaded', null)
   } finally {
     loading.value = false
   }

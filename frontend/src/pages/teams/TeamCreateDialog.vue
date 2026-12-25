@@ -133,7 +133,7 @@ onBeforeUnmount(() => lockScroll(false))
 }
 
 .tsheet-leave-active .tsheet__panel {
-  transition: transform var(--dur-2) ease-in, opacity var(--dur-2) ease-in;
+  transition: transform var(--dur-2) var(--ease-out), opacity var(--dur-2) var(--ease-out);
 }
 
 .tsheet-enter-from,

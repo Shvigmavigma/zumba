@@ -13,6 +13,8 @@ import RaceSchedule from './RaceSchedule.vue'
 import { MODS_ANCHOR_ID, useRaceMods } from './useRaceMods'
 
 const CARS_PREVIEW = 6
+/** The same, for each class of a multiclass race. */
+const CLASS_CARS_PREVIEW = 3
 const COPIED_MS = 1800
 
 const props = defineProps({
@@ -28,7 +30,14 @@ const copyState = ref('')
 let copyTimer = 0
 
 const cars = computed(() => props.race.allowed_cars || [])
-const visibleCars = computed(() => (showAllCars.value ? cars.value : cars.value.slice(0, CARS_PREVIEW)))
+/** One list of cars, or one for every class of a multiclass race. */
+const carGroups = computed(() => {
+  const classes = props.race.car_classes || []
+  const groups = classes.length > 1 ? classes : [{ name: '', cars: cars.value }]
+  const limit = classes.length > 1 ? CLASS_CARS_PREVIEW : CARS_PREVIEW
+  return groups.map((item) => ({ name: item.name, shown: showAllCars.value ? item.cars : item.cars.slice(0, limit), more: Math.max(0, item.cars.length - limit) }))
+})
+const moreCars = computed(() => carGroups.value.reduce((count, group) => count + group.more, 0))
 const serverIsLink = computed(() => isLinkLike(props.race.server_link))
 
 async function copyServer() {
@@ -134,12 +143,17 @@ onBeforeUnmount(() => window.clearTimeout(copyTimer))
 
     <div class="brief__group">
       <h3 class="brief__label"><Car :size="13" />{{ t('fields.allowedCars') }} <span class="ui-num">{{ cars.length }}</span></h3>
-      <TransitionGroup v-if="cars.length" tag="ul" name="ui-list" class="brief__cars">
-        <li v-for="item in visibleCars" :key="item" class="ui-chip">{{ item }}</li>
-      </TransitionGroup>
+      <div v-if="cars.length">
+        <div v-for="group in carGroups" :key="group.name" :class="{ brief__class: group.name }">
+          <h4 v-if="group.name"><span class="ui-chip ui-chip--blue">{{ group.name }}</span></h4>
+          <TransitionGroup tag="ul" name="ui-list" class="brief__cars">
+            <li v-for="item in group.shown" :key="item" class="ui-chip">{{ item }}</li>
+          </TransitionGroup>
+        </div>
+      </div>
       <p v-else class="brief__muted">{{ t('racePage.brief.anyCar') }}</p>
-      <button v-if="cars.length > CARS_PREVIEW" class="ui-btn ui-btn--ghost ui-btn--sm brief__more" type="button" @click="showAllCars = !showAllCars">
-        {{ showAllCars ? t('racePage.brief.lessCars') : t('racePage.brief.moreCars', { count: cars.length - CARS_PREVIEW }) }}
+      <button v-if="moreCars" class="ui-btn ui-btn--ghost ui-btn--sm brief__more" type="button" @click="showAllCars = !showAllCars">
+        {{ showAllCars ? t('racePage.brief.lessCars') : t('racePage.brief.moreCars', { count: moreCars }) }}
       </button>
     </div>
   </section>
@@ -282,7 +296,27 @@ a.brief__server-value:hover {
   gap: 6px;
 }
 
+/* The class above its cars: a class and a car can have names of any length. */
+.brief__class {
+  display: grid;
+  gap: 8px;
+}
+
+.brief__class + .brief__class {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--c-line);
+}
+
+.brief__class h4 {
+  display: flex;
+  margin: 0;
+}
+
 .brief__cars .ui-chip {
+  padding-block: 3px;
+  line-height: 1.4;
+  white-space: normal;
   font-family: var(--font-body);
   font-size: 12px;
   letter-spacing: 0;

@@ -66,6 +66,9 @@ const modsText = ref('')
 const carsText = ref('')
 const isAssetRace = computed(() => assetGames.includes(form.value.game))
 const isLmuRace = computed(() => form.value.game === 'LMU')
+/** The backend splits only single Assetto Corsa races into classes. */
+const takesClasses = computed(() => form.value.game === 'AC' && !form.value.championship_id)
+const MAX_CLASSES = 8
 // Solo, team or crew race: one choice, stored as the two flags the API keeps.
 const raceFormat = computed({
   get: () => (form.value.is_crew_event ? 'crew' : form.value.is_team_event ? 'team' : 'solo'),
@@ -90,7 +93,7 @@ const classChoices = computed(() => {
 })
 const selectedClasses = computed(() => classChoices.value.filter((item) => chosenClasses.value.includes(item.name)))
 const selectedClassCars = computed(() => selectedClasses.value.flatMap((item) => item.cars))
-/** LMU races take one class. */
+/** The other races take one class. */
 const singleClass = computed({
   get: () => chosenClasses.value[0] || '',
   set: (name) => { chosenClasses.value = [name] }
@@ -192,6 +195,8 @@ async function submit() {
     if (!isLmuRace.value && isAssetRace.value && (!allowedCars.length || selectedClasses.value.some((item) => !pickedCars(item).length))) throw new Error(t('raceAssets.chooseCars'))
     const body = {
       ...form.value,
+      // Not edited here, and the copy the browser gets has no Steam IDs: sent back, it would replace the stored results.
+      results: undefined,
       description: isLmuRace.value ? (form.value.description || '') : form.value.description,
       registration_start: toIso('registration_start'),
       datetime_start: toIso('datetime_start'),
@@ -209,9 +214,8 @@ async function submit() {
         : null,
       max_pilots: isLmuRace.value ? 1 : form.value.max_pilots,
       track: form.value.track,
-      // The server names a multiclass race after all its classes.
       car_class: isAssetRace.value ? selectedClasses.value[0]?.name : form.value.car_class,
-      car_classes: !isLmuRace.value && selectedClasses.value.length > 1 ? selectedClasses.value.map((item) => ({ name: item.name, cars: pickedCars(item) })) : [],
+      car_classes: takesClasses.value && selectedClasses.value.length > 1 ? selectedClasses.value.map((item) => ({ name: item.name, cars: pickedCars(item) })) : [],
       mods_pack: isLmuRace.value ? [] : modsText.value.split('\n').map((item) => item.trim()).filter(Boolean),
       allowed_cars: allowedCars,
       has_qualification: isLmuRace.value ? false : form.value.has_qualification,
@@ -277,9 +281,9 @@ onMounted(async () => {
         </label>
       </div>
       <label v-if="!isLmuRace" class="field"><span>{{ t('fields.description') }}</span><textarea v-model="form.description" required /></label>
-      <div :class="{ 'form-row': isLmuRace || !isAssetRace }">
+      <div :class="{ 'form-row': !takesClasses }">
         <label class="field"><span>{{ isLmuRace ? t('fields.linkUrl') : t('fields.serverLink') }}</span><input v-model="form.server_link" required /></label>
-        <label v-if="isLmuRace || !isAssetRace" class="field">
+        <label v-if="!takesClasses" class="field">
           <span>{{ t('fields.class') }}</span>
           <select v-if="isAssetRace" v-model="singleClass" required @change="handleClassChange">
             <option v-for="item in classChoices" :key="item.name" :value="item.name">{{ item.name }}</option>
@@ -352,17 +356,34 @@ onMounted(async () => {
         <label v-if="!isAssetRace" class="field"><span>{{ t('fields.allowedCars') }}</span><textarea v-model="carsText" /></label>
       </div>
       <template v-if="isAssetRace && !isLmuRace">
-        <fieldset class="field race-car-picker race-classes">
-          <legend>{{ t('carField.editorClasses') }}</legend>
-          <p class="muted">{{ t('carField.editorClassesHint') }}</p>
-          <div class="race-car-grid">
+        <section v-if="takesClasses" class="race-classes-editor">
+          <div class="section-header compact">
+            <div><h3 id="race-classes-title">{{ t('carField.editorClasses') }}</h3><p class="muted">{{ t('carField.editorClassesHint') }}</p></div>
+          </div>
+          <p v-if="form.results" class="error">{{ t('carField.staleResults') }}</p>
+          <div class="race-class-options" role="group" aria-labelledby="race-classes-title">
             <label v-for="item in classChoices" :key="item.name" class="race-car-option">
-              <input type="checkbox" :checked="chosenClasses.includes(item.name)" :disabled="chosenClasses.length === 1 && chosenClasses[0] === item.name" @change="toggleClass(item)" />
+              <input type="checkbox" :checked="chosenClasses.includes(item.name)" :disabled="chosenClasses.includes(item.name) ? chosenClasses.length === 1 : chosenClasses.length >= MAX_CLASSES" @change="toggleClass(item)" />
               <span>{{ item.name }}</span>
             </label>
           </div>
-        </fieldset>
-        <div v-for="item in selectedClasses" :key="item.name" class="field race-car-picker is-required">
+          <div v-for="item in selectedClasses" :key="item.name" class="race-class-cars" role="group" :aria-label="`${t('fields.allowedCars')}: ${item.name}`">
+            <div class="race-car-picker-head">
+              <strong>{{ item.name }}</strong>
+              <span class="pill">{{ t('raceAssets.selectedCars', { count: pickedCars(item).length, total: item.cars.length }) }}</span>
+              <button class="button small" type="button" :disabled="!item.cars.length" @click="setClassCars(item, pickedCars(item).length < item.cars.length)">
+                {{ pickedCars(item).length === item.cars.length ? t('common.clear') : t('raceAssets.selectAll') }}
+              </button>
+            </div>
+            <div class="race-class-options">
+              <label v-for="car in item.cars" :key="car" class="race-car-option">
+                <input v-model="form.allowed_cars" type="checkbox" :value="car" />
+                <span>{{ car }}</span>
+              </label>
+            </div>
+          </div>
+        </section>
+        <div v-for="item in takesClasses ? [] : selectedClasses" :key="item.name" class="field race-car-picker is-required">
           <span>{{ t('fields.allowedCars') }}: {{ item.name }}</span>
           <div class="race-car-picker-head">
             <button class="button small" type="button" :disabled="!item.cars.length" @click="setClassCars(item, pickedCars(item).length < item.cars.length)">

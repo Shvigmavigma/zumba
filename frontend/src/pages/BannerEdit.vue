@@ -292,24 +292,12 @@ function closeBannerImage() {
   openedBanner.value = null
 }
 
-function closeOnEscape(event) {
-  if (event.key === 'Escape') {
-    if (cropper.value) {
-      closeCropper()
-      return
-    }
-    closeBannerImage()
-  }
-}
-
 onMounted(async () => {
-  window.addEventListener('keydown', closeOnEscape)
   window.addEventListener('resize', updateCropFrameSize)
   await load()
 })
 
 onBeforeUnmount(() => {
-  window.removeEventListener('keydown', closeOnEscape)
   window.removeEventListener('resize', updateCropFrameSize)
   closeCropper()
 })
@@ -385,8 +373,9 @@ onBeforeUnmount(() => {
       </article>
     </div>
 
-    <div v-if="openedBanner" class="banner-image-lightbox" @click.self="closeBannerImage">
-      <section class="banner-image-dialog" role="dialog" aria-modal="true">
+    <Transition name="ui-modal">
+    <div v-if="openedBanner" v-dialog="closeBannerImage" class="banner-image-lightbox" @click.self="closeBannerImage">
+      <section class="banner-image-dialog" role="dialog" aria-modal="true" :aria-label="bannerMeta(openedBanner.position).title">
         <div class="banner-image-head">
           <div>
             <span class="banner-position-badge">{{ bannerMeta(openedBanner.position).badge }}</span>
@@ -402,9 +391,11 @@ onBeforeUnmount(() => {
         </div>
       </section>
     </div>
+    </Transition>
 
-    <div v-if="cropper" class="banner-crop-lightbox" @click.self="closeCropper">
-      <section class="banner-crop-dialog" role="dialog" aria-modal="true">
+    <Transition name="ui-modal">
+    <div v-if="cropper" v-dialog="closeCropper" class="banner-crop-lightbox" @click.self="closeCropper">
+      <section class="banner-crop-dialog" role="dialog" aria-modal="true" :aria-label="t('banners.cropTitle', { title: bannerMeta(cropper.position).title })">
         <div class="banner-image-head">
           <div>
             <span class="banner-position-badge">{{ bannerMeta(cropper.position).badge }}</span>
@@ -461,5 +452,6 @@ onBeforeUnmount(() => {
         </div>
       </section>
     </div>
+    </Transition>
   </section>
 </template>

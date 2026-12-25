@@ -327,7 +327,7 @@ defineExpose({ reload: load })
       <div v-if="invitations.length" class="crews__block">
         <h3 class="crews__subtitle"><Mail :size="16" />{{ t('crews.invite.title') }}</h3>
         <p v-if="myCrew" class="ui-alert ui-alert--info"><Info :size="18" />{{ t('crews.invite.alreadyInCrew', { name: myCrew.display_name }) }}</p>
-        <CrewCard v-for="invitation in invitations" :key="invitation.member_id" :crew="invitation.crew" :max-pilots="maxPilots">
+        <CrewCard :car-classes="carClasses" v-for="invitation in invitations" :key="invitation.member_id" :crew="invitation.crew" :max-pilots="maxPilots">
           <p class="crews__lead">{{ t('crews.invite.from', { name: crewPilotName(invitation.invited_by, t('crews.invite.someone')) }) }}</p>
           <IracingGate v-if="iracingBlock && !myCrew" :reason="iracingBlock" invitation />
           <div class="crews__actions">
@@ -340,7 +340,7 @@ defineExpose({ reload: load })
 
       <!-- The pilot's crew -->
       <div v-if="myCrew" class="crews__block">
-        <CrewCard :crew="myCrew" :max-pilots="maxPilots" show-status mine :removable="isCreator && changesOpen" :busy="busy" @remove="removeMember">
+        <CrewCard :car-classes="carClasses" :crew="myCrew" :max-pilots="maxPilots" show-status mine :removable="isCreator && changesOpen" :busy="busy" @remove="removeMember">
           <p v-if="myCrew.status === 'pending'" class="ui-alert ui-alert--info"><Info :size="18" />{{ myCrew.ever_approved ? t('crews.mine.pendingAgain') : t('crews.mine.pending') }}</p>
           <p v-else-if="myCrew.status === 'rejected'" class="ui-alert" role="alert">
             <AlertTriangle :size="18" /><span><b>{{ t('crews.mine.rejected') }}</b> {{ myCrew.rejection_reason }}<br />{{ isCreator ? t('crews.mine.rejectedFix') : '' }}</span>
@@ -443,7 +443,7 @@ defineExpose({ reload: load })
         <h3 class="crews__subtitle"><Users :size="16" />{{ t(myCrew ? 'crews.panel.others' : 'crews.panel.list') }}</h3>
         <p v-if="!otherCrews.length" class="ui-faint crews__note">{{ t(myCrew ? 'crews.panel.emptyOthers' : 'crews.panel.empty') }}</p>
         <TransitionGroup tag="div" name="ui-list" class="crews__list">
-          <CrewCard
+          <CrewCard :car-classes="carClasses"
             v-for="crew in otherCrews"
             :key="crew.id"
             :crew="crew"
@@ -567,6 +567,11 @@ defineExpose({ reload: load })
   gap: 16px;
 }
 
+/* Class and car take the row; the number below keeps to their columns. */
+.crews__row:has(> .car-field) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .crews__number {
   font-family: var(--font-mono);
   font-size: 18px;
@@ -638,7 +643,8 @@ defineExpose({ reload: load })
 }
 
 @media (max-width: 760px) {
-  .crews__row {
+  .crews__row,
+  .crews__row:has(> .car-field) {
     grid-template-columns: minmax(0, 1fr);
   }
 

@@ -98,8 +98,15 @@ function pilotLabel(pilot) {
   letter-spacing: 0.2em;
 }
 
+/* Class and car take the row; the other fields keep to their columns. */
+.force__fields:has(> .car-field) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
 @media (max-width: 760px) {
-  .force__fields {
+  .force__fields,
+  .force__fields:has(> .car-field) {
     grid-template-columns: minmax(0, 1fr);
   }
 }

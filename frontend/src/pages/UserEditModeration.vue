@@ -238,7 +238,8 @@ watch([users, history, viewMode], () => {
       </button>
     </div>
     <p v-if="error" class="error">{{ error }}</p>
-    <div v-if="viewMode === 'current'" class="grid">
+    <Transition name="ui-swap" mode="out-in">
+    <div v-if="viewMode === 'current'" key="current" class="grid">
       <article v-for="user in pagedUsers" :key="user.id" class="card user-moderation-card" :class="{ 'has-device-match': isAdmin && hasSharedAccountSignal(user) }">
         <div class="user-list-cell">
           <UserAvatar :src="user.avatar_url" :color="user.avatar_color" :label="user.nickname || user.login" />
@@ -318,7 +319,7 @@ watch([users, history, viewMode], () => {
         </div>
       </article>
     </div>
-    <div v-else class="grid">
+    <div v-else key="completed" class="grid">
       <article v-for="request in pagedHistory" :key="request.id" class="card moderation-history-card" :class="{ 'has-device-match': isAdmin && hasSharedAccountSignal(request) }">
         <div class="user-list-cell">
           <UserAvatar :label="request.nickname || request.login" />
@@ -344,9 +345,11 @@ watch([users, history, viewMode], () => {
       </article>
       <p v-if="!history.length" class="muted moderation-empty">{{ t('moderation.historyEmpty') }}</p>
     </div>
+    </Transition>
     <PaginationControls v-model:page="page" :page-size="pageSize" :total-items="visibleItems.length" />
 
-    <div v-if="selectedUser" class="penalty-modal-backdrop" @click.self="closeUserCard">
+    <Transition name="ui-modal">
+    <div v-if="selectedUser" v-dialog="closeUserCard" class="penalty-modal-backdrop" @click.self="closeUserCard">
       <article class="card penalty-modal moderation-user-dialog" role="dialog" aria-modal="true" :aria-label="t('moderation.userCardTitle')">
         <div class="section-header penalty-modal-head">
           <div>
@@ -384,9 +387,11 @@ watch([users, history, viewMode], () => {
         </div>
       </article>
     </div>
+    </Transition>
 
-    <div v-if="rejectingUser" class="penalty-modal-backdrop" @click.self="closeRejectDialog">
-      <form class="card penalty-modal moderation-reject-dialog" role="dialog" aria-modal="true" @submit.prevent="confirmReject">
+    <Transition name="ui-modal">
+    <div v-if="rejectingUser" v-dialog="closeRejectDialog" class="penalty-modal-backdrop" @click.self="closeRejectDialog">
+      <form class="card penalty-modal moderation-reject-dialog" role="dialog" aria-modal="true" :aria-label="t('moderation.rejectRequestTitle')" @submit.prevent="confirmReject">
         <div class="section-header penalty-modal-head">
           <div>
             <h2>{{ t('moderation.rejectRequestTitle') }}</h2>
@@ -406,6 +411,7 @@ watch([users, history, viewMode], () => {
         </div>
       </form>
     </div>
+    </Transition>
   </section>
 </template>
 

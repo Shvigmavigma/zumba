@@ -10,6 +10,8 @@ import PaginationControls from '../../components/PaginationControls.vue'
 import PilotRoles from '../../components/PilotRoles.vue'
 import UserAvatar from '../../components/UserAvatar.vue'
 import EmptyState from '../../ui/EmptyState.vue'
+import { glideHeight } from '../../ui/motion/height'
+import { carWithClass } from '../../carClasses'
 import { countryLabel } from '../../i18nLabels'
 import { filterPilots, formatPilotNumber, formatRating, ratingForGame, sortPilots, teamHref, teamShortName } from '../../pilotDisplay'
 import { state } from '../../store'
@@ -25,6 +27,8 @@ const props = defineProps({
   participants: { type: Array, default: () => [] },
   teamRegistrations: { type: Array, default: () => [] },
   isTeamEvent: { type: Boolean, default: false },
+  /** Classes of a multiclass race with their cars, [{ name, cars }]. */
+  carClasses: { type: Array, default: () => [] },
   maxPilots: { type: Number, default: 0 },
   game: { type: String, default: 'ACC' },
   canRemove: { type: Boolean, default: false },
@@ -37,6 +41,10 @@ const { t } = useI18n()
 const { rankOf } = useRanks(() => props.game)
 
 const expanded = ref(false)
+// The new view starts at the height of the one that left, so the page below does not jump.
+let leavingHeight = 0
+const rememberHeight = (el) => { leavingHeight = el.offsetHeight }
+const glideIn = (el) => glideHeight(el, leavingHeight)
 const search = ref('')
 const sort = ref('rating_desc')
 const page = ref(1)
@@ -119,7 +127,7 @@ watch(visible, () => {
 
     <EmptyState v-if="!total" :icon="Users" compact :title="isTeamEvent ? t('raceDetails.noRegisteredTeams') : t('raceDetails.noRegisteredPilots')" :text="t('racePage.grid.emptyText')" />
 
-    <Transition v-else name="race-swap" mode="out-in">
+    <Transition v-else name="race-swap" mode="out-in" @before-leave="rememberHeight" @enter="glideIn">
       <button v-if="!expanded" key="stack" class="entries__stack" type="button" @click="expanded = true">
         <span class="entries__avatars">
           <UserAvatar v-for="(item, index) in stack" :key="item.key" class="entries__stack-avatar" :style="{ '--i': index }" :src="item.src || ''" :color="item.color" :label="item.label" />
@@ -140,7 +148,7 @@ watch(visible, () => {
                     <b class="ui-num">{{ order + 1 }}</b>{{ name(driver) }}<PilotRoles :roles="driver.pilot_roles" :limit="1" />
                   </li>
                 </ol>
-                <span class="team__car"><Car :size="14" />{{ item.car_model }}</span>
+                <span class="team__car"><Car :size="14" />{{ carWithClass(carClasses, item.car_model) }}</span>
               </div>
               <span class="plate ui-num">{{ formatPilotNumber(item.race_number) }}</span>
             </article>
@@ -188,7 +196,7 @@ watch(visible, () => {
                 <div><dt>SR</dt><dd class="ui-num">{{ item.sr ?? '-' }}</dd></div>
                 <div><dt>{{ t('fields.country') }}</dt><dd>{{ countryLabel(t, item.country) }}</dd></div>
               </dl>
-              <p class="pc__car"><Car :size="14" /><span>{{ item.car_model }}</span></p>
+              <p class="pc__car"><Car :size="14" /><span>{{ carWithClass(carClasses, item.car_model) }}</span></p>
               <button
                 v-if="canRemove"
                 class="pc__remove"

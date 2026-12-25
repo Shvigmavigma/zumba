@@ -655,6 +655,7 @@ onBeforeUnmount(() => {
             :participants="participants"
             :team-registrations="teamRegistrations"
             :is-team-event="Boolean(race.is_team_event)"
+            :car-classes="race.car_classes || []"
             :max-pilots="Number(race.max_pilots) || 0"
             :game="raceRatingGame"
             :can-remove="canRemovePilotRegistration"
@@ -764,6 +765,7 @@ onBeforeUnmount(() => {
       <TrackLightbox :open="trackImageOpen" :src="raceTrackImage" :title="race.track" :badge="gameLabel(t, race.game)" @close="closeTrackImage" />
 
       <!-- Staff: the frame the hero shows the artwork in. The file itself is not changed. -->
+      <Transition name="ui-modal">
       <ImageCropper
         v-if="trackFramingOpen && raceTrackImage"
         view-mode
@@ -778,6 +780,7 @@ onBeforeUnmount(() => {
         @close="closeTrackFraming"
         @view="saveTrackFrame"
       />
+      </Transition>
 
       <RacePenaltyListModal
         v-model:create-open="penaltyCreateOpen"

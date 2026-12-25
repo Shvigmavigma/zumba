@@ -51,8 +51,6 @@ const number = computed(() => new Intl.NumberFormat(state.locale === 'en' ? 'en-
   display: flex;
   align-items: center;
   gap: 14px;
-  max-width: 520px;
-  margin-top: 4px;
   padding: 12px 16px 12px 12px;
   border: 1px solid color-mix(in srgb, var(--rank-2) 34%, var(--c-line));
   border-radius: var(--r-lg);

@@ -71,7 +71,7 @@ function openFromRow(event, user) {
         </tr>
       </tbody>
     </table>
-    <p v-if="!users.length" class="pilot-table__empty" role="status">{{ loading ? t('common.loading') : t('adminUsers.empty') }}</p>
+    <p v-if="!users.length" class="pilot-table__empty" :class="{ 'is-loading': loading }" role="status">{{ loading ? t('common.loading') : t('adminUsers.empty') }}</p>
   </div>
 </template>
 
@@ -230,6 +230,11 @@ function openFromRow(event, user) {
 
 .pilot-table__match-count {
   display: none;
+}
+
+.pilot-table__empty.is-loading {
+  /* The rows are on their way: what is below the list waits under the fold. */
+  min-height: 80vh;
 }
 
 .pilot-table__empty {

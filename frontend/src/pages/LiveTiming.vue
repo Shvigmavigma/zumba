@@ -455,7 +455,7 @@ header span,.live small,.metrics {font-size:13px;color:var(--c-text-2)}
 .server-label {color:var(--c-text-2);font-size:12px}
 .server-value {margin:5px 0 0;font-weight:600;overflow-wrap:anywhere}
 .timing-swap-enter-active {transition:opacity 420ms var(--ease-out),transform 560ms var(--ease-ios),filter 420ms var(--ease-out)}
-.timing-swap-leave-active {transition:opacity 180ms ease-in,transform 200ms ease-in,filter 180ms ease-in}
+.timing-swap-leave-active {transition:opacity 180ms var(--ease-out),transform 200ms var(--ease-out),filter 180ms var(--ease-out)}
 .timing-swap-enter-from {opacity:0;filter:blur(8px);transform:translate3d(0,18px,0) scale(.995)}
 .timing-swap-leave-to {opacity:0;filter:blur(4px);transform:scale(.99)}
 .server-track {text-transform:capitalize}
@@ -518,7 +518,7 @@ header span,.live small,.metrics {font-size:13px;color:var(--c-text-2)}
 .legend {display:flex;flex-wrap:wrap;gap:6px 16px;margin:0;padding:0;list-style:none;color:var(--c-text-2);font-size:12px}
 .legend li {display:flex;align-items:center;gap:7px}
 .board-swap-enter-active {transition:opacity 320ms var(--ease-out),transform 420ms var(--ease-ios)}
-.board-swap-leave-active {transition:opacity 140ms ease-in}
+.board-swap-leave-active {transition:opacity 140ms var(--ease-out)}
 .board-swap-enter-from {opacity:0;transform:translateY(8px)}
 .board-swap-leave-to {opacity:0}
 .scroll {overflow-x:auto}.live table {width:100%;min-width:890px;border-collapse:collapse;text-align:left}

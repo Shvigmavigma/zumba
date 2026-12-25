@@ -36,7 +36,7 @@ onMounted(refreshModerationCounts)
     <PageHeader :title="t('nav.moderation')" />
     <SegmentedControl :model-value="tab" :options="tabs" :aria-label="t('moderation.tabs.aria')" @update:model-value="open" />
     <RouterView v-slot="{ Component }">
-      <Transition name="hub-tab" mode="out-in">
+      <Transition name="ui-swap" mode="out-in">
         <component :is="Component" embedded />
       </Transition>
     </RouterView>
@@ -51,19 +51,5 @@ onMounted(refreshModerationCounts)
 /* The pilot page is an older section with its own outer margin: the grid gap spaces it here. */
 .moderation-hub > :deep(section.section) {
   margin: 0;
-}
-
-/* Tabs are switched often: a short crossfade, no slide. */
-.hub-tab-enter-active {
-  transition: opacity 200ms var(--ease-out);
-}
-
-.hub-tab-leave-active {
-  transition: opacity 100ms var(--ease-out);
-}
-
-.hub-tab-enter-from,
-.hub-tab-leave-to {
-  opacity: 0;
 }
 </style>

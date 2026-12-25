@@ -27,6 +27,13 @@ export default {
       },
       moderation: { current: 'Сейчас подтверждён', removal: 'Просит удалить номер', taken: 'Этот номер уже подтверждён у другого пилота. Одобрить заявку не получится.' },
       admin: { placeholder: 'Не указан', clear: 'Очистить iRacing ID', hint: 'Подтверждён сразу после сохранения, без модерации.' },
+      stats: {
+        asOf: 'После гонки {date}',
+        licence: 'Лицензия iRacing: {value}',
+        since: 'С прошлой гонки лиги',
+        chart: 'iRating по гонкам лиги: от {from} до {to}',
+        empty: 'iRating и лицензия появятся после вашей первой гонки лиги.'
+      },
       gate: {
         requiredTitle: 'Для записи нужен iRacing ID',
         requiredText: 'Укажите его в профиле. Когда модератор проверит номер, запись откроется.',
@@ -105,10 +112,11 @@ export default {
         missing: 'Не участвовал',
         classes: 'Классы',
         sof: 'SoF {value}',
+        sofHint: 'Сила состава класса',
         classWinner: 'Победитель {name}',
         penaltyHint: 'Место меняется только среди тех, кто проехал столько же кругов. В экипаже время добавляется всей машине.',
         unrated: 'Вне рейтинга: {reason}',
-        reasons: { not_linked: 'не привязан к аккаунту', not_registered: 'не записан на гонку', no_laps: 'нет кругов', no_crew: 'нет экипажа на сайте' }
+        reasons: { not_linked: 'не привязан к аккаунту', not_registered: 'не записан на гонку', no_laps: 'нет кругов', no_crew: 'нет экипажа на сайте', unknown_class: 'машина не из классов гонки' }
       },
       errors: {
         iracing_id_taken: 'Этот iRacing ID уже указан у другого пилота.',
@@ -165,6 +173,13 @@ export default {
       },
       moderation: { current: 'Confirmed now', removal: 'Asks to remove the ID', taken: 'Another pilot already has this ID confirmed. The request cannot be approved.' },
       admin: { placeholder: 'Not set', clear: 'Clear iRacing ID', hint: 'Confirmed as soon as you save, without moderation.' },
+      stats: {
+        asOf: 'After the race on {date}',
+        licence: 'iRacing licence: {value}',
+        since: 'Since the previous league race',
+        chart: 'iRating over league races: from {from} to {to}',
+        empty: 'Your iRating and licence will appear after your first league race.'
+      },
       gate: {
         requiredTitle: 'You need an iRacing ID to enter',
         requiredText: 'Add it to your profile. Entry opens once a moderator has checked it.',
@@ -243,10 +258,11 @@ export default {
         missing: 'Did not take part',
         classes: 'Classes',
         sof: 'SoF {value}',
+        sofHint: 'Strength of field of the class',
         classWinner: '{name} winner',
         penaltyHint: 'The place changes only among cars with the same number of laps. In a crew the time is added to the whole car.',
         unrated: 'Unrated: {reason}',
-        reasons: { not_linked: 'no linked account', not_registered: 'not entered in the race', no_laps: 'no laps', no_crew: 'no crew on the site' }
+        reasons: { not_linked: 'no linked account', not_registered: 'not entered in the race', no_laps: 'no laps', no_crew: 'no crew on the site', unknown_class: 'the car is in no class of the race' }
       },
       errors: {
         iracing_id_taken: 'Another pilot already has this iRacing ID.',

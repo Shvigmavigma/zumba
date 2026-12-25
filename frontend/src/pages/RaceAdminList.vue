@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { api, apiDownload } from '../api'
 import PaginationControls from '../components/PaginationControls.vue'
 import RaceTypeFilters from '../components/RaceTypeFilters.vue'
+import { raceClassLabel } from '../carClasses'
 import { gameLabel, gameOptions, isExternalRace, raceOpenHref, statusLabel } from '../i18nLabels'
 import { appendRaceTypeFilters, defaultRaceTypeFilters } from '../raceFilters'
 import { formatDateTime } from '../timezone'
@@ -194,7 +195,7 @@ watch(page, load)
                   <span v-if="race.is_crew_event" class="status-badge race-team-badge">{{ t('crews.chip') }}</span>
                 </div>
                 <p class="muted">
-                  {{ [gameLabel(t, race.game), race.track, race.car_class, race.game !== 'LMU' ? (race.has_qualification ? t('raceDetails.withQualification') : t('raceDetails.withoutQualification')) : ''].filter(Boolean).join(' - ') }}
+                  {{ [gameLabel(t, race.game), race.track, raceClassLabel(race), race.game !== 'LMU' ? (race.has_qualification ? t('raceDetails.withQualification') : t('raceDetails.withoutQualification')) : ''].filter(Boolean).join(' - ') }}
                 </p>
                 <p>{{ race.description }}</p>
               </div>

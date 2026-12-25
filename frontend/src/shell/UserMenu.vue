@@ -29,7 +29,7 @@ function logout() {
 <template>
   <Popover v-model:open="open" :label="t('nav.profile')" width="300px">
     <template #trigger="{ toggle }">
-      <button class="account" type="button" :aria-expanded="open" @click="toggle">
+      <button class="account" type="button" :aria-label="user.nickname || user.login" :aria-expanded="open" @click="toggle">
         <UserAvatar mini class="account__avatar" :src="user.avatar_url" :color="user.avatar_color" :label="user.nickname || user.login" />
         <span class="account__name">{{ user.nickname || user.login }}</span>
         <span v-if="user.status !== 'active'" class="ui-dot ui-dot--amber" :title="statusLabel(t, user.status)"></span>
@@ -65,6 +65,7 @@ function logout() {
   display: inline-flex;
   align-items: center;
   gap: 10px;
+  max-width: 100%;
   min-height: 44px;
   padding: 4px 12px 4px 4px;
   border: 1px solid var(--c-line);
@@ -86,6 +87,11 @@ function logout() {
   transform: scale(0.97);
 }
 
+.account__avatar,
+.account__chevron {
+  flex: none;
+}
+
 .account__avatar {
   width: 34px;
   height: 34px;
@@ -94,10 +100,18 @@ function logout() {
 }
 
 .account__name {
+  min-width: 0;
   max-width: 140px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The narrowest phones have room for the avatar only. */
+@media (max-width: 359px) {
+  .account__name {
+    display: none;
+  }
 }
 
 .account__chevron {

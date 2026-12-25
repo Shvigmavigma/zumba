@@ -92,6 +92,8 @@ const glintRun = computed(() => {
   inset: 0;
   z-index: 2;
   overflow: hidden;
+  /* Off screen the browser skips what is inside, so its endless animations cost nothing there. */
+  content-visibility: auto;
   /* Hosts that cannot pass a radius by inheritance (table rows) set the variable. */
   border-radius: var(--aura-radius, inherit);
   box-shadow: inset 0 0 18px -10px var(--rank-glow);

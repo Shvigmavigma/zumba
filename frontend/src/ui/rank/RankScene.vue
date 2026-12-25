@@ -259,6 +259,8 @@ const parts = computed(() => {
   pointer-events: none;
   /* Lets particles travel in cqh/cqw: fractions of the scene, not of themselves. */
   container-type: size;
+  /* Off screen the browser skips what is inside, so its endless animations cost nothing there. */
+  content-visibility: auto;
 }
 
 .scene i {

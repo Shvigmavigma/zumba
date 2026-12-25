@@ -9,6 +9,7 @@ import { api } from '../../api'
 import EmptyState from '../../ui/EmptyState.vue'
 import Countdown from '../../ui/fx/Countdown.vue'
 import StartLights from '../../ui/fx/StartLights.vue'
+import { raceClassNames } from '../../carClasses'
 import { gameLabel, isExternalRace, raceOpenHref } from '../../i18nLabels'
 import { dominantWeatherKey, fillPercent, isRaceRegistered, loadRaceAssets, registeredCount, trackImageFor, weatherImageUrl, weatherLabelKey } from '../../raceDisplay'
 import { state } from '../../store'
@@ -109,7 +110,7 @@ onBeforeUnmount(() => window.clearInterval(clock))
       <ul class="next__meta">
         <li><MapPin :size="15" />{{ race.track }}</li>
         <li><CalendarClock :size="15" />{{ formatDay(race.datetime_start) }} · {{ formatInTimeZone(race.datetime_start, { hour: '2-digit', minute: '2-digit' }) }} <small>{{ tz }}</small></li>
-        <li v-if="race.car_class"><span class="ui-chip ui-chip--blue">{{ race.car_class }}</span></li>
+        <li v-for="name in raceClassNames(race)" :key="name"><span class="ui-chip ui-chip--blue">{{ name }}</span></li>
         <li v-if="race.is_official"><span class="ui-chip ui-chip--amber"><Flag :size="12" />{{ t('home.next.official') }}</span></li>
         <li v-if="race.is_team_event"><span class="ui-chip">{{ t('home.next.team') }}</span></li>
         <li v-if="race.is_crew_event"><span class="ui-chip">{{ t('crews.chip') }}</span></li>
@@ -161,7 +162,7 @@ onBeforeUnmount(() => window.clearInterval(clock))
     </div>
   </article>
 
-  <div v-else class="next next--empty ui-glass">
+  <div v-else class="next next--empty ui-glass" :class="{ 'is-loading': loading }">
     <EmptyState v-if="loading" loading :title="t('ui.common.loading')" compact />
     <EmptyState v-else :icon="Flag" :title="error || t('home.next.noneTitle')" :text="error ? '' : t('home.next.noneText')">
       <RouterLink class="ui-btn ui-btn--outline ui-btn--sm" to="/calendar">{{ t('home.calendar.openCalendar') }}</RouterLink>
@@ -181,6 +182,11 @@ onBeforeUnmount(() => window.clearInterval(clock))
 .next--empty {
   min-height: 0;
   padding: 10px;
+}
+
+/* Holds the place of the race card, so what is below does not jump. */
+.next--empty.is-loading {
+  min-height: 540px;
 }
 
 /* A live race has no countdown block; let the card hug its content. */

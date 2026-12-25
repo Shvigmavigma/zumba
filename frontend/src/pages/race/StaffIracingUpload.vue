@@ -286,7 +286,7 @@ onBeforeUnmount(() => window.clearTimeout(previewTimer))
     <template v-else>
       <div class="up__file">
         <span><b>{{ file?.name }}</b><small>{{ eventLine }}</small></span>
-        <button class="ui-btn ui-btn--ghost ui-btn--sm" type="button" :disabled="saving" @click="dropFile">{{ t('iracing.upload.otherFile') }}</button>
+        <button class="ui-btn ui-btn--outline ui-btn--sm" type="button" :disabled="saving" @click="dropFile">{{ t('iracing.upload.otherFile') }}</button>
       </div>
       <dl class="up__sum">
         <div><dt>{{ t('iracing.upload.cars') }}</dt><dd>{{ rows.length }}</dd></div>
@@ -303,46 +303,49 @@ onBeforeUnmount(() => window.clearTimeout(previewTimer))
       </div>
 
       <div v-if="drivers.length" class="up__part">
-        <h3>{{ t('iracing.upload.driversTitle', { count: drivers.length }) }}</h3>
-        <p class="up__note">{{ t('iracing.upload.driversHint') }}</p>
-        <div v-for="driver in drivers" :key="driver.custId" class="up__ask" :class="`is-${driverState(driver)}`">
-          <div>
-            <strong>{{ driver.name }}</strong>
-            <small class="ui-num">ID {{ driver.custId }} · {{ driver.className }} · {{ lapsText(t, state.locale, driver.laps) }}</small>
-          </div>
-          <select class="ui-select" :value="pilotAnswers[driver.custId] || ''" :disabled="saving" :aria-label="t('iracing.upload.pilotFor', { name: driver.name })" @change="answerPilot(driver, $event.target.value)">
-            <option value="">{{ t('iracing.upload.who') }}</option>
-            <option :value="LEAVE_OUT">{{ t('iracing.upload.noProfile') }}</option>
-            <optgroup v-for="group in candidateGroups(driver)" :key="group.label" :label="group.label">
-              <option v-for="pilot in group.pilots" :key="pilot.user_id" :value="String(pilot.user_id)" :disabled="pilotTaken(pilot.user_id, driver.custId)">{{ candidateLabel(pilot, pilot.otherId) }}</option>
-            </optgroup>
-          </select>
-          <div v-if="refused[driver.custId]" class="up__answer is-bad" role="alert">
-            <p>{{ refused[driver.custId].message }}</p>
-            <button v-if="refused[driver.custId].code === 'iracing_link_conflict'" class="ui-btn ui-btn--outline ui-btn--sm" type="button" :disabled="saving" @click="answerPilot(driver, pilotAnswers[driver.custId])">{{ t('iracing.upload.raceOnly') }}</button>
-          </div>
-          <p v-else-if="pilotAnswers[driver.custId]" class="up__answer">{{ answerNote(driver) }}</p>
+        <div class="up__title">
+          <h3>{{ t('iracing.upload.driversTitle', { count: drivers.length }) }}</h3>
+          <button v-if="openDrivers > 1" class="ui-btn ui-btn--outline ui-btn--sm" type="button" :disabled="saving" @click="leaveOutRest">{{ t('iracing.upload.leaveOutRest', { count: openDrivers }) }}</button>
         </div>
-      </div>
-
-      <div v-if="openDrivers > 1" class="staff-actions">
-        <button class="ui-btn ui-btn--outline" type="button" :disabled="saving" @click="leaveOutRest">{{ t('iracing.upload.leaveOutRest', { count: openDrivers }) }}</button>
+        <p class="up__note">{{ t('iracing.upload.driversHint') }}</p>
+        <div class="up__asks">
+          <div v-for="driver in drivers" :key="driver.custId" class="up__ask" :class="`is-${driverState(driver)}`">
+            <div>
+              <strong>{{ driver.name }}<Check v-if="driverState(driver) === 'done'" :size="15" aria-hidden="true" /></strong>
+              <small class="ui-num">ID {{ driver.custId }} · {{ driver.className }} · {{ lapsText(t, state.locale, driver.laps) }}</small>
+            </div>
+            <select class="ui-select" :value="pilotAnswers[driver.custId] || ''" :disabled="saving" :aria-label="t('iracing.upload.pilotFor', { name: driver.name })" @change="answerPilot(driver, $event.target.value)">
+              <option value="">{{ t('iracing.upload.who') }}</option>
+              <option :value="LEAVE_OUT">{{ t('iracing.upload.noProfile') }}</option>
+              <optgroup v-for="group in candidateGroups(driver)" :key="group.label" :label="group.label">
+                <option v-for="pilot in group.pilots" :key="pilot.user_id" :value="String(pilot.user_id)" :disabled="pilotTaken(pilot.user_id, driver.custId)">{{ candidateLabel(pilot, pilot.otherId) }}</option>
+              </optgroup>
+            </select>
+            <div v-if="refused[driver.custId]" class="up__answer is-bad" role="alert">
+              <p>{{ refused[driver.custId].message }}</p>
+              <button v-if="refused[driver.custId].code === 'iracing_link_conflict'" class="ui-btn ui-btn--outline ui-btn--sm" type="button" :disabled="saving" @click="answerPilot(driver, pilotAnswers[driver.custId])">{{ t('iracing.upload.raceOnly') }}</button>
+            </div>
+            <p v-else-if="pilotAnswers[driver.custId]" class="up__answer">{{ answerNote(driver) }}</p>
+          </div>
+        </div>
       </div>
 
       <div v-if="crewRows.length" class="up__part">
         <h3>{{ t('iracing.upload.crewsTitle', { count: crewRows.length }) }}</h3>
         <p class="up__note">{{ t('iracing.upload.crewsHint') }}</p>
-        <div v-for="{ row, answered } in crewRows" :key="row.row_id" class="up__ask" :class="answered ? 'is-done' : 'is-open'">
-          <div>
-            <strong>{{ row.name }}</strong>
-            <small>{{ row.drivers.map((driver) => driver.name).join(', ') }} · {{ row.class_name }}</small>
+        <div class="up__asks">
+          <div v-for="{ row, answered } in crewRows" :key="row.row_id" class="up__ask" :class="answered ? 'is-done' : 'is-open'">
+            <div>
+              <strong>{{ row.name }}<Check v-if="answered" :size="15" aria-hidden="true" /></strong>
+              <small>{{ row.drivers.map((driver) => driver.name).join(', ') }} · {{ row.class_name }}</small>
+            </div>
+            <select class="ui-select" :value="crewAnswers[row.row_id] || String(row.crew?.id || '')" :disabled="saving" :aria-label="t('iracing.upload.crewFor', { name: row.name })" @change="answerCrew(row, $event.target.value)">
+              <option value="">{{ t('iracing.upload.whichCrew') }}</option>
+              <option :value="LEAVE_OUT">{{ t('iracing.upload.noCrew') }}</option>
+              <option v-for="crew in preview.crew_candidates" :key="crew.crew_id" :value="String(crew.crew_id)" :disabled="crewTaken(crew.crew_id, row.row_id)">{{ crew.name }}</option>
+            </select>
+            <p v-if="crewAnswers[row.row_id] === LEAVE_OUT" class="up__answer">{{ t('iracing.upload.noCrewNote') }}</p>
           </div>
-          <select class="ui-select" :value="crewAnswers[row.row_id] || String(row.crew?.id || '')" :disabled="saving" :aria-label="t('iracing.upload.crewFor', { name: row.name })" @change="answerCrew(row, $event.target.value)">
-            <option value="">{{ t('iracing.upload.whichCrew') }}</option>
-            <option :value="LEAVE_OUT">{{ t('iracing.upload.noCrew') }}</option>
-            <option v-for="crew in preview.crew_candidates" :key="crew.crew_id" :value="String(crew.crew_id)" :disabled="crewTaken(crew.crew_id, row.row_id)">{{ crew.name }}</option>
-          </select>
-          <p v-if="crewAnswers[row.row_id] === LEAVE_OUT" class="up__answer">{{ t('iracing.upload.noCrewNote') }}</p>
         </div>
       </div>
 
@@ -372,7 +375,7 @@ onBeforeUnmount(() => window.clearTimeout(previewTimer))
                   <strong v-if="preview.is_crew_event" class="up__crew">{{ row.crew?.name || row.name }}</strong>
                   <span v-for="driver in row.drivers" :key="driver.cust_id" class="up__driver">
                     {{ driver.name }}
-                    <template v-if="driver.user && siteName(driver) !== driver.name"> → {{ siteName(driver) }}</template>
+                    <template v-if="driver.user && siteName(driver) !== driver.name"> → {{ siteName(driver) }}{{ ' ' }}</template>
                     <i v-if="!driver.user">{{ t(pilotAnswers[driver.cust_id] === LEAVE_OUT ? 'iracing.upload.leftOut' : 'iracing.upload.unknown') }}</i>
                     <i v-else-if="!driver.registered">{{ t('iracing.upload.notRegistered') }}</i>
                   </span>
@@ -406,6 +409,12 @@ onBeforeUnmount(() => window.clearTimeout(previewTimer))
 <style scoped>
 .staff-block > * {
   min-width: 0;
+}
+
+.staff-block__head strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
 }
 
 .up__file {
@@ -474,7 +483,16 @@ onBeforeUnmount(() => window.clearTimeout(previewTimer))
 
 .up__part h3 {
   margin: 8px 0 0;
-  font-size: 15px;
+  font: 700 15px/1.35 var(--font-body);
+}
+
+/* The answer for everybody stands at the top: a big grid has dozens of guests below. */
+.up__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px 16px;
 }
 
 .up__warnings {
@@ -503,15 +521,29 @@ onBeforeUnmount(() => window.clearTimeout(previewTimer))
   color: var(--bm-amber);
 }
 
+.up__asks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr));
+  gap: 8px;
+}
+
 .up__ask {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-content: center;
   align-items: center;
-  gap: 10px 16px;
-  padding: 14px;
-  border: 1px solid var(--c-line-strong);
+  gap: 8px 14px;
+  padding: 10px 10px 10px 14px;
+  border: 1px solid var(--c-line);
   border-radius: var(--r-md);
   background: var(--c-surface-solid);
+  transition: border-color var(--dur-2) var(--ease-out);
+}
+
+.up__ask .ui-select {
+  min-height: 42px;
+  border-radius: var(--r-sm);
+  font-size: 14px;
 }
 
 .up__ask.is-done {
@@ -525,7 +557,13 @@ onBeforeUnmount(() => window.clearTimeout(previewTimer))
 .up__ask strong {
   display: block;
   overflow-wrap: anywhere;
-  font-size: 15px;
+  font-size: 14.5px;
+}
+
+.up__ask strong svg {
+  margin-left: 6px;
+  color: var(--bm-green);
+  vertical-align: -2px;
 }
 
 .up__ask small,
@@ -580,6 +618,14 @@ onBeforeUnmount(() => window.clearTimeout(previewTimer))
   color: color-mix(in srgb, var(--bm-amber) 60%, var(--c-text));
   font-style: normal;
   font-weight: 600;
+  white-space: nowrap;
+}
+
+/* One width for every class, so the cars stand in a column. */
+.up__car .ui-chip {
+  justify-content: center;
+  min-width: 56px;
+  margin-right: 6px;
 }
 
 .up__more {
@@ -624,6 +670,12 @@ onBeforeUnmount(() => window.clearTimeout(previewTimer))
 
   .up__more {
     display: flex;
+  }
+
+  /* iOS zooms the page into any field under 16px. */
+  .up__ask .ui-select {
+    min-height: 44px;
+    font-size: 16px;
   }
 
   .up__foot .ui-btn {

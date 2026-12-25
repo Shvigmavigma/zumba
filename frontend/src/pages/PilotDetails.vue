@@ -44,7 +44,8 @@ onMounted(async () => {
     pilot.value = loadedPilot
     licenseTiers.value = normalizeLicenseTiers(loadedLicenses)
   } catch (err) {
-    error.value = err.message
+    // The empty state already says the pilot was not found.
+    error.value = err.status === 404 ? '' : err.message
   } finally {
     loading.value = false
   }

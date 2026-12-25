@@ -7,9 +7,10 @@ import { ArrowRight, PlayCircle, Timer } from 'lucide-vue-next'
 import { api } from '../../api'
 import EmptyState from '../../ui/EmptyState.vue'
 import UserAvatar from '../../components/UserAvatar.vue'
+import { inRaceOrder } from '../../carClasses'
 import { gameLabel } from '../../i18nLabels'
 import { loadRaceAssets, trackImageFor } from '../../raceDisplay'
-import { NO_CLASS, bestLapOf, carClassResults, hasFinished, iracingOutcome, isIracingFile } from '../race/raceClassification'
+import { bestLapOf, hasClasses, isClassified } from '../race/raceClassification'
 import { formatShortDate } from '../../timezone'
 
 const { t } = useI18n()
@@ -23,25 +24,18 @@ const rows = computed(() => {
   return list.filter((row) => row && row.status !== 'missing' && Number.isFinite(Number(row.position)))
     .sort((a, b) => Number(a.position) - Number(b.position))
 })
-/** Multiclass iRacing and Assetto Corsa: the winner of every class instead of the first three. */
+/** A multiclass race: the winner of every class instead of the first three. */
 const classWinners = computed(() => {
-  const split = carClassResults(race.value)
-  if (split?.classes.length > 1) {
-    return split.classes
-      .filter((item) => item.class_id !== NO_CLASS)
-      .map((item) => ({ row: split.rows.find((row) => row.class_id === item.class_id && hasFinished(row)), place: 1, label: item.class_name }))
-      .filter((item) => item.row)
-  }
   const results = race.value?.results
-  if (!isIracingFile(results) || !(results.classes?.length > 1)) return []
-  return results.classes
-    .map((item) => ({ row: rows.value.find((row) => row.class_id === item.class_id && iracingOutcome(row) === 'classified'), place: 1, label: item.class_name }))
+  if (!hasClasses(results) || results.classes.length < 2) return []
+  return inRaceOrder(race.value, results.classes)
+    .map((item) => ({ row: rows.value.find((row) => row.class_id === item.class_id && isClassified(row)), place: 1, label: item.class_name }))
     .filter((item) => item.row)
 })
 const podium = computed(() => {
   if (classWinners.value.length) return classWinners.value
-  // A disqualified car or one without a lap has a place in an iRacing file, but no podium.
-  const [first, second, third] = isIracingFile(race.value?.results) ? rows.value.filter((row) => iracingOutcome(row) === 'classified') : rows.value
+  // A disqualified car or one without a lap has a place in its class, but no podium.
+  const [first, second, third] = hasClasses(race.value?.results) ? rows.value.filter(isClassified) : rows.value
   return [second, first, third].map((row, index) => (row ? { row, place: [2, 1, 3][index], label: `P${[2, 1, 3][index]}` } : null)).filter(Boolean)
 })
 const fastest = computed(() => bestLapOf(rows.value))

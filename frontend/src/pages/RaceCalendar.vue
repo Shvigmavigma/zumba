@@ -381,15 +381,10 @@ watch(selectedRaces, () => {
 <style scoped>
 .cal__month {
   display: flex;
+  /* A long month and "Today" do not fit one row on a narrow phone. */
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-}
-
-/* Only the narrowest phones cannot hold the month and "Today" in one row. */
-@media (max-width: 359px) {
-  .cal__month {
-    flex-wrap: wrap;
-  }
 }
 
 .cal__month-label {

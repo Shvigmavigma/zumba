@@ -145,6 +145,16 @@
   transition: border-color var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out), background-color var(--dur-2);
 }
 
+/* The site's own chevron, at the same distance from the edge as the text on the other side. */
+.ui-select {
+  padding-right: 40px;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%237f8da7' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-position: right 14px center;
+  background-repeat: no-repeat;
+  text-overflow: ellipsis;
+}
+
 .ui-textarea {
   min-height: 110px;
   padding: 12px 14px;
@@ -162,7 +172,7 @@
 .ui-select:focus,
 .ui-textarea:focus {
   border-color: var(--bm-blue-bright);
-  background: color-mix(in srgb, var(--bm-blue) 5%, var(--c-sunken));
+  background-color: color-mix(in srgb, var(--bm-blue) 5%, var(--c-sunken));
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--bm-blue) 22%, transparent);
 }
 
