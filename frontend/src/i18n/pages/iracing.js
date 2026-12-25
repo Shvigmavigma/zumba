@@ -27,6 +27,13 @@ export default {
       },
       moderation: { current: 'Сейчас подтверждён', removal: 'Просит удалить номер', taken: 'Этот номер уже подтверждён у другого пилота. Одобрить заявку не получится.' },
       admin: { placeholder: 'Не указан', clear: 'Очистить iRacing ID', hint: 'Подтверждён сразу после сохранения, без модерации.' },
+      stats: {
+        asOf: 'После гонки {date}',
+        licence: 'Лицензия iRacing: {value}',
+        since: 'С гонки {date}',
+        chart: 'iRating по гонкам лиги: от {from} до {to}',
+        empty: 'iRating и лицензия появятся после вашей первой гонки лиги.'
+      },
       gate: {
         requiredTitle: 'Для записи нужен iRacing ID',
         requiredText: 'Укажите его в профиле. Когда модератор проверит номер, запись откроется.',
@@ -166,6 +173,13 @@ export default {
       },
       moderation: { current: 'Confirmed now', removal: 'Asks to remove the ID', taken: 'Another pilot already has this ID confirmed. The request cannot be approved.' },
       admin: { placeholder: 'Not set', clear: 'Clear iRacing ID', hint: 'Confirmed as soon as you save, without moderation.' },
+      stats: {
+        asOf: 'After the race on {date}',
+        licence: 'iRacing licence: {value}',
+        since: 'Since the race on {date}',
+        chart: 'iRating over league races: from {from} to {to}',
+        empty: 'Your iRating and licence will appear after your first league race.'
+      },
       gate: {
         requiredTitle: 'You need an iRacing ID to enter',
         requiredText: 'Add it to your profile. Entry opens once a moderator has checked it.',

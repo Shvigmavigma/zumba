@@ -62,3 +62,25 @@ export function iracingBlockedPilots(error, nameOf) {
 export function lapsText(t, locale, laps) {
   return t(`iracing.laps.${new Intl.PluralRules(locale === 'en' ? 'en' : 'ru').select(laps)}`, { laps })
 }
+
+/**
+ * The races behind the iRating shown now. iRacing keeps an iRating per licence
+ * category, so races of another or an unknown category are not comparable.
+ */
+export function iratingHistory(stats) {
+  if (!stats?.license_category || stats.irating === null) return []
+  return stats.history.filter((item) => item.license_category === stats.license_category)
+}
+
+/**
+ * The iRating line of a profile, oldest race first, as percents of its box.
+ * @param {{ irating: number }[]} history
+ * @returns {{ x: number, y: number }[]} empty until there are two races to join
+ */
+export function iratingLine(history) {
+  if (!history || history.length < 2) return []
+  const values = history.map((item) => item.irating)
+  const min = Math.min(...values)
+  const spread = Math.max(...values) - min
+  return values.map((value, index) => ({ x: (index / (values.length - 1)) * 100, y: spread ? 100 - ((value - min) / spread) * 100 : 50 }))
+}

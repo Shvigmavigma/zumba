@@ -68,6 +68,7 @@ const emptyHint = computed(() => (props.own ? t('medals.shelf.emptyOwn') : t('me
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
+  justify-content: center;
   gap: 4px 10px;
   margin: 0;
   padding: 0;
