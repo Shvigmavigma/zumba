@@ -17,6 +17,7 @@ from app.routers.app_settings import get_license_settings_value
 from app.models import AppSetting, RaceFanVote
 from app.models import Championship, ChampionshipRegistration, Crew, RACE_GAMES, Penalty, Race, RaceRegistration, RaceStatus, Role, Setup, Team, TeamApplicationStatus, TeamRaceRegistration, User, UserStatus
 from app.pilot_numbers import allocate_profile_numbers, apply_pilot_number_assignments
+from app.race_classes import classify_results
 from app.race_assets import DEFAULT_ACC_CAR_MODEL_IDS, get_race_assets, normalize_race_create_assets, normalize_race_update_assets
 from app.race_videos import remove_race_video_file, save_race_video_file
 from app.pilot_roles import pilot_roles_payload
@@ -1544,6 +1545,7 @@ async def manage_races(
             "max_pilots": race.max_pilots,
             "registered_count": int((team_count if race.is_team_event else crew_counts.get(race_crew_event(race), 0) if race.is_crew_event else count) or 0),
             "car_class": race.car_class,
+            "car_classes": race.car_classes or [],
             "track": race.track,
             "track_id": race.track_id,
             "weather_chances": race.weather_chances or {},
@@ -1772,6 +1774,8 @@ async def update_race(
         await restore_race_sr_bonus(session, race)
     for field, value in data.items():
         setattr(race, field, value)
+    if requested_results is not None:
+        race.results = await classify_results(session, race, race.results)
     if schedule_changed and requested_status is None:
         update_time_based_status(race)
     if race.status == RaceStatus.finished:
@@ -2377,7 +2381,7 @@ async def upload_results(
         raise HTTPException(status_code=400, detail="Use manual result upload for LMU races")
     if race.status == RaceStatus.finished:
         await restore_race_sr_bonus(session, race)
-    race.results = storable_results(payload.results)
+    race.results = storable_results(await classify_results(session, race, payload.results))
     race.status = RaceStatus.finished
     race.is_passed = True
     await recalculate_race_results(session, race)
@@ -2445,7 +2449,7 @@ async def upload_manual_results(
     manual_pilots = await get_manual_result_pilots(session, {row.user_id for row in payload.rows}) if race.game == "LMU" else None
     if race.status == RaceStatus.finished:
         await restore_race_sr_bonus(session, race)
-    race.results = storable_results(build_manual_results_payload(race, payload, registered, manual_pilots))
+    race.results = storable_results(await classify_results(session, race, build_manual_results_payload(race, payload, registered, manual_pilots)))
     race.status = RaceStatus.finished
     race.is_passed = True
     await recalculate_race_results(session, race)
@@ -2478,6 +2482,7 @@ async def users_by_steam_ids(session: AsyncSession, steam_ids: set[str]) -> dict
 
 
 async def finish_with_results(session: AsyncSession, race: Race, results: dict) -> Race:
+    results = await classify_results(session, race, results)
     if race.status == RaceStatus.finished:
         await restore_race_sr_bonus(session, race)
     race.results = storable_results(results)

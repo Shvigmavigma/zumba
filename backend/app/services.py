@@ -137,6 +137,14 @@ def is_iracing_row(row: dict) -> bool:
     return row.get("source") in IRACING_SOURCES
 
 
+def has_classes(results: dict | list | None) -> bool:
+    """Places, gaps and rating are counted in each class: a multiclass race or an iRacing file."""
+    return isinstance(results, dict) and results.get("classes") is not None
+
+
+UNKNOWN_CLASS = "unknown_class"
+
+
 def is_unrated(row: dict) -> bool:
     """Shown in the results, but gives no rating, SR, medals or fan votes."""
     return row.get("status") == "missing" or bool(row.get("unrated_reason"))
@@ -156,9 +164,13 @@ def result_sort_key(row: dict, fallback_index: int) -> tuple:
 
 def recalculate_class_positions(rows: list[dict]) -> list[dict]:
     """Places and gaps counted in each class; the classes keep their order.
-    Cars without a lap come after the finishers, the disqualified after them."""
+    Cars without a lap come after the finishers, the disqualified after them.
+    Cars of no class of the race and the missing have no place."""
     recalculated: list[dict] = []
-    entered = [row for row in rows if row.get("status") != "missing"]
+    entered: list[dict] = []
+    unplaced: list[dict] = []
+    for row in rows:
+        (unplaced if row.get("unrated_reason") == UNKNOWN_CLASS or row.get("status") == "missing" else entered).append(row)
     for class_id in dict.fromkeys(row.get("class_id") for row in entered):
         members = [(index, row) for index, row in enumerate(entered) if row.get("class_id") == class_id]
         members.sort(key=lambda item: (bool(item[1].get("disqualified")), result_sort_key(item[1], item[0])))
@@ -167,7 +179,7 @@ def recalculate_class_positions(rows: list[dict]) -> list[dict]:
         leader_time = leader.get("adjusted_finish_ms", leader.get("finish_ms"))
         for place, (_, row) in enumerate(members, start=1):
             time = row.get("adjusted_finish_ms", row.get("finish_ms"))
-            laps_down = None if time is None else max(0, leader_laps - (row.get("lap_count") or 0))
+            laps_down = None if time is None or leader_time is None else max(0, leader_laps - (row.get("lap_count") or 0))
             recalculated.append(
                 {
                     **row,
@@ -177,11 +189,11 @@ def recalculate_class_positions(rows: list[dict]) -> list[dict]:
                     "gap_ms": max(0, float(time) - float(leader_time)) if laps_down == 0 else None,
                 }
             )
-    return recalculated + [{**row, "position": None} for row in rows if row.get("status") == "missing"]
+    return recalculated + [{**row, "position": None} for row in unplaced]
 
 
-def recalculate_positions(rows: list[dict]) -> list[dict]:
-    if any(is_iracing_row(row) for row in rows):
+def recalculate_positions(rows: list[dict], by_class: bool = False) -> list[dict]:
+    if by_class or any(is_iracing_row(row) for row in rows):
         return recalculate_class_positions(rows)
     indexed_rows = [(index, row) for index, row in enumerate(rows)]
     sorted_rows = sorted(indexed_rows, key=lambda item: result_sort_key(item[1], item[0]))
@@ -529,9 +541,9 @@ def crew_rating_source_rows(results: dict | list | None) -> list[dict]:
     return [row for row in result_rows(results) if is_crew_row(row) and not row.get("unrated_reason") and rating_time_ms(row) is not None]
 
 
-def build_class_rating_changes(build, rows: list[dict], users: dict[int, User], game: str, coefficient: float) -> tuple[list[dict], float, list[dict] | None]:
+def build_class_rating_changes(build, rows: list[dict], users: dict[int, User], game: str, coefficient: float) -> tuple[list[dict], float, list[dict]]:
     """The changes of ``build`` (solo or crew) for each class on its own, and
-    the classes that were rated. Rows of the other games have no class: one group."""
+    the classes that were rated. Rows of a race without classes are one group."""
     changes: list[dict] = []
     classes: list[dict] = []
     first_sof = 0.0
@@ -550,14 +562,14 @@ def build_class_rating_changes(build, rows: list[dict], users: dict[int, User], 
                 "participants": len({change.get("crew_id", change["user_id"]) for change in class_changes}),
             }
         )
-    return changes, first_sof, classes if any(is_iracing_row(row) for row in rows) else None
+    return changes, first_sof, classes
 
 
-def add_class_ratings(results: dict | list | None, classes: list[dict] | None) -> dict | list | None:
-    if classes is None or not isinstance(results, dict):
+def add_class_ratings(results: dict | list | None, classes: list[dict]) -> dict | list | None:
+    if not has_classes(results):
         return results
     rating = {**results["rating"], "classes": classes}
-    if len({row.get("class_id") for row in result_rows(results) if row.get("status") != "missing"}) > 1:
+    if len({row.get("class_id") for row in result_rows(results) if row.get("position") is not None}) > 1:
         rating["sof"] = None
     return {**results, "rating": rating}
 
@@ -887,7 +899,7 @@ def recalculate_results(results: dict | list | None, penalties: list[Penalty]) -
     if isinstance(results, dict) and isinstance(results.get("rows"), list):
         updated = dict(results)
         rows = [apply_to_row(item) if isinstance(item, dict) else item for item in results["rows"]]
-        updated["rows"] = recalculate_positions(rows) if all(isinstance(item, dict) for item in rows) else rows
+        updated["rows"] = recalculate_positions(rows, has_classes(results)) if all(isinstance(item, dict) for item in rows) else rows
         return updated
     return results
 

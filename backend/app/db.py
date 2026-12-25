@@ -549,6 +549,7 @@ async def init_db() -> None:
         await conn.execute(text("ALTER TABLE championships ALTER COLUMN pole_bonus_enabled SET NOT NULL"))
         await conn.execute(text("ALTER TABLE championships ALTER COLUMN is_team_event SET NOT NULL"))
         await conn.execute(text("ALTER TABLE championships ALTER COLUMN is_published SET NOT NULL"))
+        await conn.execute(text("ALTER TABLE races ADD COLUMN IF NOT EXISTS car_classes JSONB NOT NULL DEFAULT '[]'::jsonb"))
         # Crew format (pilots from any teams share a car) for races and championships.
         for table in ("races", "championships"):
             await conn.execute(text(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS is_crew_event BOOLEAN DEFAULT FALSE"))

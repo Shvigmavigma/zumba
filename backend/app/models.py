@@ -535,6 +535,8 @@ class Race(Base):
     track_id: Mapped[str | None] = mapped_column(String(80), index=True)
     mods_pack: Mapped[list[str]] = mapped_column(JSONB, default=list)
     allowed_cars: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    # A multiclass race: [{"name", "cars"}], two or more; empty in the other races.
+    car_classes: Mapped[list[dict]] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
     weather_chances: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text(DEFAULT_WEATHER_CHANCES_SQL))
     track_temperature: Mapped[float | None] = mapped_column(Numeric(5, 1))
     status: Mapped[RaceStatus] = enum_column(RaceStatus)
