@@ -17,7 +17,9 @@ const props = defineProps({
   rows: { type: Array, default: () => [] },
   /** The race's simulator: only the titles won in it are shown. */
   game: { type: String, default: 'ACC' },
-  mode: { type: String, default: 'race' }
+  mode: { type: String, default: 'race' },
+  /** Another class of the same race: the podium is simply there, without the ceremony. */
+  quick: { type: Boolean, default: false }
 })
 const { t } = useI18n()
 const { rankOfRating } = useRanks(() => props.game)
@@ -31,7 +33,7 @@ const CEREMONY_DELAY = [320, 160, 0]
     <li
       v-for="(row, index) in rows"
       :key="row.key"
-      v-reveal="{ delay: CEREMONY_DELAY[index], y: 34, blur: 6 }"
+      v-reveal="quick ? { y: 0, blur: 0, duration: 1 } : { delay: CEREMONY_DELAY[index], y: 34, blur: 6 }"
       class="podium__slot"
       :class="[`is-p${index + 1}`, { 'is-me': row.isMe }]"
     >
@@ -242,13 +244,8 @@ a.step__name:hover {
 }
 
 .step__unrated {
-  color: color-mix(in srgb, var(--bm-amber) 80%, var(--c-text));
+  color: var(--c-text-3);
   font-size: 12px;
-  font-weight: 600;
-}
-
-:root[data-theme='light'] .step__unrated {
-  color: color-mix(in srgb, var(--bm-amber) 45%, var(--c-text));
 }
 
 .step__sub {

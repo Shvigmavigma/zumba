@@ -2889,12 +2889,57 @@ textarea {
   background: color-mix(in srgb, var(--panel-muted) 46%, var(--panel));
 }
 
-.race-classes {
+.race-classes-editor {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--panel) 92%, var(--accent) 8%);
+}
+
+.race-classes-editor .section-header,
+.race-classes-editor .section-header h3,
+.race-classes-editor .error {
   margin: 0;
 }
 
-.race-classes .error {
-  padding: 8px 12px;
+.race-classes-editor .error {
+  padding: 10px 14px;
+}
+
+.race-class-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+  gap: 8px;
+}
+
+.race-classes-editor .race-car-option {
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.race-classes-editor .race-car-option:has(input:checked) {
+  border-color: var(--c-blue-line);
+  background: var(--c-blue-soft);
+}
+
+.race-classes-editor .race-car-option span {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.race-class-cars {
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.race-class-cars .race-car-picker-head {
+  justify-content: flex-start;
+}
+
+.race-class-cars .race-car-picker-head .button {
+  margin-left: auto;
 }
 
 .race-car-picker-head {

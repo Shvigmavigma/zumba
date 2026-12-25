@@ -7,6 +7,8 @@ export default {
       classFirst: 'Сначала выберите класс',
       classHint: 'В этой гонке несколько классов, у каждого свой зачёт.',
       carHint: 'Только машины выбранного класса.',
+      notChosen: 'Машина не выбрана',
+      lead: 'Выберите класс, машину и номер. После отправки вы появитесь в списке участников, а отменить заявку можно здесь же.',
       noClass: 'Без класса',
       staleResults: 'У гонки уже есть результаты. Правка классов их не пересчитает: после сохранения загрузите файл или протокол заново.',
       errors: {
@@ -16,7 +18,7 @@ export default {
         multiclass_duplicate_class: 'Класс {class_name} выбран дважды.',
         multiclass_car_in_two_classes: 'Машина {car} попала сразу в два класса: {classes}. Снимите её здесь или оставьте в одном классе в списках машин игры.'
       },
-      editorClasses: 'Классы',
+      editorClasses: 'Классы и машины',
       editorClassesHint: 'Отметьте несколько, чтобы сделать гонку мультиклассовой: пилот сначала выберет класс, потом машину.'
     }
   },
@@ -27,6 +29,8 @@ export default {
       classFirst: 'Choose a class first',
       classHint: 'This race has several classes, each with its own standings.',
       carHint: 'Only the cars of the chosen class.',
+      notChosen: 'No car chosen',
+      lead: 'Pick a class, a car and a number. Once sent you appear in the entry list, and you can withdraw right here.',
       noClass: 'No class',
       staleResults: 'This race already has results. Changing the classes does not recount them: upload the file or enter the results again after saving.',
       errors: {
@@ -36,7 +40,7 @@ export default {
         multiclass_duplicate_class: 'The class {class_name} is chosen twice.',
         multiclass_car_in_two_classes: 'The car {car} is in two classes: {classes}. Untick it here, or keep it in one class in the car lists of the game.'
       },
-      editorClasses: 'Classes',
+      editorClasses: 'Classes and cars',
       editorClassesHint: 'Tick several to make a multiclass race: the pilot picks a class first, then a car.'
     }
   }

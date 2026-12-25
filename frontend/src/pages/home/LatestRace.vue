@@ -7,6 +7,7 @@ import { ArrowRight, PlayCircle, Timer } from 'lucide-vue-next'
 import { api } from '../../api'
 import EmptyState from '../../ui/EmptyState.vue'
 import UserAvatar from '../../components/UserAvatar.vue'
+import { inRaceOrder } from '../../carClasses'
 import { gameLabel } from '../../i18nLabels'
 import { loadRaceAssets, trackImageFor } from '../../raceDisplay'
 import { bestLapOf, hasClasses, isClassified } from '../race/raceClassification'
@@ -27,7 +28,7 @@ const rows = computed(() => {
 const classWinners = computed(() => {
   const results = race.value?.results
   if (!hasClasses(results) || results.classes.length < 2) return []
-  return results.classes
+  return inRaceOrder(race.value, results.classes)
     .map((item) => ({ row: rows.value.find((row) => row.class_id === item.class_id && isClassified(row)), place: 1, label: item.class_name }))
     .filter((item) => item.row)
 })

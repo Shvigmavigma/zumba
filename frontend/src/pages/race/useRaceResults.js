@@ -4,6 +4,7 @@
 // (raceClassification.js).
 import { computed, watch } from 'vue'
 import { formatPilotNumber, formatRating, pilotFirstName, pilotSurname, ratingForGame, teamShortName } from '../../pilotDisplay'
+import { inRaceOrder } from '../../carClasses'
 import { state } from '../../store'
 import { lapsText } from '../../iracing'
 import { NO_CLASS, accLineHasActivity, classOutcome, classifiedByClass, classifiedRows, hasClasses, isClassified, isIracingFile, isOutsideClasses, lapsAnnulled, qualificationOrder } from './raceClassification'
@@ -61,7 +62,7 @@ export function useRaceResults({ race, participants, penalties, raceAssets, resu
   const resultClasses = computed(() => {
     if (!byClass.value) return []
     const classes = [
-      ...race.value.results.classes.map((item) => ({ id: item.class_id, name: item.class_name, rows: resultRows.value.filter((row) => row.class_id === item.class_id) })),
+      ...inRaceOrder(race.value, race.value.results.classes).map((item) => ({ id: item.class_id, name: item.class_name, rows: resultRows.value.filter((row) => row.class_id === item.class_id) })),
       { id: NO_CLASS, name: t('carField.noClass'), rows: resultRows.value.filter(isOutsideClasses) }
     ]
       .filter((item) => item.rows.length)

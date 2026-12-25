@@ -356,18 +356,34 @@ onMounted(async () => {
         <label v-if="!isAssetRace" class="field"><span>{{ t('fields.allowedCars') }}</span><textarea v-model="carsText" /></label>
       </div>
       <template v-if="isAssetRace && !isLmuRace">
-        <fieldset v-if="takesClasses" class="field race-car-picker race-classes">
-          <legend>{{ t('carField.editorClasses') }}</legend>
-          <p class="muted">{{ t('carField.editorClassesHint') }}</p>
+        <section v-if="takesClasses" class="race-classes-editor">
+          <div class="section-header compact">
+            <div><h3 id="race-classes-title">{{ t('carField.editorClasses') }}</h3><p class="muted">{{ t('carField.editorClassesHint') }}</p></div>
+          </div>
           <p v-if="form.results" class="error">{{ t('carField.staleResults') }}</p>
-          <div class="race-car-grid">
+          <div class="race-class-options" role="group" aria-labelledby="race-classes-title">
             <label v-for="item in classChoices" :key="item.name" class="race-car-option">
               <input type="checkbox" :checked="chosenClasses.includes(item.name)" :disabled="chosenClasses.includes(item.name) ? chosenClasses.length === 1 : chosenClasses.length >= MAX_CLASSES" @change="toggleClass(item)" />
               <span>{{ item.name }}</span>
             </label>
           </div>
-        </fieldset>
-        <div v-for="item in selectedClasses" :key="item.name" class="field race-car-picker is-required">
+          <div v-for="item in selectedClasses" :key="item.name" class="race-class-cars" role="group" :aria-label="`${t('fields.allowedCars')}: ${item.name}`">
+            <div class="race-car-picker-head">
+              <strong>{{ item.name }}</strong>
+              <span class="pill">{{ t('raceAssets.selectedCars', { count: pickedCars(item).length, total: item.cars.length }) }}</span>
+              <button class="button small" type="button" :disabled="!item.cars.length" @click="setClassCars(item, pickedCars(item).length < item.cars.length)">
+                {{ pickedCars(item).length === item.cars.length ? t('common.clear') : t('raceAssets.selectAll') }}
+              </button>
+            </div>
+            <div class="race-class-options">
+              <label v-for="car in item.cars" :key="car" class="race-car-option">
+                <input v-model="form.allowed_cars" type="checkbox" :value="car" />
+                <span>{{ car }}</span>
+              </label>
+            </div>
+          </div>
+        </section>
+        <div v-for="item in takesClasses ? [] : selectedClasses" :key="item.name" class="field race-car-picker is-required">
           <span>{{ t('fields.allowedCars') }}: {{ item.name }}</span>
           <div class="race-car-picker-head">
             <button class="button small" type="button" :disabled="!item.cars.length" @click="setClassCars(item, pickedCars(item).length < item.cars.length)">

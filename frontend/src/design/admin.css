@@ -18,6 +18,11 @@
   padding-inline: 12px;
 }
 
+.adm .ui-select {
+  padding-right: 34px;
+  background-position-x: right 12px;
+}
+
 .adm .country-combobox .country-combobox-trigger {
   height: 40px;
   border-color: var(--c-line-strong);

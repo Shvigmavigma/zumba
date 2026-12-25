@@ -16,6 +16,13 @@ export function raceClassNames(race) {
   return race?.car_classes?.length ? race.car_classes.map((item) => item.name) : [race?.car_class].filter(Boolean)
 }
 
+/** Classes of a results file, [{ class_name }], in the order the race lists them; the others keep theirs at the end. */
+export function inRaceOrder(race, classes) {
+  const names = raceClassNames(race)
+  const place = (item) => (names.includes(item.class_name) ? names.indexOf(item.class_name) : names.length)
+  return [...classes].sort((left, right) => place(left) - place(right))
+}
+
 export function raceClassLabel(race) {
   return raceClassNames(race).join(' / ')
 }
