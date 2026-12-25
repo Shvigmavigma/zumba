@@ -7,6 +7,8 @@ export default {
       classFirst: 'Сначала выберите класс',
       classHint: 'В этой гонке несколько классов, у каждого свой зачёт.',
       carHint: 'Только машины выбранного класса.',
+      noClass: 'Без класса',
+      sharedCars: 'Эти машины стоят сразу в нескольких классах: {cars}. Снимите их здесь или оставьте каждую в одном классе в списках машин игры.',
       editorClasses: 'Классы',
       editorClassesHint: 'Отметьте несколько, чтобы сделать гонку мультиклассовой: пилот сначала выберет класс, потом машину.'
     }
@@ -18,6 +20,8 @@ export default {
       classFirst: 'Choose a class first',
       classHint: 'This race has several classes, each with its own standings.',
       carHint: 'Only the cars of the chosen class.',
+      noClass: 'No class',
+      sharedCars: 'These cars are in several classes: {cars}. Untick them here, or keep each in one class in the car lists of the game.',
       editorClasses: 'Classes',
       editorClassesHint: 'Tick several to make a multiclass race: the pilot picks a class first, then a car.'
     }

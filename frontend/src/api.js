@@ -95,6 +95,8 @@ function apiErrorMessage(message, code, params) {
   }
   const missingMods = text.match(/^Set the mod folder for these cars: (.+)$/)
   if (missingMods) return translate('crews.errors.acMissingMods', { cars: missingMods[1] })
+  const sharedCars = text.match(/^Cars are in several classes: (.+)$/)
+  if (sharedCars) return translate('carField.sharedCars', { cars: sharedCars[1] })
   if (text === 'There are no participants to export') return translate('crews.errors.acNoParticipants')
   const crewKey = crewErrorKey(text)
   if (crewKey) return translate(crewKey)

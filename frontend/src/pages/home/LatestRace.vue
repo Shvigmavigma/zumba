@@ -9,7 +9,7 @@ import EmptyState from '../../ui/EmptyState.vue'
 import UserAvatar from '../../components/UserAvatar.vue'
 import { gameLabel } from '../../i18nLabels'
 import { loadRaceAssets, trackImageFor } from '../../raceDisplay'
-import { bestLapOf, iracingOutcome, isIracingFile } from '../race/raceClassification'
+import { NO_CLASS, bestLapOf, carClassResults, hasFinished, iracingOutcome, isIracingFile } from '../race/raceClassification'
 import { formatShortDate } from '../../timezone'
 
 const { t } = useI18n()
@@ -23,8 +23,15 @@ const rows = computed(() => {
   return list.filter((row) => row && row.status !== 'missing' && Number.isFinite(Number(row.position)))
     .sort((a, b) => Number(a.position) - Number(b.position))
 })
-/** Multiclass iRacing: the winner of every class instead of the first three. */
+/** Multiclass iRacing and Assetto Corsa: the winner of every class instead of the first three. */
 const classWinners = computed(() => {
+  const split = carClassResults(race.value)
+  if (split?.classes.length > 1) {
+    return split.classes
+      .filter((item) => item.class_id !== NO_CLASS)
+      .map((item) => ({ row: split.rows.find((row) => row.class_id === item.class_id && hasFinished(row)), place: 1, label: item.class_name }))
+      .filter((item) => item.row)
+  }
   const results = race.value?.results
   if (!isIracingFile(results) || !(results.classes?.length > 1)) return []
   return results.classes

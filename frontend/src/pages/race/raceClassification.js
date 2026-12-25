@@ -1,6 +1,7 @@
 // Which stored result rows make the classification the race page shows.
 // Pilots staff took out of the rating (exclude_from_rer) drive the race but
 // are not classified: their rows are left out and everybody behind moves up.
+import { classOfCar } from '../../carClasses.js'
 import { validTimeMs } from './raceTime.js'
 
 /**
@@ -66,6 +67,47 @@ export function classifiedByClass(rows, participants = []) {
       return { ...place, laps_down: lapsDown, gap_ms: lapsDown > 0 ? null : Math.max(0, row.adjusted_finish_ms - leader.adjusted_finish_ms) }
     })
   })
+}
+
+/** The class id of cars that belong to no class of the race: guests, entries whose car left the list. */
+export const NO_CLASS = -1
+
+/**
+ * The results of a multiclass Assetto Corsa race, split by class. The server keeps
+ * one overall order there: the class comes from the car, and places and gaps are
+ * counted anew within it. Null for any other race.
+ * @param {object | null | undefined} race
+ * @param {object[]} [participants]
+ * @returns {{ rows: object[], classes: Array<{ class_id: number, class_name: string }> } | null}
+ */
+export function carClassResults(race, participants = []) {
+  const classes = race?.car_classes || []
+  if (race?.game !== 'AC' || classes.length < 2) return null
+  const stored = Array.isArray(race.results) ? race.results : race.results?.rows || []
+  const rows = stored.map((row) => {
+    // The server file names a crew's car by its mod folder, so the entry says which car it is.
+    const car = race.crew_entries?.find((crew) => crew.id === row.crew_id)?.car_model || row.car_model
+    const index = classes.findIndex((item) => item.name === classOfCar(classes, car))
+    return { ...row, class_id: index < 0 ? NO_CLASS : index }
+  })
+  const groups = [...classes.map((item, index) => ({ class_id: index, class_name: item.name })), { class_id: NO_CLASS, class_name: '' }]
+  return {
+    rows: groups.flatMap((group) => {
+      const shown = classifiedRows(rows.filter((row) => row.class_id === group.class_id), participants)
+      const time = (row) => finiteOrNull(row.adjusted_finish_ms ?? row.finish_ms)
+      const leader = shown[0]
+      return shown.map((row) => ({
+        ...row,
+        gap_ms: time(row) !== null && time(leader) !== null && (row.lap_count || 0) === (leader.lap_count || 0) ? Math.max(0, time(row) - time(leader)) : null
+      }))
+    }),
+    classes: groups.filter((group) => rows.some((row) => row.class_id === group.class_id))
+  }
+}
+
+/** A car of an AC race with a result: not disqualified and with a race time. Laps may be left out in results entered by hand. */
+export function hasFinished(row) {
+  return !row?.disqualified && validTimeMs(row?.adjusted_finish_ms ?? row?.finish_ms) !== null
 }
 
 /** How a car of an iRacing file ended: 'classified', 'dq', 'noLaps' or 'missing'. */

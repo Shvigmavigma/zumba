@@ -6,7 +6,7 @@ import { computed, watch } from 'vue'
 import { formatPilotNumber, formatRating, pilotFirstName, pilotSurname, ratingForGame, teamShortName } from '../../pilotDisplay'
 import { state } from '../../store'
 import { lapsText } from '../../iracing'
-import { accLineHasActivity, classifiedByClass, classifiedRows, iracingOutcome, isIracingFile, lapsAnnulled, qualificationOrder } from './raceClassification'
+import { NO_CLASS, accLineHasActivity, carClassResults, classifiedByClass, classifiedRows, hasFinished, iracingOutcome, isIracingFile, lapsAnnulled, qualificationOrder } from './raceClassification'
 import {
   accDriverName,
   accLineDriver,
@@ -53,13 +53,16 @@ export function useRaceResults({ race, participants, penalties, raceAssets, resu
   })
 
   const isIracing = computed(() => isIracingFile(race.value?.results))
-  const resultRows = computed(() => (isIracing.value ? classifiedByClass : classifiedRows)(storedRows.value, participants.value))
+  /** A multiclass Assetto Corsa race, split by class on the site; null for the others. */
+  const carClasses = computed(() => carClassResults(race.value, participants.value))
+  const resultRows = computed(() => carClasses.value?.rows || (isIracing.value ? classifiedByClass : classifiedRows)(storedRows.value, participants.value))
+  const isClassified = (row) => (isIracing.value ? iracingOutcome(row) === 'classified' : hasFinished(row))
 
   /** The classes of a multiclass race, each with its cars and strength of field; empty when there is one. */
   const resultClasses = computed(() => {
-    if (!isIracing.value) return []
-    const classes = (race.value.results.classes || [])
-      .map((item) => ({ id: item.class_id, name: item.class_name, rows: resultRows.value.filter((row) => row.class_id === item.class_id) }))
+    const listed = carClasses.value?.classes || (isIracing.value && race.value.results.classes) || []
+    const classes = listed
+      .map((item) => ({ id: item.class_id, name: item.class_name || t('carField.noClass'), rows: resultRows.value.filter((row) => row.class_id === item.class_id) }))
       .filter((item) => item.rows.length)
     return classes.length > 1 ? classes : []
   })
@@ -343,10 +346,12 @@ export function useRaceResults({ race, participants, penalties, raceAssets, resu
   }
 
   /**
-   * What differs in a row of an iRacing file: a car that did not finish on the
+   * What differs in a row of a multiclass race of Assetto Corsa (no podium without a
+   * finish) and in a row of an iRacing file: a car that did not finish on the
    * leader's lap shows laps instead of a time, and the car stands by the name.
    */
-  function iracingView(row) {
+  function classView(row) {
+    if (carClasses.value) return { offPodium: row.class_id === NO_CLASS || (resultsTab.value !== 'qualification' && !hasFinished(row)) }
     if (!isIracing.value) return {}
     const outcome = iracingOutcome(row)
     const view = { carNote: row.car_model || '', unrated: unratedLabel(row), isGuest: !isCrewRow(row) && !resultPilotId(row), hasStints: isCrewRow(row) && outcome !== 'missing' }
@@ -406,7 +411,7 @@ export function useRaceResults({ race, participants, penalties, raceAssets, resu
       isMe: Boolean(state.user) && (Number(row.user_id) === Number(state.user.id) || (isCrewRow(row) && row.drivers?.some((driver) => Number(driver.user_id) === Number(state.user.id)))),
       isCrew: isCrewRow(row),
       drivers: isCrewRow(row) ? crewDrivers(row) : [],
-      ...iracingView(row)
+      ...classView(row)
     }
   }
 
@@ -437,7 +442,7 @@ export function useRaceResults({ race, participants, penalties, raceAssets, resu
       winner: isIracing.value && iracingOutcome(first) !== 'classified' ? null : winnerOf(first),
       /** The winner of every class of a multiclass race. */
       winners: resultClasses.value
-        .filter((item) => iracingOutcome(item.rows[0]) === 'classified')
+        .filter((item) => item.id !== NO_CLASS && isClassified(item.rows[0]))
         .map((item) => ({ className: item.name, ...winnerOf(item.rows[0]) })),
       fastest: fastestRow ? { name: resultPilotName(fastestRow), time: formatDuration(fastestMs), pilotId: resultPilotId(fastestRow) } : null,
       finishers: rows.filter((row) => (isIracing.value ? iracingOutcome(row) === 'classified' : !resultIsDidNotFinish(row, resultFinishMs(row)))).length

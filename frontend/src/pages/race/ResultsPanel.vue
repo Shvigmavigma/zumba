@@ -131,6 +131,8 @@ const emptyTitle = computed(() => (props.status === 'finished' ? t('raceDetails.
   justify-content: space-between;
   gap: 10px 16px;
   font-size: 13px;
+  /* Many classes scroll inside their switch instead of stretching the card. */
+  min-width: 0;
 }
 
 .results__classes > * {
