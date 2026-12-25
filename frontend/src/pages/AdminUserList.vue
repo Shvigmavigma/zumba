@@ -16,6 +16,7 @@ import FilePicker from '../components/admin/FilePicker.vue'
 import ImageSlot from '../components/admin/ImageSlot.vue'
 import PilotCard from '../components/admin/PilotCard.vue'
 import PilotTable from '../components/admin/PilotTable.vue'
+import RateLimitsEditor from '../components/admin/RateLimitsEditor.vue'
 import SaveActions from '../components/admin/SaveActions.vue'
 import AdminNav from '../components/AdminNav.vue'
 import AuditLogPanel from '../components/AuditLogPanel.vue'
@@ -2177,6 +2178,7 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
               </div>
               <template #actions><SaveActions :saving="systemSettingsSaving" :saved="systemSettingsSaved" /></template>
             </AdminBlock>
+            <RateLimitsEditor :collapsed="isAdminZoneCollapsed('rate-limits')" @toggle="toggleAdminZone('rate-limits')" />
             <AdminBlock tag="form" :title="t('adminUsers.twitchFallbackTitle')" :hint="t('adminUsers.twitchFallbackHint')" :collapsed="isAdminZoneCollapsed('twitch')" @toggle="toggleAdminZone('twitch')" @submit="saveTwitchConfig">
               <div class="adm-fields adm-fields--fill">
                 <label class="adm-field"><span>{{ t('adminUsers.twitchFallbackUrl') }}</span><input v-model="twitchConfig.fallback_video_url" class="ui-input" type="text" placeholder="https://www.twitch.tv/videos/1234567890" /></label>

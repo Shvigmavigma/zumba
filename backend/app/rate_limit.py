@@ -1,3 +1,5 @@
+import json
+import re
 from threading import Lock
 from time import time
 
@@ -85,7 +87,17 @@ DEFAULT_REQUESTS_PER_USER_PER_MINUTE = 1200
 DEFAULT_REQUESTS_PER_IP_PER_MINUTE = 1200
 RUNTIME_LIMIT_REDIS_KEY = "bmrl:settings:requests_per_user_per_minute"
 RUNTIME_IP_LIMIT_REDIS_KEY = "bmrl:settings:requests_per_ip_per_minute"
+RUNTIME_ROUTE_LIMITS_REDIS_KEY = "bmrl:settings:route_limits"
 RATE_LIMIT_WINDOW_SECONDS = 60
+ROUTE_LIMIT_PATTERN = re.compile(r"([1-9]\d{0,3}|10000)/(minute|hour|day)")
+AVATAR_LIMIT_ID = "avatar.daily"
+# The editor of the limits keeps its own: a mistake there must stay fixable.
+FIXED_ROUTE_LIMITS = {"app_settings.get_rate_limits", "app_settings.update_rate_limits"}
+# Every limit written in the code, by id: "<router>.<handler>" -> "3/minute".
+ROUTE_LIMIT_DEFAULTS: dict[str, str] = {AVATAR_LIMIT_ID: "3/day"}
+_route_limits: dict[str, str] = {}
+_route_limits_raw: str | None = None
+_shared_limits_missing = False
 _requests_per_user_per_minute = DEFAULT_REQUESTS_PER_USER_PER_MINUTE
 _requests_per_ip_per_minute = DEFAULT_REQUESTS_PER_IP_PER_MINUTE
 _runtime_limit_store: Redis | None = None
@@ -136,6 +148,38 @@ def set_request_limits(user_value: int, ip_value: int | None = None) -> tuple[in
     return _requests_per_user_per_minute, _requests_per_ip_per_minute
 
 
+def clean_route_limits(value: object) -> dict[str, str]:
+    """Keep the known, well-formed limits that differ from the code."""
+    if not isinstance(value, dict):
+        return {}
+    return {
+        key: limit
+        for key, limit in value.items()
+        if key in ROUTE_LIMIT_DEFAULTS
+        and isinstance(limit, str)
+        and ROUTE_LIMIT_PATTERN.fullmatch(limit)
+        and (key != AVATAR_LIMIT_ID or limit.endswith("/day"))
+        and limit != ROUTE_LIMIT_DEFAULTS[key]
+    }
+
+
+def set_route_limits(value: object) -> dict[str, str]:
+    global _route_limits, _route_limits_raw
+    _route_limits = clean_route_limits(value)
+    _route_limits_raw = json.dumps(_route_limits, sort_keys=True)
+    store = _get_runtime_limit_store()
+    if store is not None:
+        try:
+            store.set(RUNTIME_ROUTE_LIMITS_REDIS_KEY, _route_limits_raw)
+        except Exception:
+            pass
+    return _route_limits
+
+
+def route_limit(limit_id: str) -> str:
+    return _route_limits.get(limit_id, ROUTE_LIMIT_DEFAULTS[limit_id])
+
+
 def set_requests_per_user_per_minute(value: int) -> int:
     """Backward-compatible setter for the user limit."""
     set_request_limits(value, _requests_per_ip_per_minute)
@@ -154,17 +198,29 @@ def set_rate_limit_per_minute(value: int) -> int:
 
 
 def configured_request_limits() -> tuple[int, int]:
-    user_value = _requests_per_user_per_minute
-    ip_value = _requests_per_ip_per_minute
+    """Read the shared limits, the route ones included, once per request.
+
+    Each worker remembers what it read, for the time Redis is unreachable.
+    """
+    global _requests_per_user_per_minute, _requests_per_ip_per_minute, _route_limits, _route_limits_raw, _shared_limits_missing
     store = _get_runtime_limit_store()
     if store is not None:
         try:
-            values = store.mget([RUNTIME_LIMIT_REDIS_KEY, RUNTIME_IP_LIMIT_REDIS_KEY])
-            user_value = _clamp_limit(values[0] or user_value)
-            ip_value = _clamp_limit(values[1] or ip_value)
+            values = store.mget([RUNTIME_LIMIT_REDIS_KEY, RUNTIME_IP_LIMIT_REDIS_KEY, RUNTIME_ROUTE_LIMITS_REDIS_KEY])
+            _shared_limits_missing = None in values
+            _requests_per_user_per_minute = _clamp_limit(values[0] or _requests_per_user_per_minute)
+            _requests_per_ip_per_minute = _clamp_limit(values[1] or _requests_per_ip_per_minute)
+            if values[2] is not None and values[2] != _route_limits_raw:
+                _route_limits = clean_route_limits(json.loads(values[2]))
+                _route_limits_raw = values[2]
         except Exception:
             pass
-    return user_value, ip_value
+    return _requests_per_user_per_minute, _requests_per_ip_per_minute
+
+
+def shared_limits_missing() -> bool:
+    """Whether the last read found that Redis had lost the saved limits."""
+    return _shared_limits_missing
 
 
 def configured_application_limit() -> str:
@@ -202,9 +258,8 @@ def _consume_limit(scope: str, identifier: str, limit: int) -> bool:
 def check_dynamic_rate_limit(request: Request) -> tuple[str, int] | None:
     """Apply the runtime user and IP limits to API requests.
 
-    Static per-route SlowAPI limits remain a second safety layer; these limits
-    are the values configurable from the admin panel and are shared through
-    Redis between workers.
+    Per-route SlowAPI limits remain a second safety layer. Both kinds are
+    configurable from the admin panel and shared through Redis between workers.
     """
     if request.method.upper() == "OPTIONS":
         return None
@@ -225,7 +280,21 @@ def check_dynamic_rate_limit(request: Request) -> tuple[str, int] | None:
     return None
 
 
-limiter = Limiter(
+class RuntimeLimiter(Limiter):
+    """`@limiter.limit("3/minute")` sets the default; the admin panel can change it."""
+
+    def limit(self, limit_value: str, **options):
+        def decorator(func):
+            limit_id = f"{func.__module__.rsplit('.', 1)[-1]}.{func.__name__}"
+            if limit_id in FIXED_ROUTE_LIMITS:
+                return super(RuntimeLimiter, self).limit(limit_value, **options)(func)
+            ROUTE_LIMIT_DEFAULTS[limit_id] = limit_value
+            return super(RuntimeLimiter, self).limit(lambda: route_limit(limit_id), **options)(func)
+
+        return decorator
+
+
+limiter = RuntimeLimiter(
     key_func=request_limit_key,
     # Runtime user/IP limits are enforced by check_dynamic_rate_limit. Keeping
     # them out of SlowAPI avoids a duplicate user counter and allows the IP key

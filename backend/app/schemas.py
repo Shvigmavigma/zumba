@@ -1587,6 +1587,19 @@ class SystemSettingsUpdate(BaseModel):
     show_setups_section: bool = True
 
 
+class RateLimitRead(BaseModel):
+    id: str
+    limit: str
+    default: str
+    route: str = ""
+
+
+class RateLimitsUpdate(BaseModel):
+    """Only the changed limits; one equal to its default drops the override."""
+
+    limits: dict[str, str] = Field(max_length=500)
+
+
 WinterPalette = Literal["blue", "red", "xmas"]
 
 

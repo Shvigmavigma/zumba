@@ -8,14 +8,15 @@ from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
+from fastapi.routing import APIRoute
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.db import get_session
 from app.deps import require_admin, require_news_editor
 from app.models import AppSetting, User
-from app.rate_limit import limiter, set_request_limits
-from app.schemas import BrandingSettingsRead, BrandingSettingsUpdate, DonationSettingsRead, DonationSettingsUpdate, LicenseSettingsRead, LicenseSettingsUpdate, NewsSettingsRead, NewsSettingsUpdate, SeasonSettingsRead, SeasonSettingsUpdate, SystemSettingsRead, SystemSettingsUpdate, WeatherSettingsRead
+from app.rate_limit import ROUTE_LIMIT_DEFAULTS, clean_route_limits, limiter, set_request_limits, set_route_limits
+from app.schemas import BrandingSettingsRead, BrandingSettingsUpdate, DonationSettingsRead, DonationSettingsUpdate, LicenseSettingsRead, LicenseSettingsUpdate, NewsSettingsRead, NewsSettingsUpdate, RateLimitRead, RateLimitsUpdate, SeasonSettingsRead, SeasonSettingsUpdate, SystemSettingsRead, SystemSettingsUpdate, WeatherSettingsRead
 from app.services import DEFAULT_RATING_CHANGE_COEFFICIENT, recalculate_all_ratings
 
 
@@ -29,6 +30,7 @@ SYSTEM_SETTINGS_KEY = "system_settings"
 NEWS_SETTINGS_KEY = "news_settings"
 WEATHER_SETTINGS_KEY = "weather_settings"
 SEASON_SETTINGS_KEY = "season_settings"
+ROUTE_LIMITS_KEY = "route_limits"
 LOGO_UPLOAD_DIR = Path(settings.upload_dir) / "logos"
 BRANDING_DIR = Path(settings.branding_dir)
 BRANDING_METADATA_FILE = BRANDING_DIR / "site.env"
@@ -299,6 +301,8 @@ async def load_runtime_settings(session: AsyncSession) -> SystemSettingsRead:
         setting.value = normalized_value
         await session.commit()
     set_request_limits(value.requests_per_user_per_minute, value.requests_per_ip_per_minute)
+    route_limits = await session.get(AppSetting, ROUTE_LIMITS_KEY)
+    set_route_limits(route_limits.value if route_limits is not None else None)
     return value
 
 
@@ -542,6 +546,46 @@ def season_settings_from_value(value: dict | None) -> SeasonSettingsRead:
     winter = raw.strip().lower() in {"1", "true", "yes", "on"} if isinstance(raw, str) else bool(raw)
     palette = value.get("winter_palette")
     return SeasonSettingsRead(winter_mode=winter, winter_palette=palette if palette in WINTER_PALETTES else "blue")
+
+
+def rate_limits_list(request: Request, overrides: dict[str, str]) -> list[RateLimitRead]:
+    routes = {
+        f"{route.endpoint.__module__.rsplit('.', 1)[-1]}.{route.endpoint.__name__}": f"{' '.join(sorted(route.methods))} {route.path}"
+        for route in request.app.routes
+        if isinstance(route, APIRoute)
+    }
+    return [
+        RateLimitRead(id=key, limit=overrides.get(key, default), default=default, route=routes.get(key, ""))
+        for key, default in ROUTE_LIMIT_DEFAULTS.items()
+    ]
+
+
+@router.get("/rate-limits", response_model=list[RateLimitRead])
+@limiter.limit("600/minute")
+async def get_rate_limits(request: Request, _: User = Depends(require_admin), session: AsyncSession = Depends(get_session)):
+    setting = await session.get(AppSetting, ROUTE_LIMITS_KEY)
+    return rate_limits_list(request, clean_route_limits(setting.value if setting is not None else None))
+
+
+@router.patch("/rate-limits", response_model=list[RateLimitRead])
+@limiter.limit("20/minute")
+async def update_rate_limits(
+    payload: RateLimitsUpdate,
+    request: Request,
+    _: User = Depends(require_admin),
+    session: AsyncSession = Depends(get_session),
+):
+    changed = {key: limit for key, limit in payload.limits.items() if ROUTE_LIMIT_DEFAULTS.get(key) != limit}
+    if clean_route_limits(changed) != changed:
+        raise HTTPException(status_code=422, detail="Unknown or invalid rate limit")
+    setting = await session.get(AppSetting, ROUTE_LIMITS_KEY, with_for_update=True)
+    overrides = clean_route_limits({**clean_route_limits(setting.value if setting is not None else None), **payload.limits})
+    if setting is None:
+        session.add(AppSetting(key=ROUTE_LIMITS_KEY, value=overrides))
+    else:
+        setting.value = overrides
+    await session.commit()
+    return rate_limits_list(request, set_route_limits(overrides))
 
 
 # The seasonal dress is its own setting, not part of the system settings:

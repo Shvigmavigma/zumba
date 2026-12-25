@@ -5,9 +5,9 @@ from uuid import uuid4
 from fastapi import HTTPException, UploadFile
 
 from app.config import get_settings
+from app.rate_limit import AVATAR_LIMIT_ID, route_limit
 
 
-AVATAR_DAILY_LIMIT = 3
 ALLOWED_IMAGE_TYPES = {
     "image/gif": ".gif",
     "image/jpeg": ".jpg",
@@ -46,8 +46,9 @@ def ensure_avatar_upload_allowed(entity) -> None:
     if not same_utc_day(getattr(entity, "avatar_upload_window_start", None), now):
         entity.avatar_upload_count = 0
         entity.avatar_upload_window_start = now
-    if int(getattr(entity, "avatar_upload_count", 0) or 0) >= AVATAR_DAILY_LIMIT:
-        raise HTTPException(status_code=429, detail="Avatar can be changed only 3 times per day")
+    daily_limit = int(route_limit(AVATAR_LIMIT_ID).split("/")[0])
+    if int(getattr(entity, "avatar_upload_count", 0) or 0) >= daily_limit:
+        raise HTTPException(status_code=429, detail=f"Avatar can be changed only {daily_limit} times per day")
 
 
 def mark_avatar_uploaded(entity) -> None:

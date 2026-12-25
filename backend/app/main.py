@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from contextlib import asynccontextmanager, suppress
 from datetime import timedelta
 from pathlib import Path
@@ -16,7 +17,7 @@ from app.models import ModerationHistory, utc_now
 from app.errors import CodedError, coded_error_response
 from app.notifications import purge_expired_notifications
 from app.privacy import MODERATION_HISTORY_RETENTION_DAYS
-from app.rate_limit import check_dynamic_rate_limit, limiter
+from app.rate_limit import check_dynamic_rate_limit, limiter, shared_limits_missing
 from sqlalchemy import delete
 from app.audit import actor_from_request, request_audit_details, write_audit_log_with_details
 from app.routers import app_settings, appeals, audit, auth, banners, championships, competitions, crews, dashboard, hall_of_fame, iracing, news, notifications, penalties, race_assets, races, setups, teams, twitch, users
@@ -24,6 +25,7 @@ from app.seed import seed_defaults
 from app.routers import live_timing
 
 
+logger = logging.getLogger(__name__)
 settings = get_settings()
 Path(settings.upload_dir).mkdir(parents=True, exist_ok=True)
 
@@ -87,6 +89,12 @@ async def audit_changes(request, call_next):
 @app.middleware("http")
 async def runtime_rate_limits(request, call_next):
     violation = check_dynamic_rate_limit(request)
+    if shared_limits_missing():
+        try:
+            async with SessionLocal() as session:
+                await app_settings.load_runtime_settings(session)
+        except Exception:
+            logger.exception("Could not restore the rate limits from the database")
     if violation is not None:
         scope, limit = violation
         return ORJSONResponse(

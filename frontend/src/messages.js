@@ -652,9 +652,9 @@ export const messages = {
       open: 'Открыть аватарку',
       empty: 'Аватарка пока не загружена',
       userTitle: 'Аватар профиля',
-      userHint: 'PNG, JPG, WEBP или GIF до 5 МБ. Изменение аватарки доступно не чаще 3 раз в день.',
+      userHint: 'PNG, JPG, WEBP или GIF до 5 МБ. Число смен аватарки в день ограничено.',
       teamTitle: 'Аватар команды',
-      teamHint: 'PNG, JPG, WEBP или GIF до 30 МБ. Изменение аватарки команды доступно не чаще 3 раз в день.',
+      teamHint: 'PNG, JPG, WEBP или GIF до 30 МБ. Число смен аватарки команды в день ограничено.',
       backgroundColor: 'Цвет фона аватарки'
     },
     pagination: {
@@ -2092,9 +2092,9 @@ export const messages = {
       open: 'Open avatar',
       empty: 'No avatar uploaded yet',
       userTitle: 'Profile avatar',
-      userHint: 'PNG, JPG, WEBP or GIF up to 5 MB. Avatar changes are limited to 3 times per day.',
+      userHint: 'PNG, JPG, WEBP or GIF up to 5 MB. The number of avatar changes per day is limited.',
       teamTitle: 'Team avatar',
-      teamHint: 'PNG, JPG, WEBP or GIF up to 30 MB. Team avatar changes are limited to 3 times per day.',
+      teamHint: 'PNG, JPG, WEBP or GIF up to 30 MB. The number of team avatar changes per day is limited.',
       backgroundColor: 'Avatar background color'
     },
     pagination: {

@@ -19,7 +19,7 @@ const ZONES = {
   races: ['<RaceAssetsEditor', '<CarModsEditor', "isAdminZoneCollapsed('fan-vote')"],
   teams: ["isAdminZoneCollapsed('team-limit')", "isAdminZoneCollapsed('legacy-teams')"],
   design: ["isAdminZoneCollapsed('logos')", "isAdminZoneCollapsed('browser-branding')", "isAdminZoneCollapsed('avatar')", "isAdminZoneCollapsed('weather')", "isAdminZoneCollapsed('season')"],
-  system: ["isAdminZoneCollapsed('system')", "isAdminZoneCollapsed('twitch')", "isAdminZoneCollapsed('donations')", '<AuditLogPanel', "isAdminZoneCollapsed('danger')"]
+  system: ["isAdminZoneCollapsed('system')", '<RateLimitsEditor', "isAdminZoneCollapsed('twitch')", "isAdminZoneCollapsed('donations')", '<AuditLogPanel', "isAdminZoneCollapsed('danger')"]
 }
 
 test('the admin panel has five sections, pilots first', () => {
