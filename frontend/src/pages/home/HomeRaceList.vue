@@ -58,7 +58,11 @@ let leavingHeight = 0
 const rememberHeight = (el) => { leavingHeight = el.offsetHeight }
 const glideIn = (el) => glideHeight(el, leavingHeight)
 
+// A slow answer to an earlier filter must not replace the current list.
+let requestId = 0
+
 async function load() {
+  const current = ++requestId
   loading.value = true
   error.value = ''
   try {
@@ -71,13 +75,14 @@ async function load() {
     if (myGamesOnly.value && canFilterMyGames.value) params.set('my_games_only', 'true')
     appendRaceTypeFilters(params, typeFilters.value)
     const list = await api(`/races?${params.toString()}`)
+    if (current !== requestId) return
     races.value = isUpcoming.value
       ? [...list].sort((a, b) => new Date(a.datetime_start) - new Date(b.datetime_start))
       : list
   } catch (err) {
-    error.value = err.message
+    if (current === requestId) error.value = err.message
   } finally {
-    loading.value = false
+    if (current === requestId) loading.value = false
   }
 }
 
