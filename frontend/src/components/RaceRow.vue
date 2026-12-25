@@ -5,7 +5,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { ArrowRight, ExternalLink } from 'lucide-vue-next'
-import { raceClassLabel } from '../carClasses'
+import { raceClassNames } from '../carClasses'
 import { gameLabel, isExternalRace, raceOpenHref, statusLabel } from '../i18nLabels'
 import { dominantWeatherKey, fillPercent, isRaceRegistered, raceStatusTone, registeredCount, trackImageFor, weatherImageUrl, weatherLabelKey } from '../raceDisplay'
 import { formatInTimeZone } from '../timezone'
@@ -68,12 +68,12 @@ function open(event) {
         </div>
         <div class="row__meta">
           <span class="row__sub">{{ race.track }} · {{ gameLabel(t, race.game) }}</span>
-          <span v-if="raceClassLabel(race)" class="ui-chip ui-chip--blue row__class" :title="raceClassLabel(race)">{{ raceClassLabel(race) }}</span>
+          <span v-for="name in raceClassNames(race)" :key="name" class="ui-chip ui-chip--blue row__class" :title="name">{{ name }}</span>
         </div>
       </div>
 
       <div class="row__tags">
-        <span v-if="raceClassLabel(race)" class="ui-chip ui-chip--blue" :title="raceClassLabel(race)">{{ raceClassLabel(race) }}</span>
+        <span v-for="name in raceClassNames(race)" :key="name" class="ui-chip ui-chip--blue" :title="name">{{ name }}</span>
         <span v-if="race.is_team_event" class="ui-chip">{{ t('raceFilters.teamShort') }}</span>
         <span v-if="race.is_crew_event" class="ui-chip">{{ t('crews.chip') }}</span>
       </div>
@@ -139,7 +139,7 @@ function open(event) {
    "Конец регистрации 00.00". */
 .row__grid {
   display: grid;
-  grid-template-columns: 64px 132px minmax(0, 1fr) 88px 140px 168px 110px 40px;
+  grid-template-columns: 64px 132px minmax(0, 1fr) 104px 140px 168px 110px 40px;
   align-items: center;
   gap: 18px;
 }
@@ -235,8 +235,9 @@ function open(event) {
 
 .row__meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
   min-width: 0;
 }
 
@@ -251,10 +252,6 @@ function open(event) {
 /* The class moves under the name once its own column is gone. */
 .row__class {
   display: none;
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .row__tags {
@@ -264,9 +261,11 @@ function open(event) {
   min-width: 0;
 }
 
+/* Not flex: a name longer than the column ends with an ellipsis. */
 .row__tags .ui-chip {
-  max-width: 100%;
+  display: block;
   overflow: hidden;
+  line-height: 24px;
   text-overflow: ellipsis;
 }
 
