@@ -114,6 +114,12 @@ class RaceImport:
     def account(self, driver: dict) -> User | None:
         return self.linked.get(driver["cust_id"]) or self.accounts.get(driver["cust_id"])
 
+    def standing(self, driver: dict) -> dict:
+        """The driver's iRating and licence for the row of an account. Not of
+        another ID (race_only) and not of a person the site does not know."""
+        known = driver["standing"] and self.account(driver) and driver["cust_id"] not in self.race_only
+        return {"iracing": driver["standing"]} if known else {}
+
     def solo_driver(self, car: dict) -> dict:
         return max(car["drivers"], key=lambda driver: driver["laps"])
 
@@ -322,6 +328,7 @@ def crew_drivers(plan: RaceImport, car: dict) -> list[dict]:
         user = plan.account(driver)
         entry = driver_entry(user, None if user else driver["name"], driver["laps"], best_lap_ms=driver["best_lap_ms"])
         entry["qualification_best_lap_ms"] = driver["qualification_best_lap_ms"]
+        entry.update(plan.standing(driver))
         if reason := plan.driver_unrated_reason(car, driver):
             entry["unrated_reason"] = reason
         drivers.append(entry)
@@ -350,7 +357,7 @@ async def build_results(session: AsyncSession, plan: RaceImport) -> dict:
             return {**base, "drivers": crew_drivers(plan, car)}
         driver = plan.solo_driver(car)
         user = plan.account(driver)
-        return pilot_row(user.id) if user is not None else {"user_id": None, "driver_name": driver["name"] or car["name"]}
+        return {**pilot_row(user.id), **plan.standing(driver)} if user is not None else {"user_id": None, "driver_name": driver["name"] or car["name"]}
 
     rows = []
     for car in plan.cars:
@@ -378,7 +385,7 @@ async def build_results(session: AsyncSession, plan: RaceImport) -> dict:
         # The site's own track name: the file's leaves out the layout, and the track records go by it.
         "track": race.track,
         "qualification_enabled": plan.result["has_qualification"],
-        "iracing": {"subsession_id": plan.result["subsession_id"]},
+        "iracing": {key: plan.result[key] for key in ("subsession_id", "license_category")},
         "classes": [{"class_id": item["class_id"], "class_name": item["class_name"]} for item in plan.result["classes"]],
         "rows": rows,
     }

@@ -28,6 +28,11 @@ def row(cust_id: int, laps: int, average: int = 900_000, interval: int = -1, rea
     }
 
 
+def rated(driver: dict, irating: int = -1, level: int = -1, safety: int = -1) -> dict:
+    """The driver with the iRating and the licence of after the race; ``-1`` as iRacing writes no value."""
+    return {**driver, "newi_rating": irating, "new_license_level": level, "new_sub_level": safety}
+
+
 def team(team_id: int, *drivers: dict, **changes) -> dict:
     """A row of a team file: the car's laps are its drivers' unless given."""
     laps = changes.pop("laps", sum(driver["laps_complete"] for driver in drivers))
@@ -37,7 +42,7 @@ def team(team_id: int, *drivers: dict, **changes) -> dict:
     return {**car, "team_id": team_id, **changes, "driver_results": [{**driver, "team_id": team_id} for driver in drivers]}
 
 
-def event(*rows: dict, qualifying: list[dict] | None = None, subsession_id: int = 500, extra_races: int = 0) -> dict:
+def event(*rows: dict, qualifying: list[dict] | None = None, subsession_id: int = 500, extra_races: int = 0, category: str | None = None) -> dict:
     """The rows best first."""
     results = [{**item, "finish_position": index} for index, item in enumerate(rows)]
     sessions = [{"simsession_number": 0, "simsession_name": "RACE", "simsession_type_name": "Race", "results": results}] * (1 + extra_races)
@@ -47,6 +52,7 @@ def event(*rows: dict, qualifying: list[dict] | None = None, subsession_id: int 
         "type": "event_result",
         "data": {
             "subsession_id": subsession_id,
+            "license_category": category,
             "track": {"track_name": "Sebring International Raceway", "config_name": "International"},
             "session_results": sessions,
         },

@@ -24,6 +24,9 @@ MAX_SESSIONS = 50
 MAX_CARS = 500
 MAX_DRIVERS = 2000
 REASON_DISQUALIFIED = "disqualified"
+MAX_IRATING = 100_000
+# Four licence levels each: 1-4 rookie, 5-8 D ... 21-28 pro and pro/world championship.
+LICENSE_CLASSES = "RDCBAPP"
 
 
 def to_ms(value: int | None) -> int | None:
@@ -74,6 +77,27 @@ def car_drivers(row: dict, path: str) -> list[tuple[str, dict]]:
     return items(row, "driver_results", path) if isinstance(row.get("driver_results"), list) else [(path, row)]
 
 
+def driver_standing(driver: dict) -> dict | None:
+    """iRating and licence after the race. For show only: a value that is
+    missing or makes no sense is left out and never refuses the file."""
+
+    def known(key: str, low: int, high: int) -> int | None:
+        value = driver.get(key)
+        return value if isinstance(value, int) and not isinstance(value, bool) and low <= value <= high else None
+
+    irating = known("newi_rating", 1, MAX_IRATING)
+    level = known("new_license_level", 1, 4 * len(LICENSE_CLASSES))
+    safety = known("new_sub_level", 0, 999)
+    licensed = level is not None and safety is not None
+    if irating is None and not licensed:
+        return None
+    return {
+        "irating": irating,
+        "license_class": LICENSE_CLASSES[(level - 1) // 4] if licensed else None,
+        "safety_rating": safety / 100 if licensed else None,
+    }
+
+
 def parse_car(row: dict, path: str) -> dict:
     if row.get("driver_results") == []:
         raise invalid_field(f"{path}.driver_results")
@@ -83,6 +107,7 @@ def parse_car(row: dict, path: str) -> dict:
             "name": words(driver, "display_name"),
             "laps": number(driver, "laps_complete", driver_path, minimum=0, maximum=MAX_LAPS),
             "best_lap_ms": to_ms(number(driver, "best_lap_time", driver_path, required=False)),
+            "standing": driver_standing(driver),
         }
         for driver_path, driver in car_drivers(row, path)
     ]
@@ -240,6 +265,7 @@ def parse_event_result(content: bytes) -> dict:
         "track": words(track, "track_name"),
         "track_config": words(track, "config_name"),
         "start_time": words(data, "start_time"),
+        "license_category": (words(data, "license_category") or "").replace("_", " ") or None,
         "duration_ms": max((car["finish_ms"] or 0 for car in ordered if car["position"] == 1), default=0) or None,
         "has_qualification": has_qualification,
         "classes": [{"class_id": class_id, "class_name": name, "cars": sum(car["class_id"] == class_id for car in ordered)} for class_id, name in classes.items()],
