@@ -25,12 +25,12 @@ const unmatched = computed(() => {
 </script>
 
 <template>
-  <form class="staff-block" @submit.prevent="emit('upload', { qualification: qualificationFile, race: raceFile })">
+  <form v-flow class="staff-block" @submit.prevent="emit('upload', { qualification: qualificationFile, race: raceFile })">
     <div class="staff-block__head">
       <strong><FileJson :size="15" /> {{ t('crews.results.acsmTitle') }}</strong>
       <span>{{ t(race.is_team_event ? 'racePage.staff.acsm.teamHint' : 'racePage.staff.acsm.hint') }}</span>
     </div>
-    <div class="results-form__files">
+    <div v-flow class="results-form__files">
       <label v-if="race.has_qualification" class="results-form__file">
         <span class="ui-label">{{ t('raceDetails.qualificationResultsJson') }} · {{ t('crews.results.optional') }}</span>
         <input class="staff-file" type="file" accept=".json,application/json" @change="qualificationFile = $event.target.files?.[0] || null" />

@@ -58,39 +58,88 @@ export const vReveal = {
 
 const VISUALLY_HIDDEN = 'position:absolute;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);width:1px;height:1px;white-space:nowrap;'
 
+/** Where each letter stands in the plain text: its line and the room it takes, kerning included. */
+function measureChars(el) {
+  const node = el.firstChild
+  if (el.childNodes.length !== 1 || node.nodeType !== Node.TEXT_NODE) return null
+  // The page may be entering scaled.
+  const scale = el.getBoundingClientRect().width / el.offsetWidth || 1
+  const range = document.createRange()
+  const spots = []
+  let at = 0
+  for (const letter of node.data) {
+    range.setStart(node, at)
+    range.setEnd(node, at += letter.length)
+    const { left, right, top, height } = range.getBoundingClientRect()
+    const last = spots[spots.length - 1]
+    // The next letter's start, not this one's end, tells the room it takes.
+    if (last?.letter.trim() && letter.trim() && Math.abs(last.top - top) < height / 2) last.width = (left - last.left) / scale
+    spots.push({ letter, left, top, height, width: (right - left) / scale })
+  }
+  return spots
+}
+
 /** Splits an element's text into per-letter spans, each word clipped, with a hidden copy for screen readers. */
 function splitChars(el) {
   const text = el.textContent
+  const spots = measureChars(el)
   const fragment = document.createDocumentFragment()
   const chars = []
   const accessible = document.createElement('span')
   accessible.style.cssText = VISUALLY_HIDDEN
   accessible.textContent = text
   fragment.appendChild(accessible)
-  for (const part of text.split(/(\s+)/)) {
-    if (!part) continue
-    if (/^\s+$/.test(part)) {
-      fragment.appendChild(document.createTextNode(part))
+  // The lines break where the plain text breaks them, so nothing moves when it comes back.
+  let line = document.createElement('span')
+  const startLine = () => {
+    line = document.createElement('span')
+    line.style.cssText = 'display:block;white-space:nowrap;'
+    line.setAttribute('aria-hidden', 'true')
+    fragment.appendChild(line)
+  }
+  startLine()
+  let word = null
+  let top = null
+  let index = 0
+  for (const letter of text) {
+    const spot = spots?.[index++]
+    if (!letter.trim()) {
+      word = null
+      line.appendChild(document.createTextNode(letter))
       continue
     }
-    const clip = document.createElement('span')
-    clip.style.cssText = 'display:inline-block;overflow:clip;'
-    clip.setAttribute('aria-hidden', 'true')
-    const word = document.createElement('span')
-    word.style.display = 'inline-block'
-    for (const letter of Array.from(part)) {
-      const char = document.createElement('span')
-      char.style.display = 'inline-block'
-      char.textContent = letter
-      word.appendChild(char)
-      chars.push(char)
+    if (spot) {
+      if (top !== null && spot.top - top > spot.height / 2) {
+        startLine()
+        word = null
+      }
+      top = spot.top
     }
-    clip.appendChild(word)
-    fragment.appendChild(clip)
+    if (!word) {
+      const clip = document.createElement('span')
+      clip.style.cssText = 'display:inline-block;overflow:clip;'
+      word = document.createElement('span')
+      word.style.display = 'inline-block'
+      clip.appendChild(word)
+      line.appendChild(clip)
+    }
+    const char = document.createElement('span')
+    char.style.cssText = `display:inline-block;${spot ? `width:${spot.width}px;` : ''}`
+    char.textContent = letter
+    word.appendChild(char)
+    chars.push(char)
   }
   el.textContent = ''
   el.appendChild(fragment)
   return { chars, revert: () => { el.textContent = text } }
+}
+
+/** The heading's own font: letters measured in the fallback one would stand wrong. */
+async function fontReady(el) {
+  const { fontWeight, fontSize, fontFamily } = getComputedStyle(el)
+  const font = `${fontWeight} ${fontSize} ${fontFamily}`
+  if (!document.fonts || document.fonts.check(font, el.textContent)) return
+  await Promise.race([document.fonts.load(font, el.textContent), new Promise((resolve) => setTimeout(resolve, 500))]).catch(() => {})
 }
 
 /**
@@ -102,10 +151,14 @@ export const vSplit = {
   mounted(el, binding) {
     if (prefersReducedMotion() || !el.textContent.trim() || typeof el.animate !== 'function') return
     const options = { delay: 0, stagger: 22, ...(typeof binding.value === 'number' ? { delay: binding.value } : binding.value || {}) }
-    const splitter = splitChars(el)
+    const text = el.textContent
     el.style.visibility = 'hidden'
-    const stop = onceInView(el, () => {
+    const stop = onceInView(el, async () => {
+      await fontReady(el)
       el.style.visibility = ''
+      // Gone, or reworded by Vue, while the font was on its way.
+      if (!el.isConnected || el.textContent !== text) return
+      const splitter = splitChars(el)
       const animations = splitter.chars.map((char, index) => char.animate([
         { transform: 'translateY(110%) rotate(8deg)', opacity: 0 },
         { transform: 'translateY(0%) rotate(0deg)', opacity: 1 }

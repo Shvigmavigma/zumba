@@ -12,6 +12,7 @@ import ImageCropper from '../components/ImageCropper.vue'
 import CrewPanel from '../components/crews/CrewPanel.vue'
 import RacePenaltyListModal from '../components/RacePenaltyListModal.vue'
 import EmptyState from '../ui/EmptyState.vue'
+import { pinned } from '../ui/motion/pin'
 import { gameLabel, isExternalRace } from '../i18nLabels'
 import { safeHttpUrl } from '../safeUrl'
 import { registeredCount } from '../raceDisplay'
@@ -566,7 +567,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="ui-page ui-shell ui-shell--wide race-page">
+  <div v-flow class="ui-page ui-shell ui-shell--wide race-page">
     <template v-if="race">
       <!-- Keyed by the race, so opening another race plays its winner's graphic again. -->
       <RaceHero
@@ -801,9 +802,9 @@ onBeforeUnmount(() => {
       />
     </template>
 
-    <EmptyState v-else-if="!error" loading :title="t('ui.common.loading')" />
+    <Transition name="ui-swap" v-bind="pinned"><EmptyState v-if="!race && !error" loading :title="t('ui.common.loading')" /></Transition>
 
-    <div v-else class="race-page__failed">
+    <div v-if="!race && error" class="race-page__failed">
       <p class="ui-alert" role="alert"><AlertTriangle :size="18" />{{ error }}</p>
       <RouterLink class="ui-btn ui-btn--outline" to="/calendar"><CalendarDays :size="16" />{{ t('racePage.backToCalendar') }}</RouterLink>
     </div>

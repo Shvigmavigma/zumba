@@ -91,9 +91,85 @@
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--bm-blue) 24%, transparent);
 }
 
-input[type='checkbox'],
 input[type='radio'] {
   accent-color: var(--bm-blue);
+}
+
+/* ---------- Checkbox: drawn, the tick runs in from the left ---------- */
+input[type='checkbox']:where(:not([role='switch'], .ui-sr, .switch__input)) {
+  position: relative;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 1.5px solid color-mix(in srgb, var(--c-text-3) 75%, transparent);
+  border-radius: 6px;
+  background: var(--c-sunken);
+  box-shadow: none;
+  appearance: none;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-1) var(--ease-out),
+    background-color var(--dur-1) var(--ease-out),
+    transform var(--dur-1) var(--ease-out);
+}
+
+input[type='checkbox']:where(:not([role='switch'], .ui-sr, .switch__input))::before {
+  position: absolute;
+  top: 45%;
+  left: 50%;
+  width: 5px;
+  height: 10px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  border-radius: 1px;
+  clip-path: inset(100% 0 0 0);
+  opacity: 0;
+  content: '';
+  transform: translate(-50%, -50%) rotate(45deg);
+  transition:
+    clip-path 200ms var(--ease-out),
+    opacity 80ms linear;
+}
+
+input[type='checkbox']:where(:not([role='switch'], .ui-sr, .switch__input)):checked {
+  border-color: var(--bm-blue);
+  background: var(--bm-blue);
+}
+
+input[type='checkbox']:where(:not([role='switch'], .ui-sr, .switch__input)):checked::before {
+  clip-path: inset(0);
+  opacity: 1;
+}
+
+input[type='checkbox']:where(:not([role='switch'], .ui-sr, .switch__input)):active:not(:disabled) {
+  transform: scale(0.88);
+}
+
+input[type='checkbox']:where(:not([role='switch'], .ui-sr, .switch__input)):focus-visible {
+  outline: 2px solid var(--bm-blue-bright);
+  outline-offset: 2px;
+}
+
+input[type='checkbox']:where(:not([role='switch'], .ui-sr, .switch__input)):where(:disabled) {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+@media (hover: hover) {
+  :where(label:hover) input[type='checkbox']:where(:not([role='switch'], .ui-sr, .switch__input, :disabled, :checked)),
+  input[type='checkbox']:where(:not([role='switch'], .ui-sr, .switch__input, :disabled, :checked)):hover {
+    border-color: var(--bm-blue-bright);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  input[type='checkbox']:where(:not([role='switch'], .ui-sr, .switch__input)),
+  input[type='checkbox']:where(:not([role='switch'], .ui-sr, .switch__input))::before {
+    transition: none;
+  }
 }
 
 input::placeholder,

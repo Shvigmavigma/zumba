@@ -241,9 +241,9 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section v-if="canManage || livery || loading || error" class="ui-card pilot-livery">
+  <section v-if="canManage || livery || loading || error" v-flow class="ui-card pilot-livery">
     <header class="ui-card__head">
-      <div class="ui-card__title">
+      <div v-flow class="ui-card__title">
         <p class="ui-eyebrow ui-eyebrow--accent"><Images :size="14" />ACC</p>
         <h2>{{ t('profile.liveryTitle') }}</h2>
         <p v-if="canManage" class="pilot-livery__hint">{{ t('profile.liveryPrompt') }}</p>
@@ -264,7 +264,7 @@ onBeforeUnmount(() => {
     <p v-else-if="!livery && canManage" class="pilot-livery__note">{{ t('profile.liveryEmpty') }}</p>
 
     <div v-if="livery" class="pilot-livery__details">
-      <div class="pilot-livery__gallery">
+      <div v-flow class="pilot-livery__gallery">
         <button
           v-for="(image, index) in livery.images"
           :key="image.id"
@@ -283,7 +283,7 @@ onBeforeUnmount(() => {
           <span class="ui-eyebrow">{{ t('profile.liveryFolderName') }}</span>
           <code class="ui-mono">{{ livery.custom_skin_name }}</code>
         </div>
-        <div class="pilot-livery__downloads">
+        <div v-flow class="pilot-livery__downloads">
           <a class="ui-btn ui-btn--outline ui-btn--sm" :href="livery.cars_archive_url" :download="`bmrl-cars-${livery.package_id}.zip`">
             <FileJson :size="15" />
             {{ t('profile.liveryCarsArchive') }}
@@ -309,7 +309,7 @@ onBeforeUnmount(() => {
     <p v-else-if="success" class="ui-alert ui-alert--success" role="status">{{ success }}</p>
 
     <dialog ref="dialog" class="pilot-livery__dialog" aria-labelledby="pilot-livery-dialog-title" @cancel.prevent="closeUploadDialog">
-      <form class="pilot-livery__form" @submit.prevent="saveLivery">
+      <form v-flow class="pilot-livery__form" @submit.prevent="saveLivery">
         <header class="ui-modal__head">
           <h2 id="pilot-livery-dialog-title">{{ t('profile.liveryUploadTitle') }}</h2>
           <button class="ui-btn ui-btn--ghost ui-btn--icon ui-btn--sm" type="button" :disabled="saving" :title="t('common.close')" :aria-label="t('common.close')" @click="closeUploadDialog">

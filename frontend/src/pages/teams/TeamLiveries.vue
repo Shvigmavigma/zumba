@@ -117,13 +117,13 @@ watch(() => props.team.id, () => {
 </script>
 
 <template>
-  <section class="liveries ui-card" aria-labelledby="team-liveries-title">
+  <section v-flow class="liveries ui-card" aria-labelledby="team-liveries-title">
     <header class="liveries__head">
       <div class="liveries__title">
         <p class="ui-eyebrow ui-eyebrow--accent"><Images :size="14" />{{ t('teams.liveryCount', { count }) }}</p>
         <h3 id="team-liveries-title" class="ui-title liveries__h">{{ t('teams.liveryTitle') }}</h3>
       </div>
-      <div class="liveries__actions">
+      <div v-flow class="liveries__actions">
         <button v-if="images.length" class="ui-btn ui-btn--outline ui-btn--sm" type="button" @click="openViewer()">
           <Images :size="15" />{{ t('teams.openLiveries') }}
         </button>
@@ -141,7 +141,7 @@ watch(() => props.team.id, () => {
       </div>
     </header>
 
-    <ul v-if="images.length" class="liveries__strip">
+    <ul v-if="images.length" v-flow class="liveries__strip">
       <li v-for="(image, index) in images" :key="image.id">
         <button class="liveries__shot" type="button" :title="imageLabel(image, index)" @click="openViewer(index)">
           <img :src="image.image_url" :alt="imageLabel(image, index)" loading="lazy" />

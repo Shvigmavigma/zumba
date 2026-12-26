@@ -10,6 +10,7 @@ import EmptyState from '../../ui/EmptyState.vue'
 import SegmentedControl from '../../ui/SegmentedControl.vue'
 import ResultsPodium from './ResultsPodium.vue'
 import ResultsTable from './ResultsTable.vue'
+import { pinned } from '../../ui/motion/pin'
 
 const props = defineProps({
   rows: { type: Array, default: () => [] },
@@ -90,7 +91,7 @@ const emptyTitle = computed(() => (props.status === 'finished' ? t('raceDetails.
       <SegmentedControl v-model="classId" :options="classOptions" size="sm" :aria-label="t('iracing.results.classes')" />
     </div>
 
-    <Transition :name="quick ? 'results-quick' : 'results-swap'" mode="out-in">
+    <Transition :name="quick ? 'results-quick' : 'results-swap'" v-bind="pinned">
       <div v-if="rows.length" :key="`${tab}-${classId}`" class="results__board" :class="{ 'is-quick': quick }">
         <p v-if="fastest || sof !== null" class="results__legend">
           <template v-if="fastest">
@@ -195,7 +196,7 @@ const emptyTitle = computed(() => (props.status === 'finished' ? t('raceDetails.
 }
 
 .results-quick-leave-active {
-  transition: opacity 90ms var(--ease-out);
+  transition: opacity 120ms linear;
 }
 
 .results-quick-enter-from,
@@ -207,9 +208,12 @@ const emptyTitle = computed(() => (props.status === 'finished' ? t('raceDetails.
   animation: none;
 }
 
-.results-swap-enter-active,
-.results-swap-leave-active {
+.results-swap-enter-active {
   transition: opacity var(--dur-2) var(--ease-out), transform var(--dur-3) var(--ease-ios), filter var(--dur-2) var(--ease-out);
+}
+
+.results-swap-leave-active {
+  transition: opacity 140ms linear, transform 160ms var(--ease-out);
 }
 
 .results-swap-enter-from {

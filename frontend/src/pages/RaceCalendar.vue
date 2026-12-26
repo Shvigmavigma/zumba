@@ -7,6 +7,7 @@ import PaginationControls from '../components/PaginationControls.vue'
 import RaceRow from '../components/RaceRow.vue'
 import RaceTypeFilters from '../components/RaceTypeFilters.vue'
 import EmptyState from '../ui/EmptyState.vue'
+import { pinned } from '../ui/motion/pin'
 import PageHeader from '../ui/PageHeader.vue'
 import Popover from '../ui/Popover.vue'
 import SegmentedControl from '../ui/SegmentedControl.vue'
@@ -189,6 +190,15 @@ function selectDay(day) {
   if (day.getMonth() !== cursor.value.getMonth()) shiftMonth(day < cursor.value ? -1 : 1)
 }
 
+// What the days show changes with the month, or with the races and the date they are placed by.
+const racesShown = ref(0)
+const monthChanged = ref(true)
+watch([races, calendarDateField], () => {
+  racesShown.value += 1
+  monthChanged.value = false
+}, { flush: 'sync' })
+watch(monthKey, () => { monthChanged.value = true }, { flush: 'sync' })
+
 async function loadRaces() {
   loading.value = true
   try {
@@ -288,8 +298,9 @@ watch(selectedRaces, () => {
         <div class="cal__weekdays" aria-hidden="true">
           <span v-for="label in weekdayLabels" :key="label">{{ label }}</span>
         </div>
-        <Transition :name="`cal-${monthDirection}`" mode="out-in">
-          <div :key="monthKey" class="cal__grid">
+        <!-- A month slides in from its side; the same month with other races only crossfades. -->
+        <Transition v-bind="monthChanged ? { name: `cal-${monthDirection}`, mode: 'out-in' } : { name: 'ui-swap', ...pinned }">
+          <div :key="`${monthKey}-${racesShown}`" class="cal__grid" :class="{ 'is-swap': !monthChanged }">
             <button
               v-for="(day, index) in days"
               :key="dateKey(day)"
@@ -353,7 +364,7 @@ watch(selectedRaces, () => {
       <header class="cal__day-head">
         <div>
           <p class="ui-eyebrow ui-eyebrow--accent">{{ t('calendarPage.dayEyebrow') }}</p>
-          <Transition name="ui-fade" mode="out-in">
+          <Transition name="ui-swap" mode="out-in">
             <h2 :key="selected" class="cal__day-title ui-display">{{ selectedLabel }}<small>{{ selectedWeekday }}</small></h2>
           </Transition>
         </div>
@@ -366,8 +377,8 @@ watch(selectedRaces, () => {
         </div>
       </header>
 
-      <Transition name="ui-fade" mode="out-in">
-        <div v-if="pagedSelectedRaces.length" :key="`${selected}-${selectedPage}`" class="cal__list">
+      <Transition name="ui-swap" v-bind="pinned">
+        <div v-if="pagedSelectedRaces.length" :key="`${selected}-${pagedSelectedRaces.map((race) => race.id)}`" class="cal__list">
           <RaceRow v-for="race in pagedSelectedRaces" :key="race.id" :race="race" :assets="assets" :weather-settings="weatherSettings" />
         </div>
         <EmptyState v-else-if="loading" key="loading" loading :title="t('ui.common.loading')" compact />
@@ -480,6 +491,10 @@ watch(selectedRaces, () => {
   transition: border-color var(--dur-2), background-color var(--dur-2), transform var(--dur-3) var(--ease-ios);
 }
 
+.cal__grid.is-swap .day {
+  animation: none;
+}
+
 @keyframes day-in {
   from {
     opacity: 0;
@@ -571,6 +586,7 @@ watch(selectedRaces, () => {
 
 .day__dot small {
   color: var(--c-text-2);
+  white-space: nowrap;
   font-family: var(--font-mono);
   font-size: 9.5px;
 }
@@ -746,6 +762,13 @@ watch(selectedRaces, () => {
 .cal-label-next-leave-active,
 .cal-label-prev-leave-active {
   transition: opacity 220ms var(--ease-out), transform 360ms var(--ease-ios), filter 220ms;
+}
+
+.cal-next-leave-active,
+.cal-prev-leave-active,
+.cal-label-next-leave-active,
+.cal-label-prev-leave-active {
+  transition: opacity 140ms linear, transform 160ms var(--ease-out);
 }
 
 .cal-next-enter-from,

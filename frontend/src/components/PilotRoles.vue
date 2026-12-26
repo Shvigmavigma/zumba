@@ -31,12 +31,12 @@ function modeOf(role) {
 </script>
 
 <template>
-  <span v-if="list.length" class="pilot-roles" :class="{ 'is-expanded': expanded }" :aria-label="t('ui.roles.label')">
+  <span v-if="list.length" v-flow class="pilot-roles" :class="{ 'is-expanded': expanded }" :aria-label="t('ui.roles.label')">
     <span
-      v-for="(role, index) in visible"
+      v-for="role in visible"
       :key="role.id"
       class="pilot-role-badge"
-      :class="[`is-${modeOf(role)}`, { 'is-extra': index >= limit }]"
+      :class="`is-${modeOf(role)}`"
       :style="{ '--pilot-role-border': role.border_color || 'var(--primary)' }"
       :title="role.name"
     >
@@ -86,17 +86,6 @@ function modeOf(role) {
   border-radius: 4px;
 }
 
-.pilot-role-badge.is-extra {
-  animation: pilot-role-in 260ms var(--ease-ios) both;
-}
-
-@keyframes pilot-role-in {
-  from {
-    opacity: 0;
-    transform: translateY(3px) scale(0.92);
-  }
-}
-
 .pilot-roles__toggle {
   display: inline-flex;
   align-items: center;
@@ -124,11 +113,5 @@ function modeOf(role) {
 .pilot-roles__toggle:focus-visible {
   outline: 2px solid var(--bm-cyan);
   outline-offset: 2px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pilot-role-badge.is-extra {
-    animation: none;
-  }
 }
 </style>

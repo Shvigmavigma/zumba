@@ -265,7 +265,7 @@ onBeforeUnmount(() => window.clearTimeout(previewTimer))
 </script>
 
 <template>
-  <section class="staff-block" aria-labelledby="iracing-upload-title">
+  <section v-flow class="staff-block" aria-labelledby="iracing-upload-title">
     <div class="staff-block__head">
       <strong id="iracing-upload-title"><FileJson :size="15" /> {{ t('iracing.upload.title') }}</strong>
       <span>{{ t('iracing.upload.hint') }}</span>
@@ -297,20 +297,20 @@ onBeforeUnmount(() => window.clearTimeout(previewTimer))
 
       <div v-if="warnings.length" class="up__part">
         <h3>{{ t('iracing.upload.warningsTitle') }}</h3>
-        <ul class="up__warnings">
+        <ul v-flow class="up__warnings">
           <li v-for="(text, index) in warnings" :key="index"><AlertTriangle :size="17" aria-hidden="true" /><span>{{ text }}</span></li>
         </ul>
       </div>
 
       <div v-if="drivers.length" class="up__part">
-        <div class="up__title">
+        <div v-flow class="up__title">
           <h3>{{ t('iracing.upload.driversTitle', { count: drivers.length }) }}</h3>
           <button v-if="openDrivers > 1" class="ui-btn ui-btn--outline ui-btn--sm" type="button" :disabled="saving" @click="leaveOutRest">{{ t('iracing.upload.leaveOutRest', { count: openDrivers }) }}</button>
         </div>
         <p class="up__note">{{ t('iracing.upload.driversHint') }}</p>
-        <div class="up__asks">
-          <div v-for="driver in drivers" :key="driver.custId" class="up__ask" :class="`is-${driverState(driver)}`">
-            <div>
+        <div v-flow class="up__asks">
+          <div v-for="driver in drivers" :key="driver.custId" v-flow class="up__ask" :class="`is-${driverState(driver)}`">
+            <div v-flow>
               <strong>{{ driver.name }}<Check v-if="driverState(driver) === 'done'" :size="15" aria-hidden="true" /></strong>
               <small class="ui-num">ID {{ driver.custId }} · {{ driver.className }} · {{ lapsText(t, state.locale, driver.laps) }}</small>
             </div>
@@ -321,7 +321,7 @@ onBeforeUnmount(() => window.clearTimeout(previewTimer))
                 <option v-for="pilot in group.pilots" :key="pilot.user_id" :value="String(pilot.user_id)" :disabled="pilotTaken(pilot.user_id, driver.custId)">{{ candidateLabel(pilot, pilot.otherId) }}</option>
               </optgroup>
             </select>
-            <div v-if="refused[driver.custId]" class="up__answer is-bad" role="alert">
+            <div v-if="refused[driver.custId]" v-flow class="up__answer is-bad" role="alert">
               <p>{{ refused[driver.custId].message }}</p>
               <button v-if="refused[driver.custId].code === 'iracing_link_conflict'" class="ui-btn ui-btn--outline ui-btn--sm" type="button" :disabled="saving" @click="answerPilot(driver, pilotAnswers[driver.custId])">{{ t('iracing.upload.raceOnly') }}</button>
             </div>
@@ -333,9 +333,9 @@ onBeforeUnmount(() => window.clearTimeout(previewTimer))
       <div v-if="crewRows.length" class="up__part">
         <h3>{{ t('iracing.upload.crewsTitle', { count: crewRows.length }) }}</h3>
         <p class="up__note">{{ t('iracing.upload.crewsHint') }}</p>
-        <div class="up__asks">
-          <div v-for="{ row, answered } in crewRows" :key="row.row_id" class="up__ask" :class="answered ? 'is-done' : 'is-open'">
-            <div>
+        <div v-flow class="up__asks">
+          <div v-for="{ row, answered } in crewRows" :key="row.row_id" v-flow class="up__ask" :class="answered ? 'is-done' : 'is-open'">
+            <div v-flow>
               <strong>{{ row.name }}<Check v-if="answered" :size="15" aria-hidden="true" /></strong>
               <small>{{ row.drivers.map((driver) => driver.name).join(', ') }} · {{ row.class_name }}</small>
             </div>
@@ -349,9 +349,9 @@ onBeforeUnmount(() => window.clearTimeout(previewTimer))
         </div>
       </div>
 
-      <div class="up__part">
+      <div v-flow class="up__part">
         <h3>{{ t('iracing.upload.previewTitle') }}</h3>
-        <div class="up__tools">
+        <div v-flow class="up__tools">
           <SegmentedControl v-if="preview.classes.length > 1" v-model="classFilter" :options="classOptions" size="sm" :aria-label="t('iracing.upload.classes')" />
           <input v-model="search" class="ui-input" type="search" :placeholder="t('iracing.upload.search')" :aria-label="t('iracing.upload.search')" />
           <label v-if="drivers.length" class="ui-check"><input v-model="onlyUnknown" type="checkbox" />{{ t('iracing.upload.onlyUnknown') }}</label>

@@ -59,7 +59,7 @@ const applicationChip = computed(() => ({
         </p>
         <h2 id="team-hero-title" v-split class="ui-display hero__name">{{ team.name }}</h2>
         <p class="hero__desc">{{ team.description || t('teams.noDescription') }}</p>
-        <div class="hero__chips">
+        <div v-flow class="hero__chips">
           <span v-if="team.is_owner" class="ui-chip ui-chip--blue"><Crown :size="12" />{{ t('teamsPage.card.owner') }}</span>
           <span v-else-if="team.is_member" class="ui-chip ui-chip--green"><span class="ui-dot ui-dot--green"></span>{{ t('teamsPage.card.mine') }}</span>
           <span v-if="showApplication" class="ui-chip" :class="applicationChip">{{ t(`teams.applicationStatuses.${team.my_application_status}`) }}</span>
@@ -68,7 +68,7 @@ const applicationChip = computed(() => ({
         </div>
       </div>
 
-      <div class="hero__actions">
+      <div v-flow class="hero__actions">
         <button
           v-if="team.can_join"
           v-magnet

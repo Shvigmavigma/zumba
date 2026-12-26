@@ -7,6 +7,7 @@ import { ShieldCheck } from 'lucide-vue-next'
 import SegmentedControl from '../../ui/SegmentedControl.vue'
 import { roleLabel } from '../../i18nLabels'
 import { state } from '../../store'
+import { pinned } from '../../ui/motion/pin'
 
 const props = defineProps({
   /** [{ value, label, icon? }] */
@@ -34,7 +35,7 @@ watch(() => props.tabs.map((tab) => tab.value).join(','), () => {
 
     <SegmentedControl v-if="tabs.length > 1" v-model="active" :options="tabs" size="sm" :aria-label="t('racePage.staff.title')" />
 
-    <Transition name="staff-swap" mode="out-in">
+    <Transition name="staff-swap" v-bind="pinned">
       <div :key="current" class="staff__pane">
         <slot :name="current" />
       </div>
@@ -54,9 +55,12 @@ watch(() => props.tabs.map((tab) => tab.value).join(','), () => {
   gap: 18px;
 }
 
-.staff-swap-enter-active,
-.staff-swap-leave-active {
+.staff-swap-enter-active {
   transition: opacity var(--dur-2) var(--ease-out), transform var(--dur-3) var(--ease-ios);
+}
+
+.staff-swap-leave-active {
+  transition: opacity 140ms linear, transform 160ms var(--ease-out);
 }
 
 .staff-swap-enter-from {

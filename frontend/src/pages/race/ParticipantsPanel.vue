@@ -10,7 +10,6 @@ import PaginationControls from '../../components/PaginationControls.vue'
 import PilotRoles from '../../components/PilotRoles.vue'
 import UserAvatar from '../../components/UserAvatar.vue'
 import EmptyState from '../../ui/EmptyState.vue'
-import { glideHeight } from '../../ui/motion/height'
 import { carWithClass } from '../../carClasses'
 import { countryLabel } from '../../i18nLabels'
 import { filterPilots, formatPilotNumber, formatRating, ratingForGame, sortPilots, teamHref, teamShortName } from '../../pilotDisplay'
@@ -19,6 +18,7 @@ import { personName } from './raceFormat'
 import RankAura from '../../ui/rank/RankAura.vue'
 import { useRanks } from '../../useRanks'
 import RankEmblem from '../../ui/rank/RankEmblem.vue'
+import { pinned } from '../../ui/motion/pin'
 
 const PAGE_SIZE = 12
 const STACK_SIZE = 9
@@ -41,10 +41,6 @@ const { t } = useI18n()
 const { rankOf } = useRanks(() => props.game)
 
 const expanded = ref(false)
-// The new view starts at the height of the one that left, so the page below does not jump.
-let leavingHeight = 0
-const rememberHeight = (el) => { leavingHeight = el.offsetHeight }
-const glideIn = (el) => glideHeight(el, leavingHeight)
 const search = ref('')
 const sort = ref('rating_desc')
 const page = ref(1)
@@ -96,7 +92,7 @@ watch(visible, () => {
 </script>
 
 <template>
-  <section class="entries ui-card" aria-labelledby="race-grid-title">
+  <section v-flow class="entries ui-card" aria-labelledby="race-grid-title">
     <header class="ui-card__head">
       <div class="ui-card__title">
         <p class="ui-eyebrow ui-eyebrow--accent">{{ t('racePage.grid.eyebrow') }}</p>
@@ -105,7 +101,7 @@ watch(visible, () => {
           {{ isTeamEvent ? t('raceDetails.registeredTeams', { count: teamRegistrations.length }) : t('raceDetails.registeredPilots', { count: participants.length }) }}
         </p>
       </div>
-      <div class="entries__head-side">
+      <div v-flow class="entries__head-side">
         <span class="entries__count ui-num"><b>{{ total }}</b><span v-if="maxPilots"> / {{ maxPilots }}</span></span>
         <button v-if="canAssignNumbers" class="ui-btn ui-btn--ghost ui-btn--sm" type="button" :disabled="pending" @click="emit('assign-numbers')">
           <RefreshCw :size="15" />{{ t('raceDetails.assignProfileNumbers') }}
@@ -127,7 +123,7 @@ watch(visible, () => {
 
     <EmptyState v-if="!total" :icon="Users" compact :title="isTeamEvent ? t('raceDetails.noRegisteredTeams') : t('raceDetails.noRegisteredPilots')" :text="t('racePage.grid.emptyText')" />
 
-    <Transition v-else name="race-swap" mode="out-in" @before-leave="rememberHeight" @enter="glideIn">
+    <Transition v-else name="race-swap" v-bind="pinned">
       <button v-if="!expanded" key="stack" class="entries__stack" type="button" @click="expanded = true">
         <span class="entries__avatars">
           <UserAvatar v-for="(item, index) in stack" :key="item.key" class="entries__stack-avatar" :style="{ '--i': index }" :src="item.src || ''" :color="item.color" :label="item.label" />
@@ -136,14 +132,14 @@ watch(visible, () => {
         <span class="entries__stack-text">{{ t('racePage.grid.stackHint') }}</span>
       </button>
 
-      <div v-else key="list" class="entries__body">
+      <div v-else key="list" v-flow class="entries__body">
         <template v-if="isTeamEvent">
-          <div class="entries__cards entries__cards--teams">
+          <div v-flow class="entries__cards entries__cards--teams">
             <article v-for="(item, index) in teamRegistrations" :key="item.id" v-reveal="{ delay: Math.min(index, 8) * 50, y: 14, blur: 4 }" class="team" :class="{ 'is-me': includesMe(item) }">
               <UserAvatar class="team__avatar" :src="item.team_avatar_url || ''" :color="item.team_avatar_color" :label="item.team_name" />
-              <div class="team__main">
+              <div v-flow class="team__main">
                 <strong>{{ item.team_name }} <span v-if="item.team_abbreviation" class="ui-faint">({{ item.team_abbreviation }})</span></strong>
-                <ol class="team__drivers">
+                <ol v-flow class="team__drivers">
                   <li v-for="(driver, order) in item.drivers || []" :key="driver.user_id || order">
                     <b class="ui-num">{{ order + 1 }}</b>{{ name(driver) }}<PilotRoles :roles="driver.pilot_roles" :limit="1" />
                   </li>
@@ -170,21 +166,22 @@ watch(visible, () => {
             <span class="entries__found ui-num">{{ visible.length }} / {{ participants.length }}</span>
           </div>
 
+          <Transition name="ui-swap" v-bind="pinned">
           <TransitionGroup v-if="visible.length" tag="div" name="ui-list" class="entries__cards">
-            <article v-for="item in paged" :key="item.user_id" class="pc rank-surface" :class="{ 'is-me': item.user_id === state.user?.id }" :data-rank="rankOf(item)">
+            <article v-for="item in paged" :key="item.user_id" v-flow class="pc rank-surface" :class="{ 'is-me': item.user_id === state.user?.id }" :data-rank="rankOf(item)">
               <RankAura :rank="rankOf(item)" :seed="item.user_id" />
               <RankEmblem v-if="rankOf(item) !== 'rookie'" class="pc__crest" :rank="rankOf(item)" :size="132" />
               <div class="pc__top">
                 <UserAvatar class="pc__avatar rank-avatar" :data-rank="rankOf(item)" :src="item.avatar_url || ''" :color="item.avatar_color" :label="name(item)" />
                 <span class="plate plate--sm ui-num">{{ formatPilotNumber(item.pilot_number) }}</span>
               </div>
-              <div class="pc__id">
+              <div v-flow class="pc__id">
                 <RouterLink v-if="pilotHref(item)" class="pc__name rank-name" :data-rank="rankOf(item)" :to="pilotHref(item)">{{ name(item) }}</RouterLink>
                 <strong v-else class="pc__name rank-name" :data-rank="rankOf(item)">{{ name(item) }}</strong>
                 <span v-if="item.nickname" class="pc__nick">{{ item.nickname }}</span>
                 <span v-if="item.user_id === state.user?.id" class="ui-chip ui-chip--blue pc__me">{{ t('racePage.grid.you') }}</span>
               </div>
-              <div class="pc__badges">
+              <div v-flow class="pc__badges">
                 <LicenseBadge :user="item" :game="game" />
                 <RouterLink v-if="team(item) && item.team_id" class="ui-chip pc__team" :to="teamHref(item.team_id)">{{ team(item) }}</RouterLink>
                 <span v-else-if="team(item)" class="ui-chip pc__team">{{ team(item) }}</span>
@@ -211,6 +208,7 @@ watch(visible, () => {
             </article>
           </TransitionGroup>
           <EmptyState v-else :icon="Search" compact :title="t('common.noMatches')" />
+          </Transition>
 
           <PaginationControls v-if="visible.length" v-model:page="page" :page-size="PAGE_SIZE" :total-items="visible.length" />
         </template>
@@ -653,9 +651,12 @@ a.pc__team:hover {
   font-size: 13px;
 }
 
-.race-swap-enter-active,
-.race-swap-leave-active {
+.race-swap-enter-active {
   transition: opacity var(--dur-2) var(--ease-out), transform var(--dur-3) var(--ease-ios), filter var(--dur-2) var(--ease-out);
+}
+
+.race-swap-leave-active {
+  transition: opacity 140ms linear, transform 160ms var(--ease-out);
 }
 
 .race-swap-enter-from {

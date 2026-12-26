@@ -7,9 +7,11 @@ import { api } from './api'
 import { useTimingPolling } from './liveTiming'
 import { brandingSettings, ensureBrandingSettings } from './brandingSettings'
 import { setSession, state } from './store'
+import { isStandaloneCompetition } from './router'
 import AmbientBackground from './ui/fx/AmbientBackground.vue'
 import ConfirmDialog from './ui/ConfirmDialog.vue'
 import InkFilters from './ui/fx/InkFilters.vue'
+import { pinnedView } from './ui/motion/pin'
 import AppHeader from './shell/AppHeader.vue'
 import AppFooter from './shell/AppFooter.vue'
 import MobileTabBar from './shell/MobileTabBar.vue'
@@ -36,7 +38,7 @@ const { t, locale } = useI18n()
 const route = useRoute()
 useTimingPolling(route)
 
-const isStandaloneCompetition = computed(() => route.name === 'competition-bracket' || (route.name === 'competition-view' && Boolean(route.query.match)))
+const isStandalone = computed(() => isStandaloneCompetition(route))
 // Mirrors what AccountModerationNotice shows site-wide, so its padded wrapper
 // is not left empty for everyone else.
 const hasModerationNotice = computed(() => state.user?.status === 'unapproved'
@@ -72,10 +74,10 @@ onMounted(() => {
 
 <template>
   <AmbientBackground />
-  <WinterLayer v-if="season.winter && !isStandaloneCompetition" />
+  <WinterLayer v-if="season.winter && !isStandalone" />
   <InkFilters />
 
-  <div v-if="isStandaloneCompetition" class="standalone">
+  <div v-if="isStandalone" class="standalone">
     <div class="standalone__bar ui-glass">
       <RouterLink class="standalone__brand" to="/" :aria-label="t('ui.nav.home')">
         <img class="standalone__logo standalone__logo--light" :src="brandingSettings.light_logo_url" alt="BMRL" />
@@ -87,7 +89,13 @@ onMounted(() => {
       </button>
     </div>
     <main class="standalone__main">
-      <RouterView />
+      <RouterView v-slot="{ Component, route: viewRoute }">
+        <Transition name="route" v-bind="pinnedView">
+          <div :key="viewRoute.path">
+            <component :is="Component" />
+          </div>
+        </Transition>
+      </RouterView>
     </main>
   </div>
 
@@ -98,7 +106,7 @@ onMounted(() => {
         <AccountModerationNotice scope="global" />
       </div>
       <RouterView v-slot="{ Component, route: viewRoute }">
-        <Transition name="route" mode="out-in">
+        <Transition name="route" v-bind="pinnedView">
           <!-- Redesigned pages own their layout; legacy screens keep the classic .page container.
                A page with tabs as child routes names one key, so a tab switch is not a page change. -->
           <div :key="viewRoute.meta.viewKey || viewRoute.path" class="app__view" :class="{ page: !viewRoute.meta.design }">

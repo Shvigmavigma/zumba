@@ -184,6 +184,7 @@ function gapOf(item) {
 }
 
 /* ---------- Plate ---------- */
+/* Solid, not glass: glass cannot blur the step under it until the reveal ends, so the step would show through and then vanish. */
 .podium__card {
   position: relative;
   z-index: 1;
@@ -197,13 +198,11 @@ function gapOf(item) {
   border-radius: var(--r-xl);
   background:
     radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, var(--tone) 20%, transparent), transparent 70%),
-    var(--c-surface);
+    var(--c-surface-solid);
   box-shadow: var(--shadow-1);
   color: var(--c-text);
   text-align: center;
   text-decoration: none;
-  -webkit-backdrop-filter: var(--glass-filter);
-  backdrop-filter: var(--glass-filter);
   transition: border-color var(--dur-3) var(--ease-out), box-shadow var(--dur-3) var(--ease-out);
 }
 
@@ -214,7 +213,7 @@ function gapOf(item) {
   background:
     radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, var(--rank-2) 32%, transparent), transparent 70%),
     radial-gradient(90% 60% at 50% 100%, color-mix(in srgb, var(--rank-3) 50%, transparent), transparent 75%),
-    var(--c-surface);
+    var(--c-surface-solid);
   box-shadow: var(--shadow-2), 0 24px 70px -22px var(--rank-glow);
 }
 

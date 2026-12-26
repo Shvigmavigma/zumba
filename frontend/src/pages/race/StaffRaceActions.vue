@@ -28,7 +28,7 @@ watch(() => props.trackImageFile, (file) => {
       <strong>{{ t('racePage.staff.raceTitle') }}</strong>
       <span>{{ t('racePage.staff.raceHint') }}</span>
     </div>
-    <div class="staff-actions">
+    <div v-flow class="staff-actions">
       <RouterLink class="ui-btn ui-btn--outline" :to="`/races/${race.id}/edit`"><Pencil :size="16" />{{ t('common.edit') }}</RouterLink>
       <button v-if="race.status !== 'finished' && race.results" class="ui-btn ui-btn--primary" type="button" :disabled="pending" @click="emit('close-race')">
         <Flag :size="16" />{{ t('raceDetails.closeRace') }}

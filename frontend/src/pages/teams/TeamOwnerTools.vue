@@ -13,6 +13,7 @@ import SegmentedControl from '../../ui/SegmentedControl.vue'
 import MemberRow from './MemberRow.vue'
 import TeamCard from './TeamCard.vue'
 import TeamFormFields from './TeamFormFields.vue'
+import { pinned } from '../../ui/motion/pin'
 
 const props = defineProps({
   team: { type: Object, required: true },
@@ -60,7 +61,7 @@ watch(() => props.avatarFile, (file) => {
 </script>
 
 <template>
-  <section class="tools ui-card" aria-labelledby="team-tools-title">
+  <section v-flow class="tools ui-card" aria-labelledby="team-tools-title">
     <header class="tools__head">
       <div class="tools__title">
         <p class="ui-eyebrow ui-eyebrow--accent">{{ t('teamsPage.manage.eyebrow') }}</p>
@@ -70,10 +71,11 @@ watch(() => props.avatarFile, (file) => {
       <SegmentedControl v-model="tab" block size="sm" :options="tabs" :aria-label="t('teams.ownerToolsTitle')" />
     </header>
 
-    <Transition name="tools-tab" mode="out-in">
+    <Transition name="tools-tab" v-bind="pinned">
       <!-- Join requests -->
-      <div v-if="tab === 'requests'" key="requests" class="tools__pane" role="tabpanel">
+      <div v-if="tab === 'requests'" key="requests" v-flow class="tools__pane" role="tabpanel">
         <p class="tools__lead">{{ t('teamsPage.manage.requestsHint') }}</p>
+        <Transition name="ui-swap" v-bind="pinned">
         <TransitionGroup v-if="applications.length" tag="ul" name="ui-list" class="tools__list">
           <li v-for="application in applications" :key="application.id">
             <MemberRow :member="application.user" :game="game" :to="`/pilots/${application.user.id}`">
@@ -103,6 +105,7 @@ watch(() => props.avatarFile, (file) => {
           </li>
         </TransitionGroup>
         <EmptyState v-else compact :icon="Inbox" :title="t('teams.noApplications')" :text="t('teamsPage.manage.requestsEmpty')" />
+        </Transition>
       </div>
 
       <!-- Team card + avatar -->
@@ -387,7 +390,7 @@ watch(() => props.avatarFile, (file) => {
 }
 
 .tools-tab-leave-active {
-  transition: opacity var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out);
+  transition: opacity 140ms linear, transform 160ms var(--ease-out);
 }
 
 .tools-tab-enter-from {

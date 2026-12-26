@@ -5,6 +5,7 @@ import { AlertTriangle, Gauge, Medal, RefreshCw, Search, SearchX, Trophy, User, 
 import { api } from '../api'
 import PaginationControls from '../components/PaginationControls.vue'
 import EmptyState from '../ui/EmptyState.vue'
+import { pinned } from '../ui/motion/pin'
 import PageHeader from '../ui/PageHeader.vue'
 import SegmentedControl from '../ui/SegmentedControl.vue'
 import CountUp from '../ui/fx/CountUp.vue'
@@ -193,15 +194,15 @@ watch(visibleTeams, () => {
       <button class="ui-btn ui-btn--outline ui-btn--sm" type="button" :disabled="loading" @click="load">{{ t('ui.common.retry') }}</button>
     </p>
 
-    <EmptyState v-if="loading && !hasData" loading :title="t('ui.common.loading')" />
+    <Transition name="ui-swap" v-bind="pinned"><EmptyState v-if="loading && !hasData" loading :title="t('ui.common.loading')" /></Transition>
 
-    <template v-else-if="hasData || !error">
+    <template v-if="hasData || (!loading && !error)">
       <section v-if="ranked.length" class="hall__podium" :class="{ 'is-loading': loading }" aria-labelledby="hall-podium-title">
         <header class="hall__podium-head">
           <p class="ui-eyebrow ui-eyebrow--accent">{{ t('hallPage.podium.eyebrow', { scope: scopeLabel }) }}</p>
-          <h2 id="hall-podium-title" :key="activeTab" v-split class="ui-title">{{ isPilots ? t('hallPage.podium.pilots') : t('hallPage.podium.teams') }}</h2>
+          <Transition name="ui-swap" v-bind="pinned"><h2 id="hall-podium-title" :key="activeTab" v-split class="ui-title">{{ isPilots ? t('hallPage.podium.pilots') : t('hallPage.podium.teams') }}</h2></Transition>
         </header>
-        <HallPodium :key="`${activeTab}-${ratingMode}-${ratingGame}`" :items="ranked.slice(0, 3)" :kind="activeTab" :game="ratingGame" :mode="ratingMode" :stat="statValue" :rating="ratingValue" />
+        <Transition name="ui-swap" v-bind="pinned"><HallPodium :key="`${activeTab}-${ratingMode}-${ratingGame}`" :items="ranked.slice(0, 3)" :kind="activeTab" :game="ratingGame" :mode="ratingMode" :stat="statValue" :rating="ratingValue" /></Transition>
       </section>
 
       <EmptyState
@@ -229,8 +230,10 @@ watch(visibleTeams, () => {
           </label>
         </header>
 
+        <Transition name="ui-swap" v-bind="pinned">
         <HallStandings
           v-if="visible.length"
+          :key="revealKey"
           :kind="activeTab"
           :rows="paged"
           :offset="(currentPage - 1) * pageSize"
@@ -246,6 +249,7 @@ watch(visibleTeams, () => {
             <button class="ui-btn ui-btn--outline ui-btn--sm" type="button" @click="search = ''">{{ t('hallPage.resetSearch') }}</button>
           </EmptyState>
         </div>
+        </Transition>
 
         <footer class="hall__board-foot">
           <PaginationControls v-if="isPilots" v-model:page="pilotPage" :page-size="pageSize" :total-items="visiblePilots.length" />

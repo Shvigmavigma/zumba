@@ -14,6 +14,7 @@ import { state } from '../store'
 import { formatDateTime as formatDateTimeInZone } from '../timezone'
 import { dropPendingUser, loadPendingUsers } from '../moderationCounts'
 import { askConfirm } from '../ui/confirm'
+import { pinned } from '../ui/motion/pin'
 
 // Inside the moderation page the title and tabs come from it.
 defineProps({ embedded: { type: Boolean, default: false } })
@@ -228,7 +229,7 @@ watch([users, history, viewMode], () => {
 </script>
 
 <template>
-  <section class="section">
+  <section v-flow class="section">
     <h1 v-if="!embedded">{{ t('nav.moderation') }}</h1>
     <div class="moderation-view-switch" role="tablist" :aria-label="t('moderation.viewAria')">
       <button type="button" :class="{ active: viewMode === 'current' }" :aria-selected="viewMode === 'current'" role="tab" @click="switchMode('current')">
@@ -239,8 +240,8 @@ watch([users, history, viewMode], () => {
       </button>
     </div>
     <p v-if="error" class="error">{{ error }}</p>
-    <Transition name="ui-swap" mode="out-in">
-    <div v-if="viewMode === 'current'" key="current" class="grid">
+    <Transition name="ui-swap" v-bind="pinned">
+    <div v-if="viewMode === 'current'" key="current" v-flow class="grid">
       <article v-for="user in pagedUsers" :key="user.id" class="card user-moderation-card" :class="{ 'has-device-match': isAdmin && hasSharedAccountSignal(user) }">
         <div class="user-list-cell">
           <UserAvatar :src="user.avatar_url" :color="user.avatar_color" :label="user.nickname || user.login" />
@@ -253,7 +254,7 @@ watch([users, history, viewMode], () => {
             <span>{{ user.nickname }}</span>
           </div>
         </div>
-        <div class="user-moderation-meta">
+        <div v-flow class="user-moderation-meta">
           <p class="muted">#{{ formatPilotNumber(user.pilot_number) }} - RER {{ formatRating(user.rating) }} - {{ teamShortName(user.team_name, user.team_abbreviation) }}<template v-if="isAdmin"> - {{ t('fields.steam') }} {{ user.steam_id }}</template></p>
           <span
             v-if="user.steam_blacklisted"
@@ -261,7 +262,7 @@ watch([users, history, viewMode], () => {
             :title="t('moderation.steamBlacklistReason', { reason: user.steam_blacklist_reason || t('moderation.steamBlacklistNoReason') })"
             :aria-label="t('moderation.steamBlacklistReason', { reason: user.steam_blacklist_reason || t('moderation.steamBlacklistNoReason') })"
           >{{ t('moderation.steamBlacklisted') }}</span>
-          <div v-if="isAdmin && (user.device_label || user.ip_id || user.same_device_account_count > 1 || user.same_ip_account_count > 1)" class="moderation-device-meta">
+          <div v-if="isAdmin && (user.device_label || user.ip_id || user.same_device_account_count > 1 || user.same_ip_account_count > 1)" v-flow class="moderation-device-meta">
             <span v-if="user.device_label" class="moderation-device-label"><Monitor :size="14" /> {{ t('moderation.device') }}: {{ user.device_label }}</span>
             <span
               v-if="user.same_device_account_count > 1"
@@ -271,7 +272,7 @@ watch([users, history, viewMode], () => {
             <span v-if="user.same_ip_account_count > 1" class="moderation-device-match">{{ t('moderation.sameIpAccounts', { count: user.same_ip_account_count }) }}</span>
             <span v-if="user.ip_id" class="moderation-device-match" :title="user.same_ip_account_count > 1 ? t('moderation.sameIpTooltip', { logins: user.same_ip_logins?.join(', ') || t('common.none') }) : ''">{{ t('moderation.ipId') }}: {{ user.ip_id }}</span>
           </div>
-          <div v-if="asksForIracingId(user)" class="moderation-iracing">
+          <div v-if="asksForIracingId(user)" v-flow class="moderation-iracing">
             <span class="moderation-iracing__label">{{ t('fields.iracingId') }}</span>
             <s v-if="iracingIdState(user).confirmed" class="moderation-iracing__old" :title="t('iracing.moderation.current')">{{ iracingIdState(user).confirmed }}</s>
             <template v-if="iracingIdState(user).pending">
@@ -289,7 +290,7 @@ watch([users, history, viewMode], () => {
             <Eye :size="17" />
           </button>
         </div>
-        <div class="toolbar">
+        <div v-flow class="toolbar">
           <button
             class="icon-button"
             type="button"
@@ -320,7 +321,7 @@ watch([users, history, viewMode], () => {
         </div>
       </article>
     </div>
-    <div v-else key="completed" class="grid">
+    <div v-else key="completed" v-flow class="grid">
       <article v-for="request in pagedHistory" :key="request.id" class="card moderation-history-card" :class="{ 'has-device-match': isAdmin && hasSharedAccountSignal(request) }">
         <div class="user-list-cell">
           <UserAvatar :label="request.nickname || request.login" />
@@ -329,9 +330,9 @@ watch([users, history, viewMode], () => {
             <span>{{ request.nickname || request.login }}</span>
           </div>
         </div>
-        <div class="user-moderation-meta">
+        <div v-flow class="user-moderation-meta">
           <p v-if="isAdmin" class="muted">#{{ formatPilotNumber(request.pilot_number) }} - {{ t('fields.steam') }} {{ request.steam_id }}</p>
-          <div v-if="isAdmin && (request.device_label || request.ip_id || request.same_device_account_count > 1 || request.same_ip_account_count > 1)" class="moderation-device-meta">
+          <div v-if="isAdmin && (request.device_label || request.ip_id || request.same_device_account_count > 1 || request.same_ip_account_count > 1)" v-flow class="moderation-device-meta">
             <span v-if="request.device_label" class="moderation-device-label"><Monitor :size="14" /> {{ t('moderation.device') }}: {{ request.device_label }}</span>
             <span v-if="request.same_device_account_count > 1" class="moderation-device-match">{{ t('moderation.sameDeviceAccounts', { count: request.same_device_account_count }) }}</span>
             <span v-if="request.same_ip_account_count > 1" class="moderation-device-match">{{ t('moderation.sameIpAccounts', { count: request.same_ip_account_count }) }}</span>
@@ -372,7 +373,7 @@ watch([users, history, viewMode], () => {
           </dl>
         </section>
 
-        <section class="moderation-change-list">
+        <section v-flow class="moderation-change-list">
           <h3>{{ t('moderation.requestedChanges') }}</h3>
           <dl v-if="pendingChangeRows(selectedUser.pending_profile_changes).length" class="moderation-profile-grid">
             <div v-for="change in pendingChangeRows(selectedUser.pending_profile_changes)" :key="change.key">

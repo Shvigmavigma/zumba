@@ -158,7 +158,7 @@ onMounted(load)
 </script>
 
 <template>
-  <section class="section news-manage-page">
+  <section v-flow class="section news-manage-page">
     <div class="section-header">
       <div>
         <h1>{{ t('news.manageTitle') }}</h1>
@@ -169,7 +169,7 @@ onMounted(load)
 
     <p v-if="error" class="error">{{ error }}</p>
 
-    <form class="card news-settings-form" @submit.prevent="saveNewsSettings">
+    <form v-flow class="card news-settings-form" @submit.prevent="saveNewsSettings">
       <div>
         <h2>{{ t('news.autoSettingsTitle') }}</h2>
         <p class="muted">{{ t('news.autoSettingsHint') }}</p>
@@ -222,13 +222,13 @@ onMounted(load)
       </div>
     </form>
 
-    <div class="news-manage-list">
-      <article v-for="item in sortedItems" :key="item.id" class="card news-manage-card">
+    <div v-flow class="news-manage-list">
+      <article v-for="item in sortedItems" :key="item.id" v-flow class="card news-manage-card">
         <video v-if="isVideoUrl(item.image_url)" :src="item.image_url" controls playsinline preload="metadata"></video>
         <img v-else :src="item.image_url" alt="" />
         <div class="news-manage-body">
           <div class="section-header news-manage-card-head">
-            <div>
+            <div v-flow>
               <span class="pill">{{ item.is_published ? t('news.published') : t('news.hidden') }}</span>
               <span v-if="item.is_pinned" class="pill news-pinned-badge"><Pin :size="13" /> {{ t('news.pinned') }}</span>
               <p class="muted">{{ formatDate(item.created_at) }}</p>

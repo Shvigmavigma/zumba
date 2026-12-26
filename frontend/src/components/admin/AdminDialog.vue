@@ -62,7 +62,7 @@ onBeforeUnmount(() => {
   <div class="adm-dialog adm" @mousedown.self="close">
     <form ref="panel" class="adm-dialog__panel" :class="`is-${size}`" role="dialog" aria-modal="true" :aria-labelledby="titleId" tabindex="-1" @submit.prevent="emit('submit')">
       <header class="adm-dialog__head">
-        <div>
+        <div v-flow>
           <h2 :id="titleId">{{ title }}</h2>
           <p v-if="subtitle" class="adm-note">{{ subtitle }}</p>
         </div>
@@ -71,8 +71,8 @@ onBeforeUnmount(() => {
           <button class="ui-btn ui-btn--ghost ui-btn--icon ui-btn--sm" type="button" :title="t('common.close')" :aria-label="t('common.close')" :disabled="busy" @click="close"><X :size="18" /></button>
         </div>
       </header>
-      <div class="adm-dialog__body"><slot /></div>
-      <footer v-if="$slots.actions" class="adm-dialog__foot">
+      <div v-flow class="adm-dialog__body"><slot /></div>
+      <footer v-if="$slots.actions" v-flow class="adm-dialog__foot">
         <p v-if="error" class="ui-alert adm-dialog__error" role="alert"><AlertTriangle :size="18" aria-hidden="true" />{{ error }}</p>
         <slot name="actions" />
       </footer>

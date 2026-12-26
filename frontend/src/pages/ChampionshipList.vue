@@ -33,6 +33,7 @@ import {
 import { liveryValue } from '../livery'
 import { activeTimeZone, dateTimeToIso, toDateTimeInput } from '../timezone'
 import { askConfirm } from '../ui/confirm'
+import { pinned } from '../ui/motion/pin'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -322,7 +323,7 @@ watch(selected, () => {
       :list-key="listVersion"
     />
 
-    <Transition name="champ-swap" mode="out-in">
+    <Transition name="champ-swap" v-bind="pinned">
       <div v-if="selected" :key="selected.id" class="champs__detail">
         <ChampionshipHero :championship="selected" :assets="raceAssets" :can-manage="canManage" @manage="scrollToManage">
           <template #aside>
@@ -481,7 +482,7 @@ watch(selected, () => {
 
 .champ-swap-leave-active {
   transition:
-    opacity 180ms var(--ease-out),
+    opacity 180ms linear,
     transform 200ms var(--ease-out),
     filter 180ms var(--ease-out);
 }

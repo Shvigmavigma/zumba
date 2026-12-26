@@ -16,6 +16,7 @@ import { activeTimeZone, dateTimeToIso, formatDateTime, toDateTimeInput } from '
 import StageFields from './StageFields.vue'
 import { defaultStage, parseCar, parsePilotNumber, pilotNumberDraft, seasonProgress, stageDatePayload } from './helpers'
 import { askConfirm } from '../../ui/confirm'
+import { pinned } from '../../ui/motion/pin'
 
 const props = defineProps({
   championship: { type: Object, required: true },
@@ -236,7 +237,7 @@ watch(pilotSearch, () => {
 </script>
 
 <template>
-  <section class="manage ui-card" aria-labelledby="champ-manage-title">
+  <section v-flow class="manage ui-card" aria-labelledby="champ-manage-title">
     <header class="manage__head">
       <div class="ui-card__title">
         <span class="ui-eyebrow manage__eyebrow"><ShieldCheck :size="14" />{{ t('champPage.manage.eyebrow') }}</span>
@@ -253,9 +254,10 @@ watch(pilotSearch, () => {
 
     <SegmentedControl v-model="tab" :options="tabs" :aria-label="t('champPage.manage.title')" />
 
-    <Transition name="ui-fade" mode="out-in">
-      <div v-if="tab === 'requests'" key="requests" class="manage__pane">
+    <Transition name="ui-swap" v-bind="pinned">
+      <div v-if="tab === 'requests'" key="requests" v-flow class="manage__pane">
         <p class="manage__hint">{{ t('champPage.manage.requestsHint') }}</p>
+        <Transition name="ui-swap" v-bind="pinned">
         <TransitionGroup v-if="pendingRegistrations.length" tag="ul" name="ui-fade" class="manage__list">
           <li v-for="registration in pendingRegistrations" :key="registration.id" class="person person--request">
             <UserAvatar mini class="ui-avatar-sm" :src="registration.user.avatar_url" :color="registration.user.avatar_color" :label="pilotTitle(registration.user)" />
@@ -276,9 +278,10 @@ watch(pilotSearch, () => {
           </li>
         </TransitionGroup>
         <EmptyState v-else :icon="Check" :title="t('championships.noPendingRequests')" compact />
+        </Transition>
       </div>
 
-      <div v-else-if="tab === 'participants'" key="participants" class="manage__pane">
+      <div v-else-if="tab === 'participants'" key="participants" v-flow class="manage__pane">
         <div class="manage__add ui-sunken">
           <p class="manage__sub">{{ t('championships.addPilot') }}</p>
           <div class="manage__add-grid">
@@ -322,6 +325,7 @@ watch(pilotSearch, () => {
           </button>
         </div>
 
+        <Transition name="ui-swap" v-bind="pinned">
         <TransitionGroup v-if="approvedRegistrations.length" tag="ul" name="ui-fade" class="manage__list">
           <li v-for="registration in approvedRegistrations" :key="registration.id" class="person person--participant">
             <UserAvatar mini class="ui-avatar-sm" :src="registration.user.avatar_url" :color="registration.user.avatar_color" :label="pilotTitle(registration.user)" />
@@ -341,9 +345,10 @@ watch(pilotSearch, () => {
           </li>
         </TransitionGroup>
         <EmptyState v-else :icon="UserPlus" :title="t('champPage.manage.noParticipants')" compact />
+        </Transition>
       </div>
 
-      <div v-else key="stages" class="manage__pane">
+      <div v-else key="stages" v-flow class="manage__pane">
         <div class="manage__toolbar">
           <p class="manage__hint">{{ t('champPage.manage.stagesHint') }}</p>
           <button class="ui-btn ui-btn--sm" :class="stageCreateOpen ? 'ui-btn--ghost' : 'ui-btn--primary'" type="button" @click="toggleStageCreate">
@@ -351,7 +356,7 @@ watch(pilotSearch, () => {
           </button>
         </div>
 
-        <Transition name="ui-pop">
+        <Transition name="ui-swap" v-bind="pinned">
           <form v-if="stageCreateOpen" class="manage__stage-form ui-sunken" @submit.prevent="addStage">
             <p class="manage__sub">{{ t('champPage.manage.newStage') }}</p>
             <StageFields v-model="stageForm" :game="championship.game" :assets="assets" :zone="stageZone" :crew="Boolean(championship.is_crew_event)" />
@@ -361,7 +366,7 @@ watch(pilotSearch, () => {
           </form>
         </Transition>
 
-        <ul v-if="stages.length" class="manage__list">
+        <ul v-if="stages.length" v-flow class="manage__list">
           <li v-for="item in stages" :key="item.stage.id" class="manage__stage" :class="{ 'is-editing': editingStageId === item.stage.id }">
             <div class="manage__stage-row">
               <span class="manage__round ui-num">R{{ item.round }}</span>
@@ -375,7 +380,7 @@ watch(pilotSearch, () => {
                 <button class="ui-btn ui-btn--danger ui-btn--sm ui-btn--icon" type="button" :title="t('championships.deleteStage')" :aria-label="t('championships.deleteStage')" :disabled="item.stage.status === 'finished'" @click="deleteStage(item.stage)"><Trash2 :size="15" /></button>
               </div>
             </div>
-            <Transition name="ui-pop">
+            <Transition name="ui-swap" v-bind="pinned">
               <form v-if="editingStageId === item.stage.id" class="manage__stage-form" @submit.prevent="updateStage(item.stage.id)">
                 <StageFields v-model="stageEditForm" :game="championship.game" :assets="assets" :zone="stageEditZone" :originals="stageEditOriginals" :crew="Boolean(championship.is_crew_event)" name-required />
                 <div class="manage__form-actions">

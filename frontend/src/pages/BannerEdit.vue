@@ -304,7 +304,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="section banner-editor">
+  <section v-flow class="section banner-editor">
     <div class="section-header banner-editor-header">
       <div>
         <h1>{{ t('nav.banners') }}</h1>
@@ -317,7 +317,7 @@ onBeforeUnmount(() => {
 
     <p v-if="error" class="error">{{ error }}</p>
 
-    <div class="banner-editor-grid">
+    <div v-flow class="banner-editor-grid">
       <article v-for="banner in sortedBanners" :key="banner.position" class="card banner-editor-card">
         <div class="banner-card-head">
           <div>
@@ -350,7 +350,7 @@ onBeforeUnmount(() => {
           </label>
         </div>
 
-        <div class="banner-actions">
+        <div v-flow class="banner-actions">
           <span v-if="savedPosition === banner.position" class="pill">{{ t('common.saved') }}</span>
           <input :id="`banner-upload-${banner.position}`" class="visually-hidden" type="file" :accept="mediaUploadAccept" @change="uploadToPosition(banner, $event)" />
           <label class="button" :class="{ 'is-disabled': uploading[banner.position] }" :for="`banner-upload-${banner.position}`">
@@ -385,7 +385,7 @@ onBeforeUnmount(() => {
             <X :size="18" />
           </button>
         </div>
-        <div class="banner-image-view">
+        <div v-flow class="banner-image-view">
           <video v-if="isVideoUrl(openedBanner.image_url)" :src="openedBanner.image_url" controls autoplay playsinline></video>
           <img v-else :src="openedBanner.image_url" :alt="bannerMeta(openedBanner.position).title" />
         </div>
@@ -431,7 +431,7 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <div class="banner-crop-tools">
+          <div v-flow class="banner-crop-tools">
             <div class="banner-crop-size">
               <span>{{ t('banners.cropSize') }}</span>
               <strong>{{ cropTarget.width }}x{{ cropTarget.height }} px</strong>

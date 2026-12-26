@@ -94,7 +94,7 @@ function shortDate(value) {
 </script>
 
 <template>
-  <section class="reg ui-glass ui-glass--strong" :class="`is-${phase}`" :aria-label="t('championships.registration')">
+  <section v-flow class="reg ui-glass ui-glass--strong" :class="`is-${phase}`" :aria-label="t('championships.registration')">
     <header class="reg__head">
       <span class="ui-eyebrow">{{ t('championships.registration') }}</span>
       <span class="ui-chip" :class="chip.tone ? `ui-chip--${chip.tone}` : ''">
@@ -116,7 +116,7 @@ function shortDate(value) {
 
     <div v-if="notice" class="reg__notice" :class="notice.tone ? `is-${notice.tone}` : ''" role="status">
       <component :is="notice.icon" class="reg__notice-icon" :size="20" aria-hidden="true" />
-      <div>
+      <div v-flow>
         <strong>{{ notice.title }}</strong>
         <p v-if="notice.text">{{ notice.text }}</p>
       </div>
@@ -128,7 +128,7 @@ function shortDate(value) {
       <LogIn :size="17" />{{ t('champPage.reg.loginCta') }}
     </RouterLink>
 
-    <form v-if="championship.can_apply" class="reg__form" @submit.prevent="emit('apply')">
+    <form v-if="championship.can_apply" v-flow class="reg__form" @submit.prevent="emit('apply')">
       <FormField :label="t('fields.pilotNumber')" :hint="t('champPage.reg.numberHint')" required>
         <template #default="{ id, describedBy }">
           <input
@@ -166,7 +166,7 @@ function shortDate(value) {
       <p class="reg__note">{{ t('champPage.reg.reviewNote') }}</p>
     </form>
 
-    <form v-if="canChangeMyCar" class="reg__form reg__form--car" @submit.prevent="emit('change-car')">
+    <form v-if="canChangeMyCar" v-flow class="reg__form reg__form--car" @submit.prevent="emit('change-car')">
       <CarField v-if="carClasses.length > 1" v-model="myCar" :classes="carClasses" />
       <FormField v-else :label="t('championships.myCar')" :hint="t('champPage.reg.myCarHint')">
         <template #default="{ id, describedBy }">

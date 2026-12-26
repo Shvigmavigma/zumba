@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ArrowUpRight, BarChart3, CheckCircle2, Clock3, Trophy, Users, Vote } from 'lucide-vue-next'
 import { useRoute } from 'vue-router'
 import { api } from '../api'
+import { pinned } from '../ui/motion/pin'
 
 const route = useRoute()
 const competition = ref(null)
@@ -333,12 +334,13 @@ onBeforeUnmount(() => {
             <span>{{ tab.label }}</span><small>{{ tab.count }} {{ tab.key === 'results' ? 'мест' : tab.count === 1 ? 'пара' : 'пар' }}</small>
           </button>
         </div>
+        <Transition name="ui-swap" v-bind="pinned">
         <div v-if="activeView === 'results'" class="standalone-results-panel">
           <header class="standalone-results-hero"><div><span class="standalone-results-kicker"><Trophy :size="15" />Финальные результаты</span><h2>Турнир завершён</h2><p>Итоговая таблица собрана по результатам всех пар.</p></div><div v-if="resultWinner" class="standalone-results-winner"><small>Победитель</small><strong>{{ resultWinner.participant.name }}</strong><span>{{ formatVotes(resultWinner.votes) }}</span></div></header>
           <div class="standalone-results-podium" v-if="resultRows.length"><article v-for="row in podiumRows" :key="row.participant_id" class="standalone-results-podium-card" :class="`place-${row.place}`"><span class="standalone-results-place">{{ row.place }}</span><div class="standalone-results-avatar"><img v-if="row.participant.images?.[0]" :src="mediaUrl(row.participant.images[0])" :alt="row.participant.name" /><span v-else>{{ participantInitials(row.participant) }}</span></div><strong>{{ row.participant.name }}</strong><span>{{ formatVotes(row.votes) }}</span><small>{{ resultTotalVotes ? Math.round((row.votes / resultTotalVotes) * 100) : 0 }}% голосов</small></article></div>
           <div class="standalone-results-ranking"><div class="standalone-results-ranking-head"><span>Место</span><span>Участник</span><span>Голоса</span></div><div v-for="row in resultRows.slice(3)" :key="row.participant_id" class="standalone-results-ranking-row"><b>{{ row.place }}</b><span class="standalone-results-ranking-name"><span class="standalone-results-mini-avatar">{{ participantInitials(row.participant) }}</span>{{ row.participant.name }}</span><strong>{{ formatVotes(row.votes) }}</strong></div><p v-if="resultRows.length <= 3" class="standalone-results-ranking-empty">Все участники вошли в подиум.</p></div>
         </div>
-        <div v-else class="standalone-bracket-scroll">
+        <div v-else :key="activeView" class="standalone-bracket-scroll">
           <div ref="bracketRoutesEl" class="standalone-bracket-routes" :class="{ 'is-double': isDoubleElimination }">
             <svg v-if="isDoubleElimination && connectorPaths.length" class="standalone-bracket-route-connectors" aria-hidden="true">
               <path v-for="connector in connectorPaths" :key="connector.key" :class="`is-${connector.kind}`" :d="connector.d"></path>
@@ -362,6 +364,7 @@ onBeforeUnmount(() => {
             </section>
           </div>
         </div>
+        </Transition>
       </template>
     </template>
   </section>

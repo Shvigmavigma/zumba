@@ -9,6 +9,7 @@ import PaginationControls from '../components/PaginationControls.vue'
 import { pilotName } from '../pilotDisplay'
 import { state } from '../store'
 import EmptyState from '../ui/EmptyState.vue'
+import { pinned, pinnedView } from '../ui/motion/pin'
 import PageHeader from '../ui/PageHeader.vue'
 import { prefersReducedMotion } from '../ui/motion/env'
 import TeamCard from './teams/TeamCard.vue'
@@ -561,12 +562,12 @@ watch(createOpen, (open) => {
         <TeamSwitcher v-if="selectedTeam" :teams="teams" :current-id="selectedTeam.id" :busy="busyTeams" @select="openTeam" @back="closeTeam" />
       </Transition>
 
-      <Transition :name="`teams-${navDirection}`" mode="out-in">
+      <Transition :name="`teams-${navDirection}`" v-bind="pinnedView">
         <!-- Deep link (?team=) still loading -->
         <EmptyState v-if="openingFromLink" key="opening" loading :title="t('teamsPage.loadingTeam')" />
 
         <!-- One team -->
-        <div v-else-if="selectedTeam" :key="`team-${selectedTeam.id}`" class="teams__detail">
+        <div v-else-if="selectedTeam" :key="`team-${selectedTeam.id}`" v-flow class="teams__detail">
           <TeamHero
             :team="selectedTeam"
             :busy="Boolean(busyTeams[selectedTeam.id])"
@@ -584,7 +585,7 @@ watch(createOpen, (open) => {
             @error="error = $event"
             @saved="saved = true"
           />
-          <div class="teams__detail-grid" :class="{ 'has-tools': selectedCanManage }">
+          <div v-flow class="teams__detail-grid" :class="{ 'has-tools': selectedCanManage }">
             <TeamRoster
               v-model:game="memberRatingGame"
               v-reveal="{ delay: 120, y: 18 }"
@@ -620,7 +621,7 @@ watch(createOpen, (open) => {
         </div>
 
         <!-- All teams -->
-        <div v-else key="grid" class="teams__browse">
+        <div v-else key="grid" v-flow class="teams__browse">
           <TeamSearchBar v-model="search" :loading="loading" :limit="config.member_limit" @submit="load" />
 
           <p v-if="!state.user" class="ui-alert ui-alert--info teams__guest">
@@ -638,6 +639,7 @@ watch(createOpen, (open) => {
             @reject="rejectCreateRequest"
           />
 
+          <Transition name="ui-swap" v-bind="pinned"><EmptyState v-if="loading && !teams.length" loading :title="t('ui.common.loading')" /></Transition>
           <template v-if="teams.length">
             <ul ref="teamGrid" class="teams__grid" :class="{ 'is-loading': loading }" :aria-busy="loading || null">
               <li v-for="(team, index) in pagedTeams" :key="team.id" v-reveal="{ delay: (index % gridColumns) * 70, y: 26 }">
@@ -646,14 +648,13 @@ watch(createOpen, (open) => {
             </ul>
             <PaginationControls v-model:page="teamPage" :page-size="teamPageSize" :total-items="teams.length" />
           </template>
-          <EmptyState v-else-if="loading" loading :title="t('ui.common.loading')" />
-          <EmptyState v-else-if="error" :icon="AlertCircle" :title="error">
+          <EmptyState v-else-if="!loading && error" :icon="AlertCircle" :title="error">
             <button class="ui-btn ui-btn--outline ui-btn--sm" type="button" @click="load"><RotateCcw :size="15" />{{ t('ui.common.retry') }}</button>
           </EmptyState>
-          <EmptyState v-else-if="appliedSearch" :icon="Search" :title="t('teamsPage.emptySearch.title')" :text="t('teamsPage.emptySearch.text')">
+          <EmptyState v-else-if="!loading && appliedSearch" :icon="Search" :title="t('teamsPage.emptySearch.title')" :text="t('teamsPage.emptySearch.text')">
             <button class="ui-btn ui-btn--outline ui-btn--sm" type="button" @click="resetSearch"><X :size="15" />{{ t('teamsPage.search.reset') }}</button>
           </EmptyState>
-          <EmptyState v-else :icon="Users" :title="t('teams.empty')" :text="t('teamsPage.empty.text')">
+          <EmptyState v-else-if="!loading" :icon="Users" :title="t('teams.empty')" :text="t('teamsPage.empty.text')">
             <button v-if="canCreateTeam" class="ui-btn ui-btn--primary ui-btn--sm" type="button" @click="createOpen = true"><Plus :size="15" />{{ t('teams.createTeam') }}</button>
           </EmptyState>
         </div>
@@ -758,7 +759,7 @@ watch(createOpen, (open) => {
 .teams-forward-leave-active,
 .teams-back-leave-active {
   transition:
-    opacity 180ms ease-in,
+    opacity 180ms linear,
     transform 200ms ease-in,
     filter 180ms ease-in;
 }

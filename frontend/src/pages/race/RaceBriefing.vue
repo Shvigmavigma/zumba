@@ -55,7 +55,7 @@ onBeforeUnmount(() => window.clearTimeout(copyTimer))
 </script>
 
 <template>
-  <section class="brief ui-card" aria-labelledby="race-brief-title">
+  <section v-flow class="brief ui-card" aria-labelledby="race-brief-title">
     <header class="ui-card__head">
       <div class="ui-card__title">
         <p class="ui-eyebrow ui-eyebrow--accent">{{ t('racePage.brief.eyebrow') }}</p>
@@ -67,9 +67,9 @@ onBeforeUnmount(() => window.clearTimeout(copyTimer))
 
     <RaceSchedule :race="race" />
 
-    <div class="brief__server">
+    <div v-flow class="brief__server">
       <span class="brief__server-icon"><Server :size="18" /></span>
-      <div class="brief__server-main">
+      <div v-flow class="brief__server-main">
         <span class="brief__label">{{ t('fields.server') }}</span>
         <a v-if="serverIsLink" class="brief__server-value" :href="modHref(race.server_link)" target="_blank" rel="noopener noreferrer">
           {{ race.server_link }}<ExternalLink :size="13" />
@@ -120,10 +120,10 @@ onBeforeUnmount(() => window.clearTimeout(copyTimer))
       </div>
     </dl>
 
-    <div v-if="mods.length" :id="MODS_ANCHOR_ID" class="brief__group brief__mods" :class="{ 'is-seen': modsSeen, 'is-flashing': modsFlashing }">
+    <div v-if="mods.length" v-flow :id="MODS_ANCHOR_ID" class="brief__group brief__mods" :class="{ 'is-seen': modsSeen, 'is-flashing': modsFlashing }">
       <h3 class="brief__label brief__label--alert"><WarningPulse :size="17" :calm="modsSeen" />{{ t('racePage.brief.modsRequired') }}</h3>
       <p class="brief__mods-note">{{ t('racePage.brief.modsNote') }}</p>
-      <ul class="brief__links">
+      <ul v-flow class="brief__links">
         <li v-for="mod in mods" :key="mod">
           <a v-if="isModLink(mod)" class="brief__mod" :href="modHref(mod)" target="_blank" rel="noopener noreferrer" @click="markModsSeen">
             <Package :size="15" />{{ mod }}<ExternalLink :size="13" />
@@ -141,10 +141,10 @@ onBeforeUnmount(() => window.clearTimeout(copyTimer))
       <p class="brief__muted">{{ t('racePage.brief.noMods') }}</p>
     </div>
 
-    <div class="brief__group">
+    <div v-flow class="brief__group">
       <h3 class="brief__label"><Car :size="13" />{{ t('fields.allowedCars') }} <span class="ui-num">{{ cars.length }}</span></h3>
-      <div v-if="cars.length">
-        <div v-for="group in carGroups" :key="group.name" :class="{ brief__class: group.name }">
+      <div v-if="cars.length" v-flow>
+        <div v-for="group in carGroups" :key="group.name" v-flow :class="{ brief__class: group.name }">
           <h4 v-if="group.name"><span class="ui-chip ui-chip--blue">{{ group.name }}</span></h4>
           <TransitionGroup tag="ul" name="ui-list" class="brief__cars">
             <li v-for="item in group.shown" :key="item" class="ui-chip">{{ item }}</li>

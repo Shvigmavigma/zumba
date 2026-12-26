@@ -82,9 +82,9 @@ function userMetaWithRerStatus(rating, excludeFromRer, teamName, teamAbbreviatio
 
 <template>
   <div v-dialog="() => $emit('close')" class="penalty-modal-backdrop" @click.self="$emit('close')">
-    <article class="card penalty-modal" role="dialog" aria-modal="true" :aria-label="t('raceDetails.penaltyDetails')">
+    <article v-flow class="card penalty-modal" role="dialog" aria-modal="true" :aria-label="t('raceDetails.penaltyDetails')">
       <div class="section-header penalty-modal-head">
-        <div>
+        <div v-flow>
           <h2>{{ t('raceDetails.penaltyDetails') }}</h2>
           <p v-if="penalty" class="muted">#{{ penalty.id }}</p>
         </div>
@@ -106,7 +106,7 @@ function userMetaWithRerStatus(rating, excludeFromRer, teamName, teamAbbreviatio
             <dt>{{ t('fields.race') }}</dt>
             <dd>{{ penalty.race_name || `#${penalty.race_id}` }}</dd>
           </div>
-          <div>
+          <div v-flow>
             <dt>{{ t('fields.target') }}</dt>
             <dd>{{ targetName(penalty) }} <span v-if="penalty.target_pilot_number !== null && penalty.target_pilot_number !== undefined" class="muted">#{{ formatPilotNumber(penalty.target_pilot_number) }} · {{ userMetaWithRerStatus(penalty.target_rating, penalty.target_exclude_from_rer, penalty.target_team_name, penalty.target_team_abbreviation) }}</span></dd>
           </div>

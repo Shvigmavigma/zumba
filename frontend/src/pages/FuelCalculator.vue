@@ -16,6 +16,7 @@ import FuelResults from './fuel/FuelResults.vue'
 import NumberField from './fuel/NumberField.vue'
 import { fuelCars, presets } from './fuel/fuelData'
 import { fuelFixed } from './fuel/fuelFormat'
+import { pinned } from '../ui/motion/pin'
 
 const { t } = useI18n()
 
@@ -252,7 +253,7 @@ onMounted(async () => {
 
           <SegmentedControl v-model="mode" block :options="modeOptions" :aria-label="t('fuelPage.sections.race')" />
 
-          <Transition name="fuel-swap" mode="out-in">
+          <Transition name="fuel-swap" v-bind="pinned">
             <div v-if="mode === 'time'" key="time" class="fuel__row">
               <NumberField v-model="raceHours" :label="t('fuelPage.hours')" :unit="t('fuelPage.units.hours')" min="0" step="1" inputmode="numeric" />
               <NumberField v-model="raceMinutes" :label="t('fuelPage.minutes')" :unit="t('fuelPage.units.minutes')" min="0" step="1" :nudge="5" inputmode="numeric" />
@@ -295,7 +296,7 @@ onMounted(async () => {
             <NumberField v-model="currentFuel" :label="t('fuelPage.current')" :hint="t('fuelPage.hints.current')" :unit="unit" min="0" step="0.1" placeholder="—" />
           </div>
 
-          <Transition name="ui-fade" mode="out-in">
+          <Transition name="ui-swap" mode="out-in">
             <p v-if="presetHint" :key="presetHint" class="fuel__tip"><Lightbulb :size="17" aria-hidden="true" /><span>{{ presetHint }}</span></p>
           </Transition>
         </section>
@@ -501,9 +502,12 @@ onMounted(async () => {
 }
 
 /* Field swap between timed and fixed-lap races. */
-.fuel-swap-enter-active,
-.fuel-swap-leave-active {
+.fuel-swap-enter-active {
   transition: opacity var(--dur-2) var(--ease-out), transform var(--dur-3) var(--ease-ios), filter var(--dur-2);
+}
+
+.fuel-swap-leave-active {
+  transition: opacity 140ms linear, transform 160ms var(--ease-out);
 }
 
 .fuel-swap-enter-from {

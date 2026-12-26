@@ -190,7 +190,7 @@
   opacity: 0.55;
 }
 
-/* Native checkbox styled as a rounded tick. */
+/* A checkbox (primitives.css) with its text. */
 .ui-check {
   display: inline-flex;
   align-items: center;
@@ -198,13 +198,6 @@
   color: var(--c-text);
   cursor: pointer;
   font-size: 14px;
-}
-
-.ui-check input {
-  width: 20px;
-  height: 20px;
-  margin: 0;
-  accent-color: var(--bm-blue);
 }
 
 /* ---------- Tables ---------- */

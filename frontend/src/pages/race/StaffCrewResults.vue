@@ -122,7 +122,7 @@ function uploadManual() {
       <strong><FileJson :size="15" /> {{ usesAcc ? t('raceDetails.uploadAccResults') : t('crews.results.acsmTitle') }}</strong>
       <span>{{ usesAcc ? t('crews.results.accHint') : t('crews.results.acsmHint') }}</span>
     </div>
-    <div class="crew-results__files">
+    <div v-flow class="crew-results__files">
       <label v-if="withQualification" class="crew-results__file">
         <span class="ui-label">{{ t('raceDetails.qualificationResultsJson') }}<template v-if="usesAcsm"> · {{ t('crews.results.optional') }}</template></span>
         <input class="staff-file" type="file" accept=".json,application/json" :required="usesAcc" @change="qualificationFile = $event.target.files?.[0] || null" />
@@ -137,7 +137,7 @@ function uploadManual() {
     </div>
   </form>
 
-  <form class="staff-block" @submit.prevent="uploadManual">
+  <form v-flow class="staff-block" @submit.prevent="uploadManual">
     <div class="staff-block__head">
       <strong>{{ t('crews.results.manualTitle') }}</strong>
       <span>{{ t('crews.results.manualHint') }} {{ t('racePage.staff.timeFormat') }}</span>
@@ -151,7 +151,7 @@ function uploadManual() {
         <label><span class="ui-label">{{ t('crews.results.best') }}</span><input v-model="row.best" class="ui-input ui-num" placeholder="1:45.123" /></label>
         <label v-if="withQualification"><span class="ui-label">{{ t('crews.results.quali') }}</span><input v-model="row.quali" class="ui-input ui-num" placeholder="1:44.987" /></label>
       </div>
-      <ul class="crew-results__drivers">
+      <ul v-flow class="crew-results__drivers">
         <li v-for="driver in row.drivers" :key="driver.user_id">
           <span>{{ driver.name }}</span>
           <label class="crew-results__driver-laps"><span class="ui-faint">{{ t('crews.results.driverLaps') }}</span><input v-model="driver.laps" class="ui-input ui-num" inputmode="numeric" :aria-label="`${driver.name}: ${t('crews.results.driverLaps')}`" /></label>

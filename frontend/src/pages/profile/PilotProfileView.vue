@@ -9,6 +9,7 @@ import PilotLiveryPanel from '../../components/PilotLiveryPanel.vue'
 import PilotLicenseCard from '../../components/PilotLicenseCard.vue'
 import ProfileAnalytics from '../../components/ProfileAnalytics.vue'
 import SegmentedControl from '../../ui/SegmentedControl.vue'
+import { pinned } from '../../ui/motion/pin'
 import PilotHero from './PilotHero.vue'
 import { countryLabel, gameLabel, roleLabel, statusLabel } from '../../i18nLabels'
 import { DEFAULT_LICENSE_TIERS, ratedGames, ratingForGame, ratingLicenseTier, ratingRaceCountForGame } from '../../pilotDisplay'
@@ -83,41 +84,47 @@ const details = computed(() => [
       <SegmentedControl v-model="tab" :options="tabs" :aria-label="t('profilePage.tabs.overview')" />
     </div>
 
-    <div v-show="tab === 'overview'" class="profile__panel" :class="{ 'is-active': tab === 'overview' }">
-      <section v-if="licences.length" class="ui-card">
-        <header class="ui-card__head">
-          <div class="ui-card__title">
-            <h2>{{ t('profilePage.licences.title') }}</h2>
+    <Transition name="ui-swap" v-bind="pinned">
+      <div v-show="tab === 'overview'" class="profile__panel">
+        <section v-if="licences.length" class="ui-card">
+          <header class="ui-card__head">
+            <div class="ui-card__title">
+              <h2>{{ t('profilePage.licences.title') }}</h2>
+            </div>
+            <p class="profile__hint">{{ t('profilePage.licences.hint') }}</p>
+          </header>
+          <div class="profile__licences">
+            <PilotLicenseCard v-for="(licence, index) in licences" :key="licence.game" v-reveal="{ delay: index * 90 }" :pilot="pilot" :game="licence.game" :rating="licence.rating" :tier="licence.tier" />
           </div>
-          <p class="profile__hint">{{ t('profilePage.licences.hint') }}</p>
-        </header>
-        <div class="profile__licences">
-          <PilotLicenseCard v-for="(licence, index) in licences" :key="licence.game" v-reveal="{ delay: index * 90 }" :pilot="pilot" :game="licence.game" :rating="licence.rating" :tier="licence.tier" />
-        </div>
-      </section>
+        </section>
 
-      <PilotLiveryPanel :user-id="pilot.id" :can-manage="canManageLivery" />
+        <PilotLiveryPanel :user-id="pilot.id" :can-manage="canManageLivery" />
 
-      <section class="ui-card">
-        <header class="ui-card__title">
-          <h2>{{ t('profilePage.about.title') }}</h2>
-        </header>
-        <dl class="ui-kv">
-          <div v-for="item in details" :key="item.label">
-            <dt>{{ item.label }}</dt>
-            <dd :title="String(item.value)">{{ item.value }}</dd>
-          </div>
-        </dl>
-      </section>
-    </div>
+        <section class="ui-card">
+          <header class="ui-card__title">
+            <h2>{{ t('profilePage.about.title') }}</h2>
+          </header>
+          <dl class="ui-kv">
+            <div v-for="item in details" :key="item.label">
+              <dt>{{ item.label }}</dt>
+              <dd :title="String(item.value)">{{ item.value }}</dd>
+            </div>
+          </dl>
+        </section>
+      </div>
+    </Transition>
 
-    <div v-show="tab === 'stats'" class="profile__panel" :class="{ 'is-active': tab === 'stats' }">
-      <ProfileAnalytics :user-id="pilot.id" :favorite-car="pilot.favorite_car" :user="pilot" @loaded="analytics = $event" />
-    </div>
+    <Transition name="ui-swap" v-bind="pinned">
+      <div v-show="tab === 'stats'" class="profile__panel">
+        <ProfileAnalytics :user-id="pilot.id" :favorite-car="pilot.favorite_car" :user="pilot" @loaded="analytics = $event" />
+      </div>
+    </Transition>
 
-    <div v-if="own" v-show="tab === 'account'" class="profile__panel" :class="{ 'is-active': tab === 'account' }">
-      <slot name="account" />
-    </div>
+    <Transition name="ui-swap" v-bind="pinned">
+      <div v-if="own" v-show="tab === 'account'" class="profile__panel">
+        <slot name="account" />
+      </div>
+    </Transition>
 
     <AvatarViewer
       :open="avatarOpen"
@@ -145,18 +152,6 @@ const details = computed(() => [
   gap: clamp(16px, 2vw, 22px);
 }
 
-.profile__panel.is-active {
-  animation: profile-panel 520ms var(--ease-ios);
-}
-
-@keyframes profile-panel {
-  from {
-    opacity: 0;
-    filter: blur(6px);
-    transform: translateY(10px);
-  }
-}
-
 .profile__hint {
   max-width: 46ch;
   margin: 0;
@@ -169,11 +164,5 @@ const details = computed(() => [
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr));
   gap: 16px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .profile__panel.is-active {
-    animation: none;
-  }
 }
 </style>

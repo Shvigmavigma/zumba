@@ -99,7 +99,7 @@ onBeforeUnmount(() => window.clearInterval(clockInterval))
 <template>
   <section v-if="showNotice" v-glide-height="detailsOpen" class="mod-notice" :class="{ 'is-rejected': rejection }" role="status">
     <component :is="rejection ? ShieldAlert : Shield" class="mod-notice__icon" :size="19" />
-    <div class="mod-notice__content">
+    <div v-flow class="mod-notice__content">
       <strong class="mod-notice__title">
         {{ isUnderReview ? t('profile.waitingApproval') : isRejectedRegistration ? t('profile.registrationRejected') : t('profile.profileRequestRejected') }}
       </strong>
@@ -109,7 +109,7 @@ onBeforeUnmount(() => window.clearInterval(clockInterval))
       <p v-else>{{ t('profile.accountUnderReview') }}</p>
       <p v-if="rejection" class="mod-notice__meta">{{ t('profile.requestSubmittedAt', { date: formatDate(rejection.rejected_at) }) }}</p>
 
-      <div v-if="rejection" class="mod-notice__actions">
+      <div v-if="rejection" v-flow class="mod-notice__actions">
         <button class="ui-btn ui-btn--ghost ui-btn--sm" type="button" :aria-expanded="detailsOpen" @click="detailsOpen = !detailsOpen">
           <Eye v-if="!detailsOpen" :size="15" />
           <ChevronDown v-else :size="15" />
@@ -130,7 +130,7 @@ onBeforeUnmount(() => window.clearInterval(clockInterval))
         </button>
       </div>
 
-      <div v-if="detailsOpen && rejection" class="mod-notice__card">
+      <div v-if="detailsOpen && rejection" v-flow class="mod-notice__card">
         <div class="mod-notice__card-head">
           <h2>{{ t('profile.rejectedRequestCard') }}</h2>
           <button class="ui-btn ui-btn--ghost ui-btn--icon ui-btn--sm" type="button" :aria-label="t('common.close')" @click="detailsOpen = false"><X :size="16" /></button>

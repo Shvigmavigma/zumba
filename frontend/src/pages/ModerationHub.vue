@@ -7,6 +7,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import PageHeader from '../ui/PageHeader.vue'
 import SegmentedControl from '../ui/SegmentedControl.vue'
+import { pinned } from '../ui/motion/pin'
 import { moderationCounts, refreshModerationCounts } from '../moderationCounts'
 
 const { t } = useI18n()
@@ -36,7 +37,7 @@ onMounted(refreshModerationCounts)
     <PageHeader :title="t('nav.moderation')" />
     <SegmentedControl :model-value="tab" :options="tabs" :aria-label="t('moderation.tabs.aria')" @update:model-value="open" />
     <RouterView v-slot="{ Component }">
-      <Transition name="ui-swap" mode="out-in">
+      <Transition name="ui-swap" v-bind="pinned">
         <component :is="Component" embedded />
       </Transition>
     </RouterView>

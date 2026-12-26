@@ -12,7 +12,7 @@ const emit = defineEmits(['update:modelValue'])
 
 <template>
   <div class="class-picker">
-    <ul class="class-picker__list" :aria-label="label">
+    <ul v-flow class="class-picker__list" :aria-label="label">
       <li v-for="item in items" :key="item.key">
         <button class="class-picker__item" :class="{ 'is-active': item.key === modelValue }" type="button" :aria-current="item.key === modelValue || undefined" @click="emit('update:modelValue', item.key)">
           <span class="class-picker__name">{{ item.name }}</span>

@@ -8,6 +8,7 @@ import SegmentedControl from '../../ui/SegmentedControl.vue'
 import { state } from '../../store'
 import { formatInTimeZone } from '../../timezone'
 import { pluralBucket, seasonProgress, statusKey, statusTone } from './helpers'
+import { pinned } from '../../ui/motion/pin'
 
 const props = defineProps({
   championships: { type: Array, default: () => [] },
@@ -65,7 +66,7 @@ function shortDay(value) {
       <SegmentedControl v-model="filter" :options="filterOptions" :aria-label="t('championships.filterAria')" />
     </div>
 
-    <Transition name="picker-swap" mode="out-in">
+    <Transition name="picker-swap" v-bind="pinned">
       <div v-if="cards.length" :key="listKey" class="picker__strip">
         <button
           v-for="(card, index) in cards"
@@ -262,9 +263,12 @@ function shortDay(value) {
   gap: 6px;
 }
 
-.picker-swap-enter-active,
-.picker-swap-leave-active {
+.picker-swap-enter-active {
   transition: opacity var(--dur-2) var(--ease-out), transform var(--dur-3) var(--ease-ios);
+}
+
+.picker-swap-leave-active {
+  transition: opacity 140ms linear, transform 160ms var(--ease-out);
 }
 
 .picker-swap-enter-from {

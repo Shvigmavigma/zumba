@@ -7,6 +7,7 @@ import { useI18n } from 'vue-i18n'
 import { AlertTriangle, Check, ExternalLink, ShieldCheck, X } from 'lucide-vue-next'
 import CrewCard from '../components/crews/CrewCard.vue'
 import EmptyState from '../ui/EmptyState.vue'
+import { pinned } from '../ui/motion/pin'
 import PageHeader from '../ui/PageHeader.vue'
 import SegmentedControl from '../ui/SegmentedControl.vue'
 import { crewApi, crewPilotName } from '../crews'
@@ -117,20 +118,21 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="crew-mod" :class="embedded ? 'crew-mod--embedded' : 'ui-page ui-shell'">
+  <div v-flow class="crew-mod" :class="embedded ? 'crew-mod--embedded' : 'ui-page ui-shell'">
     <PageHeader v-if="!embedded" :eyebrow="t('crews.moderation.eyebrow')" :title="t('crews.moderation.title')" :lead="t('crews.moderation.lead')" />
     <p v-else class="ui-faint crew-mod__lead">{{ t('crews.moderation.lead') }}</p>
 
     <SegmentedControl :model-value="status" :options="statusOptions" :size="embedded ? 'sm' : undefined" :aria-label="t('crews.moderation.filterAria')" @update:model-value="setStatus" />
 
-    <Transition name="ui-fade"><p v-if="error" class="ui-alert" role="alert"><AlertTriangle :size="18" />{{ error }}</p></Transition>
-    <Transition name="ui-fade"><p v-if="notice" class="ui-alert ui-alert--success" role="status"><Check :size="18" />{{ notice }}</p></Transition>
+    <Transition name="ui-swap" v-bind="pinned"><p v-if="error" class="ui-alert" role="alert"><AlertTriangle :size="18" />{{ error }}</p></Transition>
+    <Transition name="ui-swap" v-bind="pinned"><p v-if="notice" class="ui-alert ui-alert--success" role="status"><Check :size="18" />{{ notice }}</p></Transition>
 
-    <EmptyState v-if="loading" loading :title="t('ui.common.loading')" />
+    <Transition name="ui-swap" v-bind="pinned"><EmptyState v-if="loading" loading :title="t('ui.common.loading')" /></Transition>
     <!-- The list stays mounted, so the last card still leaves with its animation before the empty state shows. -->
-    <Transition v-else name="crew-mod-empty"><EmptyState v-if="!crews.length" :icon="ShieldCheck" :title="t('crews.moderation.empty')" /></Transition>
+    <Transition name="crew-mod-empty" v-bind="pinned"><EmptyState v-if="!loading && !crews.length" :key="status" :icon="ShieldCheck" :title="t('crews.moderation.empty')" /></Transition>
 
-    <TransitionGroup v-if="!loading" tag="div" name="ui-list" class="crew-mod__list">
+    <Transition name="ui-swap" v-bind="pinned">
+    <TransitionGroup v-if="!loading" :key="status" tag="div" name="ui-list" class="crew-mod__list">
       <CrewCard v-for="crew in crews" :key="crew.id" :crew="crew" :max-pilots="crew.event?.crew_max_pilots || 0" show-status>
         <dl class="crew-mod__facts">
           <div>
@@ -148,13 +150,13 @@ onMounted(load)
 
         <details v-if="crew.history?.length" class="crew-mod__history">
           <summary>{{ t('crews.moderation.history', { count: crew.history.length }) }}</summary>
-          <ol>
+          <ol v-flow>
             <li v-for="(entry, index) in crew.history" :key="index"><span class="ui-faint">{{ when(entry.at) }}</span> {{ historyLabel(crew, entry) }}</li>
           </ol>
         </details>
 
-        <div v-if="crew.status === 'pending'" class="crew-mod__actions">
-          <Transition name="ui-pop" mode="out-in">
+        <div v-if="crew.status === 'pending'" v-flow class="crew-mod__actions">
+          <Transition name="ui-swap" v-bind="pinned">
           <form v-if="rejectingId === crew.id" class="crew-mod__reject" @submit.prevent="reject(crew)">
             <label class="crew-mod__reason">
               <span class="ui-label">{{ t('crews.moderation.reasonLabel') }}</span>
@@ -174,6 +176,7 @@ onMounted(load)
         </div>
       </CrewCard>
     </TransitionGroup>
+    </Transition>
   </div>
 </template>
 
@@ -212,7 +215,12 @@ onMounted(load)
   transition: opacity var(--dur-2) var(--ease-out) 200ms;
 }
 
-.crew-mod-empty-enter-from {
+.crew-mod-empty-leave-active {
+  transition: opacity 140ms linear;
+}
+
+.crew-mod-empty-enter-from,
+.crew-mod-empty-leave-to {
   opacity: 0;
 }
 

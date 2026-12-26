@@ -17,8 +17,13 @@ export function useRowOrder(move) {
     // Near the edge of the window the page goes along.
     if (pointer.y < EDGE) window.scrollBy(0, -10)
     else if (pointer.y > window.innerHeight - EDGE) window.scrollBy(0, 10)
-    const row = document.elementFromPoint(pointer.x, pointer.y)?.closest('[data-row]')
-    if (row && list?.contains(row)) {
+    // By place, not by what is under the pointer: the rows slide there (v-flow).
+    const y = pointer.y - list.getBoundingClientRect().top
+    const row = [...list.querySelectorAll(':scope > [data-row]:not([inert])')].find((item) => {
+      const top = item.offsetTop - (item.offsetParent === list ? 0 : list.offsetTop)
+      return y >= top && y < top + item.offsetHeight
+    })
+    if (row) {
       const to = Number(row.dataset.row)
       if (to !== dragging.value) {
         move(dragging.value, to)

@@ -5,6 +5,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { AlertCircle, Clock3, ExternalLink, Pencil } from 'lucide-vue-next'
 import FormField from '../ui/FormField.vue'
+import { pinned } from '../ui/motion/pin'
 import { IRACING_ID_PATTERN, iracingIdIsValid, iracingIdState } from '../iracing'
 
 const props = defineProps({ user: { type: Object, required: true } })
@@ -35,7 +36,7 @@ function keep() {
 </script>
 
 <template>
-  <section id="iracing" class="ir ui-card" aria-labelledby="iracing-id-title">
+  <section v-flow id="iracing" class="ir ui-card" aria-labelledby="iracing-id-title">
     <header class="ui-card__head">
       <div class="ui-card__title"><h2 id="iracing-id-title">{{ t('iracing.id.title') }}</h2></div>
       <span class="ui-chip" :class="TONES[id.status]">{{ t(`iracing.id.status.${id.status}`) }}</span>
@@ -50,6 +51,7 @@ function keep() {
       </span>
     </div>
 
+    <Transition name="ui-swap" v-bind="pinned">
     <div v-if="shown && !editing" class="ir__current ui-sunken">
       <div>
         <span class="ir__number">{{ shown }}</span>
@@ -58,7 +60,7 @@ function keep() {
       <button class="ui-btn ui-btn--outline ui-btn--sm" type="button" @click="edit"><Pencil :size="15" />{{ t('iracing.id.change') }}</button>
     </div>
     <div v-else class="ir__cols">
-      <div class="ir__field">
+      <div v-flow class="ir__field">
         <FormField v-slot="{ id: fieldId, describedBy, invalid }" :label="t('iracing.id.label')" :hint="shown ? t('iracing.id.clearHint') : t('iracing.id.privacy')" :error="error" :optional-label="t('profileEdit.optional')">
           <input
             :id="fieldId"
@@ -83,6 +85,7 @@ function keep() {
         <a class="ui-link" :href="HELP_URL" target="_blank" rel="noopener noreferrer">{{ t('iracing.id.whereLink') }} <ExternalLink :size="13" /></a>
       </div>
     </div>
+    </Transition>
 
     <p v-if="id.removing" class="ui-alert ui-alert--info"><Clock3 :size="17" />{{ t('iracing.id.removing', { confirmed: id.confirmed }) }}</p>
     <p v-else-if="id.pending" class="ui-alert ui-alert--info"><Clock3 :size="17" />{{ id.confirmed ? t('iracing.id.replacing', { pending: id.pending, confirmed: id.confirmed }) : t('iracing.id.pending') }}</p>

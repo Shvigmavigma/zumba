@@ -34,8 +34,8 @@ const members = computed(() => props.crew.members.filter((member) => member.stat
 <template>
   <article class="crew" :class="{ 'is-mine': mine }">
     <span class="crew__plate ui-num" aria-hidden="true">{{ crew.race_number ? formatPilotNumber(crew.race_number) : '—' }}</span>
-    <div class="crew__main">
-      <div class="crew__head">
+    <div v-flow class="crew__main">
+      <div v-flow class="crew__head">
         <strong class="crew__name">{{ crew.display_name }}</strong>
         <span v-if="showStatus" class="ui-chip" :class="`ui-chip--${STATUS_TONES[crew.status]}`">{{ t(`crews.status.${crew.status}`) }}</span>
         <span v-if="maxPilots" class="ui-faint ui-num crew__seats" :title="t('crews.card.seatsTitle')">{{ t('crews.card.seats', { used: seats, max: maxPilots }) }}</span>

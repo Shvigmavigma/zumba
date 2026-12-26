@@ -34,7 +34,7 @@ onMounted(load)
 <template>
   <AdminBlock :title="t('adminUsers.auditTitle')" :hint="t('adminUsers.auditHint')" :collapsed="isCollapsed" @toggle="isCollapsed = !isCollapsed">
     <template #aside>
-      <div class="adm-actions">
+      <div v-flow class="adm-actions">
         <button class="ui-btn ui-btn--sm" type="button" :disabled="loading" @click="load"><RefreshCw :size="15" />{{ t('adminUsers.auditRefresh') }}</button>
         <button v-if="canClear" class="ui-btn ui-btn--danger ui-btn--sm" type="button" :disabled="loading" @click="emit('clear')"><Trash2 :size="15" />{{ t('adminUsers.auditClear') }}</button>
       </div>

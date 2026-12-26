@@ -38,14 +38,14 @@ onBeforeUnmount(release)
 </script>
 
 <template>
-  <div class="image-slot" :class="[`is-${shape}`, surface && `on-${surface}`]">
+  <div v-flow class="image-slot" :class="[`is-${shape}`, surface && `on-${surface}`]">
     <label class="image-slot__pick" :class="{ 'is-pending': pending, 'is-busy': saving }">
       <input class="ui-sr" type="file" accept="image/png,image/jpeg,image/webp,image/gif" :aria-label="[context, label].filter(Boolean).join(': ')" :disabled="saving" @change="emit('pick', $event)" />
       <img v-if="shown" :src="shown" alt="" @error="broken = !pending" />
       <span v-else class="image-slot__empty"><ImagePlus :size="20" aria-hidden="true" />{{ t('adminUsers.pickFile') }}</span>
       <span v-if="shown" class="image-slot__over" aria-hidden="true"><ImagePlus :size="16" />{{ t('adminUsers.replaceFile') }}</span>
     </label>
-    <div class="image-slot__foot">
+    <div v-flow class="image-slot__foot">
       <span class="image-slot__label">{{ label }}</span>
       <span role="status"><span v-if="saved && !file" class="adm-saved"><Check :size="14" aria-hidden="true" />{{ t('common.saved') }}</span></span>
     </div>

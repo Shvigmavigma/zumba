@@ -12,6 +12,8 @@ import {
 } from '../raceAssetsDraft'
 import { updateRaceAssetsCache } from '../raceDisplay'
 import EmptyState from '../ui/EmptyState.vue'
+import { prefersReducedMotion } from '../ui/motion/env'
+import { pinned } from '../ui/motion/pin'
 import SegmentedControl from '../ui/SegmentedControl.vue'
 import AdminBlock from './admin/AdminBlock.vue'
 import ClassPicker from './admin/ClassPicker.vue'
@@ -94,7 +96,9 @@ function reset() {
 
 async function focusField(key, field = 'name') {
   await nextTick()
-  root.value?.querySelector(`[data-field="${key}-${field}"]`)?.focus()
+  const input = root.value?.querySelector(`[data-field="${key}-${field}"]`)
+  input?.focus({ preventScroll: true })
+  input?.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
 }
 
 function addTrack() {
@@ -227,16 +231,19 @@ onMounted(load)
 
 <template>
   <AdminBlock :class="{ 'race-assets--dirty': dirty }" tag="form" novalidate :title="t('adminUsers.raceAssetsTitle')" :hint="t('adminUsers.raceAssetsHint')" :collapsed="isCollapsed" @toggle="isCollapsed = !isCollapsed" @submit="save" @input="saved = false; problem = null">
+    <Transition name="ui-swap" v-bind="pinned">
     <EmptyState v-if="loading" class="race-assets__loading" loading :title="t('ui.common.loading')" />
     <EmptyState v-else-if="!draft" :title="t('adminUsers.raceAssets.loadFailed')"><button class="ui-btn" type="button" @click="load">{{ t('adminUsers.raceAssets.retry') }}</button></EmptyState>
-    <div v-else ref="root" class="race-assets">
+    <div v-else ref="root" v-flow class="race-assets">
       <div class="race-assets__bar">
         <SegmentedControl v-model="game" :options="gameOptions" size="sm" :aria-label="t('fields.game')" @update:model-value="search = ''" />
         <SegmentedControl v-model="view" class="race-assets__views" :options="views" navigation-style :aria-label="t('adminUsers.raceAssets.viewsAria')" />
       </div>
 
+      <Transition name="ui-swap" v-bind="pinned">
+      <div :key="`${game}-${view}`" v-flow="!query" class="race-assets__view">
       <template v-if="view === 'tracks'">
-        <div class="race-assets__tools">
+        <div v-flow class="race-assets__tools">
           <input v-if="current.tracks.length > 8" v-model="search" class="ui-input race-assets__search" type="search" :placeholder="t('adminUsers.raceAssets.searchTrack')" :aria-label="t('adminUsers.raceAssets.searchTrack')" @keydown.enter.prevent />
           <button class="ui-btn ui-btn--sm" type="button" @click="addTrack"><Plus :size="15" />{{ t('adminUsers.raceAssets.addTrack') }}</button>
         </div>
@@ -245,7 +252,7 @@ onMounted(load)
           <div class="race-assets__track race-assets__names" aria-hidden="true">
             <span></span><span></span><span>{{ t('adminUsers.raceAssets.trackName') }}</span><span class="race-assets__lap">{{ t('adminUsers.raceAssets.lap') }}</span><span></span>
           </div>
-          <ul class="race-assets__rows" data-rows>
+          <ul v-flow="!query" class="race-assets__rows" data-rows>
             <li v-for="{ row, index } in shownTracks" :key="row.key" class="race-assets__track" :class="{ 'is-dragged': dragging === index }" :data-row="index">
               <button class="race-assets__grip" type="button" :disabled="Boolean(query)" :title="t('adminUsers.raceAssets.move')" :aria-label="`${t('adminUsers.raceAssets.move')}: ${row.name}`" @pointerdown="startDrag($event, index)" @keydown="onHandleKey($event, index, current.tracks.length)"><GripVertical :size="16" /></button>
               <label class="race-assets__photo" :class="{ 'is-empty': !row.image, 'is-off': !row.savedName }" :title="row.savedName ? t('adminUsers.raceAssets.changePhoto') : t('adminUsers.raceAssets.photoAfterSave')">
@@ -269,7 +276,8 @@ onMounted(load)
           <ClassPicker :model-value="activeClass.key" :items="classItems" :label="t('adminUsers.raceAssets.classesAria')" @update:model-value="chosenClass[game] = $event">
             <div><button class="ui-btn ui-btn--sm" type="button" @click="addClass"><Plus :size="15" />{{ t('adminUsers.raceAssets.addClass') }}</button></div>
           </ClassPicker>
-          <section class="adm-part">
+          <Transition name="ui-swap" v-bind="pinned">
+          <section v-flow :key="activeClass.key" class="adm-part">
             <div class="race-assets__class">
               <label class="adm-field"><span>{{ t('adminUsers.raceAssets.className') }}</span><input v-model="activeClass.name" class="ui-input" maxlength="50" :data-field="`${activeClass.key}-class`" :aria-invalid="isWrong(activeClass.key, 'class')" @keydown.enter.prevent /></label>
               <div class="adm-actions">
@@ -278,7 +286,7 @@ onMounted(load)
                 <button class="ui-btn ui-btn--ghost ui-btn--icon" type="button" :title="t('adminUsers.raceAssets.removeClass')" :aria-label="`${t('adminUsers.raceAssets.removeClass')}: ${activeClass.name}`" @click="removeClass"><Trash2 :size="16" /></button>
               </div>
             </div>
-            <ul v-if="activeClass.cars.length" class="race-assets__grid">
+            <ul v-if="activeClass.cars.length" v-flow class="race-assets__grid">
               <li v-for="row in activeClass.cars" :key="row.key">
                 <input v-model="row.name" class="ui-input adm-cell" maxlength="160" :data-field="`${row.key}-name`" :aria-label="t('adminUsers.raceAssets.carName')" :aria-invalid="isWrong(row.key, 'name')" :placeholder="t('adminUsers.raceAssets.carName')" :title="row.name" @keydown.enter.prevent="addCar" @paste="pasteNames($event, activeClass.cars, row, newCar)" />
                 <button class="ui-btn ui-btn--ghost ui-btn--icon" type="button" :title="t('common.delete')" :aria-label="`${t('common.delete')}: ${row.name}`" @click="remove(activeClass.cars, row)"><Trash2 :size="16" /></button>
@@ -289,6 +297,7 @@ onMounted(load)
               <p class="adm-note">{{ t('adminUsers.raceAssets.pasteHint') }}</p>
             </div>
           </section>
+          </Transition>
         </div>
       </template>
 
@@ -298,7 +307,7 @@ onMounted(load)
           <input v-model="search" class="ui-input race-assets__search" type="search" :placeholder="t('adminUsers.raceAssets.searchModel')" :aria-label="t('adminUsers.raceAssets.searchModel')" @keydown.enter.prevent />
           <button class="ui-btn ui-btn--sm" type="button" @click="addModel"><Plus :size="15" />{{ t('adminUsers.raceAssets.addModel') }}</button>
         </div>
-        <ul class="race-assets__grid race-assets__grid--models">
+        <ul v-flow="!query" class="race-assets__grid race-assets__grid--models">
           <li v-for="row in shownModels" :key="row.key">
             <input v-model="row.id" class="ui-input ui-mono adm-cell" inputmode="numeric" maxlength="3" :data-field="`${row.key}-id`" :aria-label="`ID: ${row.name}`" :aria-invalid="isWrong(row.key, 'id')" placeholder="ID" @keydown.enter.prevent />
             <input v-model="row.name" class="ui-input adm-cell" maxlength="160" :data-field="`${row.key}-name`" :aria-label="t('adminUsers.raceAssets.carName')" :aria-invalid="isWrong(row.key, 'name')" :placeholder="t('adminUsers.raceAssets.carName')" :title="row.name" @keydown.enter.prevent="addModel" />
@@ -307,7 +316,10 @@ onMounted(load)
         </ul>
         <p v-if="!shownModels.length" class="adm-note">{{ t('adminUsers.raceAssets.nothingFound') }}</p>
       </template>
+      </div>
+      </Transition>
     </div>
+    </Transition>
     <template v-if="draft" #actions>
       <SaveActions :saving="saving" :saved="saved && !dirty" :disabled="!dirty" />
       <template v-if="dirty && !saving">
@@ -324,7 +336,8 @@ onMounted(load)
   min-height: 80vh;
 }
 
-.race-assets {
+.race-assets,
+.race-assets__view {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;

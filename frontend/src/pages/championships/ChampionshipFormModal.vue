@@ -74,11 +74,18 @@ function toggleClass(name) {
   form.value = { ...form.value, classes: toggleInList(form.value.classes || [], name) }
 }
 
+// Stages have no id yet: by place, deleting one would look like deleting the last.
+let lastStageKey = 0
+const stageKeys = ref([])
+watch(() => props.open, () => { stageKeys.value = (form.value.stages || []).map(() => lastStageKey += 1) }, { immediate: true })
+
 function addStage() {
+  stageKeys.value = [...stageKeys.value, lastStageKey += 1]
   form.value = { ...form.value, stages: [...form.value.stages, { ...defaultStage(), is_team_event: form.value.is_team_event }] }
 }
 
 function removeStage(index) {
+  stageKeys.value = stageKeys.value.filter((_, position) => position !== index)
   form.value = { ...form.value, stages: form.value.stages.filter((_, position) => position !== index) }
 }
 
@@ -143,7 +150,7 @@ watch(() => props.open, async (open) => {
           <section class="champ-modal__section">
             <h3 class="champ-modal__step"><span class="ui-num">02</span>{{ t('champPage.form.classes') }} <span class="champ-modal__req" aria-hidden="true">*</span></h3>
             <p class="champ-modal__hint">{{ t('champPage.form.classesHint') }}</p>
-            <div v-if="assets.classes?.length" class="champ-modal__classes" role="group" :aria-label="t('champPage.form.classes')">
+            <div v-if="assets.classes?.length" v-flow class="champ-modal__classes" role="group" :aria-label="t('champPage.form.classes')">
               <button
                 v-for="item in assets.classes"
                 :key="item.name"
@@ -183,7 +190,7 @@ watch(() => props.open, async (open) => {
 
           <section class="champ-modal__section">
             <h3 class="champ-modal__step"><span class="ui-num">04</span>{{ t('champPage.form.rules') }}</h3>
-            <div class="champ-modal__switches">
+            <div v-flow class="champ-modal__switches">
               <SwitchToggle v-model="fields.car_change_allowed" :label="t('championships.carCanChange')" :hint="t('champPage.form.carChangeHint')" />
               <SwitchToggle v-model="fields.is_team_event" :label="t('champPage.form.teamChampionship')" :hint="t('champPage.form.teamHint')" />
               <SwitchToggle v-model="crewEnabled" :label="t('crews.format.crewChampionship')" :hint="t('crews.format.crewChampionshipHint')" />
@@ -200,8 +207,8 @@ watch(() => props.open, async (open) => {
               <button class="ui-btn ui-btn--outline ui-btn--sm" type="button" @click="addStage"><Plus :size="15" />{{ t('championships.stage') }}</button>
             </div>
             <p class="champ-modal__hint">{{ t('champPage.form.stagesHint') }}</p>
-            <TransitionGroup tag="ol" name="ui-fade" class="champ-modal__stage-list">
-              <li v-for="(stage, index) in form.stages" :key="index" class="champ-modal__stage ui-sunken">
+            <ol v-flow class="champ-modal__stage-list">
+              <li v-for="(stage, index) in form.stages" :key="stageKeys[index]" class="champ-modal__stage ui-sunken">
                 <div class="champ-modal__stage-head">
                   <strong class="ui-num">R{{ index + 1 }}</strong>
                   <button class="ui-btn ui-btn--ghost ui-btn--sm ui-btn--icon" type="button" :title="t('championships.deleteStage')" :aria-label="t('championships.deleteStage')" @click="removeStage(index)"><Trash2 :size="15" /></button>
@@ -216,7 +223,7 @@ watch(() => props.open, async (open) => {
                   @update:model-value="updateStage(index, $event)"
                 />
               </li>
-            </TransitionGroup>
+            </ol>
           </section>
 
           <footer class="champ-modal__footer">

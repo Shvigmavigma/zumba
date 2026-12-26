@@ -8,6 +8,7 @@ import { useI18n } from 'vue-i18n'
 import PilotRoles from '../PilotRoles.vue'
 import UserAvatar from '../UserAvatar.vue'
 import AccountStatus from './AccountStatus.vue'
+import { pinned } from '../../ui/motion/pin'
 import { roleLabel } from '../../i18nLabels'
 import { formatPilotNumber } from '../../pilotDisplay'
 
@@ -66,10 +67,12 @@ watch(() => props.user.id, () => { if (root.value) root.value.scrollTop = 0 })
 
 <template>
   <div class="pilot-card" :class="{ 'is-overlay': overlay }" @mousedown.self="emit('close')">
-    <section ref="root" class="pilot-card__panel" :role="overlay ? 'dialog' : 'region'" :aria-modal="overlay || undefined" :aria-label="t('adminUsers.userDetailsTitle')" tabindex="-1">
+    <section v-flow ref="root" class="pilot-card__panel" :role="overlay ? 'dialog' : 'region'" :aria-modal="overlay || undefined" :aria-label="t('adminUsers.userDetailsTitle')" tabindex="-1">
+      <Transition name="ui-swap" v-bind="pinned">
+      <div :key="user.id" v-flow class="pilot-card__body">
       <header class="pilot-card__head">
         <UserAvatar :src="user.avatar_url" :color="user.avatar_color" :label="user.nickname || user.login" />
-        <div class="pilot-card__name">
+        <div v-flow class="pilot-card__name">
           <h2>{{ user.nickname || user.login }}</h2>
           <p class="adm-note"><template v-if="user.nickname && user.nickname !== user.login">@{{ user.login }} · </template>#{{ formatPilotNumber(user.pilot_number) }} · {{ user.first_name }} {{ user.last_name }}</p>
           <AccountStatus :user="user" />
@@ -79,7 +82,7 @@ watch(() => props.user.id, () => { if (root.value) root.value.scrollTop = 0 })
 
       <p v-if="restriction" class="adm-note">{{ restriction }}</p>
 
-      <div class="adm-actions">
+      <div v-flow class="adm-actions">
         <button v-if="canEdit" class="ui-btn ui-btn--primary ui-btn--sm" type="button" @click="emit('edit')"><Edit3 :size="15" />{{ t('common.edit') }}</button>
         <button v-if="user.status === 'timeout'" class="ui-btn ui-btn--sm" type="button" :disabled="system || busy" @click="emit('end-timeout')"><TimerOff :size="15" />{{ t('adminUsers.endTimeout') }}</button>
         <button v-else class="ui-btn ui-btn--sm" type="button" :disabled="untouchable" @click="emit('timeout')"><Timer :size="15" />{{ t('adminUsers.issueTimeout') }}</button>
@@ -89,7 +92,7 @@ watch(() => props.user.id, () => { if (root.value) root.value.scrollTop = 0 })
         <button v-if="canReturn" class="ui-btn ui-btn--sm" type="button" @click="emit('return')"><ArrowLeft :size="15" />{{ t('adminUsers.backToPilotProfile') }}</button>
       </div>
 
-      <div class="adm-settings pilot-card__settings">
+      <div v-flow class="adm-settings pilot-card__settings">
         <label class="adm-setting">
           <span>{{ t('adminUsers.access') }}</span>
           <select class="ui-select" :value="user.role" :disabled="system || busy" @change="emit('role', $event.target.value)">
@@ -97,7 +100,7 @@ watch(() => props.user.id, () => { if (root.value) root.value.scrollTop = 0 })
           </select>
         </label>
         <div class="adm-setting">
-          <span class="pilot-card__titles">
+          <span v-flow class="pilot-card__titles">
             {{ t('adminUsers.rolesOfPilot') }}
             <PilotRoles :roles="user.pilot_roles" :limit="50" />
           </span>
@@ -129,15 +132,22 @@ watch(() => props.user.id, () => { if (root.value) root.value.scrollTop = 0 })
         <p class="adm-note"><Shield :size="14" aria-hidden="true" />{{ t('adminUsers.passwordHashHidden') }}</p>
         <button class="ui-btn ui-btn--danger ui-btn--sm" type="button" :disabled="system || isSelf || busy" @click="emit('remove')"><Trash2 :size="15" />{{ t('adminUsers.deleteAccount') }}</button>
       </footer>
+      </div>
+      </Transition>
     </section>
   </div>
 </template>
 
 <style scoped>
-.pilot-card__panel {
+.pilot-card__body {
   display: grid;
   align-content: start;
   gap: 20px;
+  min-width: 0;
+}
+
+.pilot-card__panel {
+  position: relative;
   min-width: 0;
   padding: 20px;
   overflow-y: auto;
@@ -155,7 +165,7 @@ watch(() => props.user.id, () => { if (root.value) root.value.scrollTop = 0 })
   transition: top 260ms var(--ease-ios);
 }
 
-/* Beside the list it only fades in: the list makes room for it at once. */
+/* Beside the list it slides in with the room the list makes (AdminUserList). */
 .pilot-card:not(.is-overlay) .pilot-card__panel {
   animation: pilot-card-fade 200ms var(--ease-out);
   max-height: calc(100dvh - var(--adm-card-top, 0px) - 16px);

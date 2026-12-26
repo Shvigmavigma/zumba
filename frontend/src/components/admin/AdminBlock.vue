@@ -5,6 +5,7 @@
 import { useId } from 'vue'
 import { ChevronDown } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
+import { pinned } from '../../ui/motion/pin'
 
 defineProps({
   title: { type: String, required: true },
@@ -32,20 +33,26 @@ function onSubmit(event) {
           <ChevronDown :size="18" aria-hidden="true" />
         </button>
       </h2>
-      <div v-show="!collapsed" v-if="hint || $slots.aside" class="adm-block__about">
-        <p v-if="hint" class="adm-note">{{ hint }}</p>
-        <slot name="aside" />
-      </div>
+      <Transition name="ui-swap" v-bind="pinned">
+        <div v-flow v-show="!collapsed" v-if="hint || $slots.aside" class="adm-block__about">
+          <p v-if="hint" class="adm-note">{{ hint }}</p>
+          <slot name="aside" />
+        </div>
+      </Transition>
     </header>
-    <div v-show="!collapsed" :id="bodyId" class="adm-block__body">
-      <slot />
-      <footer v-if="$slots.actions" class="adm-actions adm-block__actions"><slot name="actions" /></footer>
-    </div>
+    <Transition name="ui-swap" v-bind="pinned">
+      <div v-flow v-show="!collapsed" :id="bodyId" class="adm-block__body">
+        <slot />
+        <footer v-if="$slots.actions" class="adm-actions adm-block__actions"><slot name="actions" /></footer>
+      </div>
+    </Transition>
   </component>
 </template>
 
 <style scoped>
 .adm-block {
+  /* The folding text is pinned and cut off by the gliding height (v-glide-height). */
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 20px;

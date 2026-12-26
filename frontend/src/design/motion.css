@@ -1,7 +1,7 @@
-/* Route transitions: iOS-style push — the old page dims away, the new one settles in.
-   Pages change tens of times a visit, so the swap stays short: the old page
-   leaves in 140ms (ease-out, never ease-in: it answers the click at once) and
-   the new one is readable within ~300ms instead of the former 760ms. */
+/* Route transitions: the old page fades where it stood (ui/motion/pin.js) while
+   the new one settles in over it, so the screen is never empty between them.
+   A fade out is linear: on --ease-out 70% of it was gone in two frames, which
+   read as a cut. Opacity only: scaling or blurring a page this tall steps in Gecko. */
 .route-enter-active {
   transition:
     opacity 260ms var(--ease-out),
@@ -10,10 +10,7 @@
 }
 
 .route-leave-active {
-  transition:
-    opacity 140ms var(--ease-out),
-    transform 140ms var(--ease-out),
-    filter 140ms var(--ease-out);
+  transition: opacity 200ms linear;
 }
 
 .route-enter-from {
@@ -24,8 +21,6 @@
 
 .route-leave-to {
   opacity: 0;
-  filter: blur(4px);
-  transform: scale(0.992);
 }
 
 /* Generic fade/scale used by popovers, sheets and dialogs. */
@@ -87,17 +82,19 @@
 }
 
 /* Tabs that are switched often: a short crossfade, no slide. */
+/* Important: a block's own scoped transition or dimming (.is-loading) outranks
+   these classes and would cut the fade. */
 .ui-swap-enter-active {
-  transition: opacity 200ms var(--ease-out);
+  transition: opacity 200ms var(--ease-out) !important;
 }
 
 .ui-swap-leave-active {
-  transition: opacity 100ms var(--ease-out);
+  transition: opacity 140ms linear !important;
 }
 
 .ui-swap-enter-from,
 .ui-swap-leave-to {
-  opacity: 0;
+  opacity: 0 !important;
 }
 
 .ui-sheet-enter-active,
@@ -140,6 +137,17 @@
   z-index: 2;
 }
 
+/* From the site to Wrapped or to a bracket and back (router.js): the new screen fades in over the old one. */
+.is-frame-swap::view-transition-new(root) {
+  animation: frame-in 260ms linear;
+}
+
+@keyframes frame-in {
+  from {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .route-enter-active,
   .route-leave-active,
@@ -149,8 +157,6 @@
   .ui-modal-enter-active > *,
   .ui-modal-leave-active,
   .ui-modal-leave-active > *,
-  .ui-swap-enter-active,
-  .ui-swap-leave-active,
   .ui-sheet-enter-active,
   .ui-sheet-leave-active,
   .ui-list-move,
@@ -159,8 +165,12 @@
     transition: none;
   }
 
-  .route-enter-from,
-  .route-leave-to {
+  .ui-swap-enter-active,
+  .ui-swap-leave-active {
+    transition: none !important;
+  }
+
+  .route-enter-from {
     filter: none;
     transform: none;
   }

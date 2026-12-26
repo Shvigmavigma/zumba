@@ -54,6 +54,7 @@ function toggle(value) {
 .game-choice {
   position: relative;
   display: grid;
+  align-content: start;
   gap: 4px;
   min-height: 76px;
   padding: 12px 14px;
@@ -94,6 +95,8 @@ function toggle(value) {
   color: var(--c-text-3);
   font-size: 12px;
   line-height: 1.3;
+  /* The site keeps checkbox labels on one line; a full name wraps. */
+  white-space: normal;
 }
 
 /* The selected tile is tinted, so the faint tone no longer reads on it. */

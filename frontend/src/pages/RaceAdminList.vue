@@ -134,7 +134,7 @@ watch(page, load)
 </script>
 
 <template>
-  <section class="section race-admin-page">
+  <section v-flow class="section race-admin-page">
     <div class="section-header race-admin-header">
       <div>
         <h1>{{ t('raceAdmin.title') }}</h1>
@@ -189,7 +189,7 @@ watch(page, load)
           <tr v-for="race in races" :key="race.id">
             <td>
               <div class="race-admin-title">
-                <div class="race-admin-title-row">
+                <div v-flow class="race-admin-title-row">
                   <a v-if="isExternalRace(race)" :href="raceOpenHref(race)" target="_blank" rel="noopener noreferrer">{{ race.name }}</a>
                   <RouterLink v-else :to="raceOpenHref(race)">{{ race.name }}</RouterLink>
                   <span v-if="race.is_team_event" class="status-badge race-team-badge">{{ t('raceFilters.teamBadge') }}</span>
@@ -222,7 +222,7 @@ watch(page, load)
               <span v-else class="muted">-</span>
             </td>
             <td>
-              <div class="race-admin-actions">
+              <div v-flow class="race-admin-actions">
                 <a v-if="isExternalRace(race)" class="icon-button" :href="raceOpenHref(race)" target="_blank" rel="noopener noreferrer" :title="t('common.open')">
                   <Eye :size="16" />
                 </a>

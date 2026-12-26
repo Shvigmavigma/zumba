@@ -16,6 +16,7 @@ import { api } from '../../api'
 import LicenseBadge from '../../components/LicenseBadge.vue'
 import PilotRoles from '../../components/PilotRoles.vue'
 import EmptyState from '../../ui/EmptyState.vue'
+import { pinned } from '../../ui/motion/pin'
 import SegmentedControl from '../../ui/SegmentedControl.vue'
 import { gameOptions } from '../../i18nLabels'
 import { formatPilotNumber } from '../../pilotDisplay'
@@ -359,7 +360,8 @@ async function deleteTrackImage() {
 
     <p v-if="trackError" class="ui-alert">{{ trackError }}</p>
 
-    <div v-if="filteredTrackSummaries.length" ref="trackGrid" class="tracks__grid">
+    <Transition name="ui-swap" v-bind="pinned">
+    <div v-if="filteredTrackSummaries.length" ref="trackGrid" :key="trackGame" class="tracks__grid">
       <button
         v-for="(track, index) in filteredTrackSummaries"
         :key="track.track_id"
@@ -384,8 +386,9 @@ async function deleteTrackImage() {
       </button>
     </div>
     <EmptyState v-else :loading="trackLoading" :icon="MapPinned" :title="trackLoading ? t('ui.common.loading') : t('common.noMatches')" compact />
+    </Transition>
 
-    <section class="records ui-card ui-card--flush">
+    <section v-flow class="records ui-card ui-card--flush">
       <TrackRecordsHero
         :track="selectedTrack"
         :image="selectedTrackSummary?.image_url || ''"
@@ -398,7 +401,8 @@ async function deleteTrackImage() {
         @delete-image="deleteTrackImage"
       />
 
-      <div v-if="selectedTrackRows.length" class="ui-table-wrap records__table">
+      <Transition name="ui-swap" v-bind="pinned">
+      <div v-if="selectedTrackRows.length" :key="`${trackGame}-${selectedTrack}`" class="ui-table-wrap records__table">
         <table class="ui-table">
           <thead>
             <tr>
@@ -410,7 +414,7 @@ async function deleteTrackImage() {
               <th>{{ t('fields.race') }}</th>
             </tr>
           </thead>
-          <tbody :key="selectedTrack" class="records__body">
+          <tbody class="records__body">
             <tr v-for="(row, index) in selectedTrackRows" :key="`${row.raceId}-${row.pilotKey}`" :style="{ '--i': index }">
               <td data-label="#"><span class="ui-pos" :class="index < 3 ? `ui-pos--${index + 1}` : ''">{{ index + 1 }}</span></td>
               <td :data-label="t('roles.pilot')">
@@ -435,6 +439,7 @@ async function deleteTrackImage() {
         </table>
       </div>
       <EmptyState v-else class="records__empty" :icon="Timer" :title="selectedTrack ? t('tracks.noResults') : t('pilotsPage.tracks.pickTrack')" compact />
+      </Transition>
     </section>
   </div>
 </template>

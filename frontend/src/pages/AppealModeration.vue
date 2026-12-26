@@ -74,16 +74,16 @@ onMounted(load)
 </script>
 
 <template>
-  <section class="section appeal-moderation-page">
+  <section v-flow class="section appeal-moderation-page">
     <div class="section-header">
       <h1>{{ t('nav.appeals') }}</h1>
       <span class="pill">{{ appeals.length }}</span>
     </div>
     <p v-if="error" class="error">{{ error }}</p>
 
-    <div class="appeal-list">
+    <div v-flow class="appeal-list">
       <article v-for="appeal in appeals" :key="appeal.id" class="card appeal-card" :class="`appeal-${appeal.status}`">
-        <div class="appeal-card-main">
+        <div v-flow class="appeal-card-main">
           <div class="section-header appeal-card-head">
             <div>
               <strong>#{{ appeal.id }} - {{ statusLabel(t, appeal.status) }}</strong>
@@ -100,7 +100,7 @@ onMounted(load)
           <p v-if="appeal.rejection_reason" class="muted">{{ appeal.rejection_reason }}</p>
         </div>
 
-        <div class="appeal-card-actions">
+        <div v-flow class="appeal-card-actions">
           <template v-if="isPending(appeal)">
             <label class="field">
               <span>{{ t('fields.rejectionReason') }}</span>

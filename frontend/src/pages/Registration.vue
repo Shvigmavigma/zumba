@@ -261,10 +261,10 @@ onMounted(() => {
 
     <WizardSteps ref="stepsRef" :steps="steps" :current="step" @select="goTo" />
 
-    <form ref="formEl" class="reg__form" novalidate @submit.prevent="onSubmit">
+    <form v-flow ref="formEl" class="reg__form" novalidate @submit.prevent="onSubmit">
       <Transition :name="`reg-${direction}`" mode="out-in" @after-enter="focusStep">
         <!-- 1. Steam -->
-        <section v-if="currentKey === 'steam'" key="steam" class="reg__step">
+        <section v-if="currentKey === 'steam'" key="steam" v-flow class="reg__step">
           <div class="reg__step-head">
             <h2>{{ t('authPage.register.steam.title') }}</h2>
             <p>{{ t('authPage.register.steam.text') }}</p>
@@ -361,9 +361,9 @@ onMounted(() => {
             </FormField>
           </div>
           <!-- The documents open in a new tab: leaving the page would drop the Steam confirmation. -->
-          <fieldset class="reg__consents">
+          <fieldset v-flow class="reg__consents">
             <legend class="ui-sr">{{ t('authPage.register.consents.legend') }}</legend>
-            <div v-for="consent in CONSENTS" :key="consent.field" class="reg__consent" :class="{ 'is-invalid': errorFor(consent.field) }">
+            <div v-for="consent in CONSENTS" :key="consent.field" v-flow class="reg__consent" :class="{ 'is-invalid': errorFor(consent.field) }">
               <label class="ui-check">
                 <input v-model="form[consent.field]" type="checkbox" required :aria-invalid="Boolean(errorFor(consent.field))" :aria-describedby="errorFor(consent.field) ? `reg-${consent.field}-error` : undefined" @change="touch(consent.field)" />
                 <span>
@@ -379,7 +379,7 @@ onMounted(() => {
 
       <p v-if="error" class="ui-alert" role="alert">{{ error }}</p>
 
-      <footer class="reg__nav">
+      <footer v-flow class="reg__nav">
         <button v-if="step > 0" class="ui-btn ui-btn--ghost" type="button" @click="goTo(step - 1)"><ArrowLeft :size="17" />{{ t('authPage.register.back') }}</button>
         <span class="reg__progress ui-mono">{{ t('authPage.register.stepOf', { current: step + 1, total: STEP_KEYS.length }) }}</span>
         <button v-if="!isLast" class="ui-btn ui-btn--primary" type="submit" :disabled="currentKey === 'steam' && !steamConnected">
@@ -401,7 +401,7 @@ onMounted(() => {
       <LicensePreview :form="form" :steam-connected="steamConnected" />
       <div class="reg__after">
         <p class="ui-eyebrow">{{ t('authPage.register.after.title') }}</p>
-        <ol>
+        <ol v-flow>
           <li v-for="(item, index) in tm('authPage.register.after.items')" :key="index">
             <span class="ui-num">{{ index + 1 }}</span>{{ item }}
           </li>
@@ -676,6 +676,11 @@ onMounted(() => {
 .reg-back-enter-active,
 .reg-back-leave-active {
   transition: opacity 260ms var(--ease-out), transform 420ms var(--ease-ios), filter 260ms var(--ease-out);
+}
+
+.reg-forward-leave-active,
+.reg-back-leave-active {
+  transition: opacity 140ms linear, transform 160ms var(--ease-out);
 }
 
 .reg-forward-enter-from,

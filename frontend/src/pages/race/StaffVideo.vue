@@ -21,7 +21,7 @@ watch(() => props.videoFile, (file) => {
 
 <template>
   <form class="staff-block" @submit.prevent="emit('upload')">
-    <div class="staff-block__head">
+    <div v-flow class="staff-block__head">
       <strong>{{ t('raceDetails.videoTitle') }}<template v-if="race.video_filename"> · {{ race.video_filename }}</template></strong>
       <span>{{ t('raceDetails.videoHint') }}</span>
     </div>
@@ -35,7 +35,7 @@ watch(() => props.videoFile, (file) => {
         @change="emit('video-file', $event)"
       />
     </label>
-    <div class="staff-actions">
+    <div v-flow class="staff-actions">
       <button class="ui-btn ui-btn--primary" type="submit" :disabled="pending || !videoFile">
         <Upload :size="16" />{{ race.video_url ? t('raceDetails.replaceVideo') : t('raceDetails.uploadVideo') }}
       </button>

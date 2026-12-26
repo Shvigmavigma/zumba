@@ -9,6 +9,7 @@ import PaginationControls from '../components/PaginationControls.vue'
 import PilotRoles from '../components/PilotRoles.vue'
 import UserAvatar from '../components/UserAvatar.vue'
 import EmptyState from '../ui/EmptyState.vue'
+import { pinned } from '../ui/motion/pin'
 import PageHeader from '../ui/PageHeader.vue'
 import SegmentedControl from '../ui/SegmentedControl.vue'
 import TierPlate from './pilots/TierPlate.vue'
@@ -34,6 +35,10 @@ const sort = ref('rating_desc')
 const ratingGame = ref('ACC')
 const error = ref('')
 const loading = ref(true)
+// What the list on screen was loaded for: another game, order or page crossfades
+// with it, while a search keeps the rows that still match.
+const rosterView = ref('')
+const rosterSwapped = ref(false)
 const page = ref(1)
 const pageSize = 20
 const hasNextPage = computed(() => pilots.value.length === pageSize)
@@ -50,6 +55,7 @@ const showPodium = computed(() => sort.value === 'rating_desc' && page.value ===
 
 async function load() {
   loading.value = true
+  const view = `${ratingGame.value}-${sort.value}-${page.value}`
   try {
     const params = new URLSearchParams()
     if (search.value.trim()) params.set('search', search.value.trim())
@@ -58,6 +64,8 @@ async function load() {
     params.set('limit', String(pageSize))
     params.set('offset', String((page.value - 1) * pageSize))
     pilots.value = await api(`/users/pilots?${params.toString()}`)
+    rosterSwapped.value = Boolean(rosterView.value)
+    rosterView.value = view
     error.value = ''
   } catch (err) {
     error.value = err.message
@@ -106,7 +114,7 @@ function pilotCountry(pilot) {
       </template>
     </PageHeader>
 
-    <Transition name="ui-fade" mode="out-in">
+    <Transition name="ui-swap" v-bind="pinned">
       <div v-if="activeTab === 'pilots'" key="pilots" class="pilots__panel">
         <div class="pilots__controls">
           <SegmentedControl v-model="ratingGame" :options="gameChoices" :aria-label="t('fields.game')" />
@@ -128,7 +136,7 @@ function pilotCountry(pilot) {
           </label>
         </div>
 
-        <ul class="tiers" :aria-label="t('pilotsPage.tiersTitle')">
+        <ul v-flow class="tiers" :aria-label="t('pilotsPage.tiersTitle')">
           <TierPlate
             v-for="(step, index) in ladder"
             :key="step.name"
@@ -142,7 +150,8 @@ function pilotCountry(pilot) {
 
         <p v-if="error" class="ui-alert">{{ error }}</p>
 
-        <div class="roster" :class="{ 'is-loading': loading && pilots.length }" role="table" :aria-label="t('pilotTabs.pilots')">
+        <Transition name="ui-swap" v-bind="pinned">
+        <div :key="rosterView" class="roster" :class="{ 'is-loading': loading && pilots.length, 'is-swap': rosterSwapped }" role="table" :aria-label="t('pilotTabs.pilots')">
           <div class="roster__head" role="row">
             <span role="columnheader">{{ t('pilotsPage.columns.place') }}</span>
             <span role="columnheader">{{ t('pilotsPage.columns.pilot') }}</span>
@@ -155,7 +164,7 @@ function pilotCountry(pilot) {
 
           <article
             v-for="(pilot, index) in pilots"
-            :key="`${ratingGame}-${pilot.id}`"
+            :key="pilot.id"
             class="roster__row rank-surface"
             :class="{ [`is-p${index + 1}`]: showPodium && index < 3, 'is-me': state.user?.id === pilot.id }"
             :data-rank="rankOf(pilot)"
@@ -200,6 +209,7 @@ function pilotCountry(pilot) {
             <button v-if="search" class="ui-btn ui-btn--outline ui-btn--sm" type="button" @click="search = ''">{{ t('pilotsPage.resetSearch') }}</button>
           </EmptyState>
         </div>
+        </Transition>
 
         <PaginationControls v-model:page="page" :page-size="pageSize" :loaded-count="pilots.length" :has-next="hasNextPage" />
       </div>
@@ -340,8 +350,14 @@ function pilotCountry(pilot) {
   min-height: 68px;
   border-bottom: 1px solid var(--c-line);
   animation: roster-in 560ms var(--ease-out) both;
-  animation-delay: calc(var(--i) * 28ms);
+  /* Capped: going back lands far down the list. */
+  animation-delay: calc(min(var(--i), 12) * 28ms);
   transition: background-color var(--dur-2);
+}
+
+/* A turned page is read from its bottom, where the last rows would come a second late. */
+.roster.is-swap .roster__row {
+  animation: none;
 }
 
 @keyframes roster-in {

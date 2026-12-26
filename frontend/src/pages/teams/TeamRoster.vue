@@ -10,6 +10,7 @@ import { filterPilots, pilotName, sortPilots } from '../../pilotDisplay'
 import EmptyState from '../../ui/EmptyState.vue'
 import SegmentedControl from '../../ui/SegmentedControl.vue'
 import MemberRow from './MemberRow.vue'
+import { pinned } from '../../ui/motion/pin'
 
 const PAGE_SIZE = 10
 const RANKED_SORTS = ['rating_desc', 'sr_desc']
@@ -49,7 +50,7 @@ watch(visible, () => {
 </script>
 
 <template>
-  <section class="roster ui-card" aria-labelledby="team-roster-title">
+  <section v-flow class="roster ui-card" aria-labelledby="team-roster-title">
     <header class="roster__head">
       <div class="roster__title">
         <p class="ui-eyebrow ui-eyebrow--accent">{{ t('teamsPage.roster.eyebrow', { count: members.length, limit: team.member_limit }) }}</p>
@@ -72,6 +73,7 @@ watch(visible, () => {
       </label>
     </div>
 
+    <Transition name="ui-swap" v-bind="pinned">
     <TransitionGroup v-if="paged.length" tag="ol" name="ui-list" class="roster__list">
       <li v-for="(member, index) in paged" :key="member.id">
         <MemberRow
@@ -107,6 +109,7 @@ watch(visible, () => {
       :title="members.length ? t('common.noMatches') : t('teams.noMembers')"
       :text="members.length ? t('teamsPage.roster.noMatchesText') : ''"
     />
+    </Transition>
 
     <PaginationControls v-model:page="page" :page-size="PAGE_SIZE" :total-items="visible.length" />
   </section>

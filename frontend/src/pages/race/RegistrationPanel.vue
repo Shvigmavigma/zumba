@@ -18,6 +18,7 @@ import { formatPilotNumber } from '../../pilotDisplay'
 import { state } from '../../store'
 import { personName, pilotNumberIssue } from './raceFormat'
 import { useRaceMods } from './useRaceMods'
+import { pinned } from '../../ui/motion/pin'
 
 const props = defineProps({
   race: { type: Object, required: true },
@@ -91,7 +92,7 @@ const title = computed(() => {
 </script>
 
 <template>
-  <section id="race-registration" class="reg ui-card" :class="{ 'is-entered': isEntered, 'ui-beam': !isEntered && !full }" aria-labelledby="race-reg-title">
+  <section v-flow id="race-registration" class="reg ui-card" :class="{ 'is-entered': isEntered, 'ui-beam': !isEntered && !full }" aria-labelledby="race-reg-title">
     <header class="ui-card__head">
       <div class="ui-card__title">
         <p class="ui-eyebrow ui-eyebrow--accent">{{ t('racePage.form.eyebrow') }}</p>
@@ -100,15 +101,15 @@ const title = computed(() => {
       <span v-if="isEntered" class="ui-chip ui-chip--green"><span class="ui-dot ui-dot--green"></span>{{ t('racePage.form.confirmed') }}</span>
     </header>
 
-    <Transition name="race-swap" mode="out-in">
+    <Transition name="race-swap" v-bind="pinned">
       <!-- Team entry already submitted -->
-      <div v-if="isTeam && teamRegistered" key="team-entered" class="reg__ticket">
+      <div v-if="isTeam && teamRegistered" key="team-entered" v-flow class="reg__ticket">
         <span class="reg__plate ui-num">{{ formatPilotNumber(myTeamRegistration.race_number) }}</span>
-        <div class="reg__ticket-main">
+        <div v-flow class="reg__ticket-main">
           <strong>{{ myTeamRegistration.team_name || t('raceDetails.teams') }}</strong>
           <span><Car :size="14" />{{ carWithClass(race.car_classes, myTeamRegistration.car_model) }}</span>
           <span v-if="myTeamRegistration.livery" class="reg__livery" :title="t('liveryField.label')"><Paintbrush :size="14" />{{ myTeamRegistration.livery }}</span>
-          <ol class="reg__chain">
+          <ol v-flow class="reg__chain">
             <li v-for="(driver, index) in myTeamRegistration.drivers || []" :key="driver.user_id || index">
               <b class="ui-num">{{ index + 1 }}</b>{{ driverName(driver) }}
             </li>
@@ -120,7 +121,7 @@ const title = computed(() => {
       </div>
 
       <!-- Team entry form -->
-      <form v-else-if="isTeam" key="team-form" class="reg__form" @submit.prevent="emit('register')">
+      <form v-else-if="isTeam" key="team-form" v-flow class="reg__form" @submit.prevent="emit('register')">
         <p v-if="!canManageTeam" class="ui-alert ui-alert--info"><Info :size="18" />{{ t('racePage.form.ownerOnly') }}</p>
         <template v-else>
           <p class="reg__lead">{{ t('racePage.form.teamLead') }}</p>
@@ -145,7 +146,7 @@ const title = computed(() => {
 
           <LiveryField v-if="isAc" v-model="livery" />
 
-          <div class="reg__drivers">
+          <div v-flow class="reg__drivers">
             <div class="reg__drivers-head">
               <span class="ui-label">{{ t('racePage.form.drivers') }}</span>
               <span class="ui-faint">{{ t('racePage.form.driversHint') }}</span>
@@ -162,7 +163,7 @@ const title = computed(() => {
                 </span>
               </li>
             </TransitionGroup>
-            <ol v-if="selectedDrivers.length" class="reg__chain reg__chain--preview" :aria-label="t('racePage.form.order')">
+            <ol v-if="selectedDrivers.length" v-flow class="reg__chain reg__chain--preview" :aria-label="t('racePage.form.order')">
               <li v-for="(member, index) in selectedDrivers" :key="`selected-team-driver-${member.id}`">
                 <b class="ui-num">{{ index + 1 }}</b>{{ memberName(member) }} <span class="ui-faint ui-num">#{{ formatPilotNumber(member.pilot_number) }}</span>
               </li>
@@ -186,7 +187,7 @@ const title = computed(() => {
       <!-- Solo entry already submitted -->
       <div v-else-if="registered" key="solo-entered" class="reg__ticket">
         <span class="reg__plate ui-num">{{ myEntry ? formatPilotNumber(myEntry.pilot_number) : '—' }}</span>
-        <div class="reg__ticket-main">
+        <div v-flow class="reg__ticket-main">
           <strong><CheckCircle2 :size="16" />{{ isChampionshipStage ? t('raceDetails.championshipStageRegistered') : t('raceDetails.alreadyRegistered') }}</strong>
           <span v-if="myEntry?.car_model"><Car :size="14" />{{ carWithClass(race.car_classes, myEntry.car_model) }}</span>
           <span v-if="myEntry?.livery" class="reg__livery" :title="t('liveryField.label')"><Paintbrush :size="14" />{{ myEntry.livery }}</span>
@@ -200,9 +201,9 @@ const title = computed(() => {
       <IracingGate v-else-if="iracingBlock" key="iracing-gate" :reason="iracingBlock" />
 
       <!-- Solo entry form -->
-      <form v-else key="solo-form" class="reg__form" @submit.prevent="emit('register')">
+      <form v-else key="solo-form" v-flow class="reg__form" @submit.prevent="emit('register')">
         <p class="reg__lead">{{ isChampionshipStage ? t('raceDetails.championshipStageRegistrationHint') : t(hasClasses ? 'carField.lead' : 'racePage.form.lead') }}</p>
-        <div class="reg__row" :class="{ 'is-single': isChampionshipStage }">
+        <div v-flow class="reg__row" :class="{ 'is-single': isChampionshipStage }">
           <CarField v-model="car" :cars="race.allowed_cars || []" :classes="race.car_classes || []" :hint="t('racePage.form.carHint')" />
           <FormField
             v-if="!isChampionshipStage"
@@ -234,7 +235,7 @@ const title = computed(() => {
           <WarningPulse :size="17" :calm="modsSeen" />{{ t('racePage.form.modsReminder') }}
           <button class="ui-link" type="button" @click="showMods">{{ t('racePage.form.modsOpen') }}</button>
         </p>
-        <div class="reg__submit">
+        <div v-flow class="reg__submit">
           <div v-if="!isChampionshipStage" class="reg__preview" aria-hidden="true">
             <span class="reg__plate reg__plate--sm ui-num" :class="{ 'is-empty': !pilotNumber }">{{ pilotNumber || '000' }}</span>
             <span class="reg__preview-car">{{ car ? carWithClass(race.car_classes, car) : hasClasses ? t('carField.notChosen') : 'TBD' }}</span>
@@ -262,9 +263,12 @@ const title = computed(() => {
   gap: 18px;
 }
 
-.race-swap-enter-active,
-.race-swap-leave-active {
+.race-swap-enter-active {
   transition: opacity var(--dur-2) var(--ease-out), transform var(--dur-3) var(--ease-ios), filter var(--dur-2) var(--ease-out);
+}
+
+.race-swap-leave-active {
+  transition: opacity 140ms linear, transform 160ms var(--ease-out);
 }
 
 .race-swap-enter-from {

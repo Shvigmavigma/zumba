@@ -269,7 +269,7 @@ onMounted(async () => {
 <template>
   <section class="section card">
     <h1>{{ pageTitle }}</h1>
-    <form class="form" @submit.prevent="submit">
+    <form v-flow class="form" @submit.prevent="submit">
       <div class="form-row">
         <label class="field"><span>{{ t('fields.name') }}</span><input v-model="form.name" required /></label>
         <label class="field">
@@ -281,7 +281,7 @@ onMounted(async () => {
         </label>
       </div>
       <label v-if="!isLmuRace" class="field"><span>{{ t('fields.description') }}</span><textarea v-model="form.description" required /></label>
-      <div :class="{ 'form-row': !takesClasses }">
+      <div v-flow :class="{ 'form-row': !takesClasses }">
         <label class="field"><span>{{ isLmuRace ? t('fields.linkUrl') : t('fields.serverLink') }}</span><input v-model="form.server_link" required /></label>
         <label v-if="!takesClasses" class="field">
           <span>{{ t('fields.class') }}</span>
@@ -341,7 +341,7 @@ onMounted(async () => {
         <span>{{ t('fields.lmuResultsAt') }}</span>
         <input v-model="form.lmu_results_at" type="datetime-local" required /><ZonedTimeNote :wall="form.lmu_results_at" :zone="inputZone" :original="dateOriginals.lmu_results_at || ''" :choice="dateChoices.lmu_results_at || null" @update:choice="dateChoices.lmu_results_at = $event" />
       </label>
-      <div class="form-row race-edit-main-settings">
+      <div v-flow class="form-row race-edit-main-settings">
         <label v-if="!isLmuRace" class="field"><span>{{ t('fields.maxPilots') }}</span><input v-model.number="form.max_pilots" type="number" min="1" required /></label>
         <label class="field"><span>{{ t('raceDetails.mandatoryPitStops') }}</span><input v-model.number="form.required_pit_stops" type="number" min="0" max="20" step="1" required /></label>
         <label class="field">
@@ -351,17 +351,17 @@ onMounted(async () => {
           </select>
         </label>
       </div>
-      <div v-if="!isLmuRace" class="form-row">
+      <div v-if="!isLmuRace" v-flow class="form-row">
         <label class="field"><span>{{ t('fields.modsUrls') }}</span><textarea v-model="modsText" /></label>
         <label v-if="!isAssetRace" class="field"><span>{{ t('fields.allowedCars') }}</span><textarea v-model="carsText" /></label>
       </div>
       <template v-if="isAssetRace && !isLmuRace">
-        <section v-if="takesClasses" class="race-classes-editor">
+        <section v-if="takesClasses" v-flow class="race-classes-editor">
           <div class="section-header compact">
             <div><h3 id="race-classes-title">{{ t('carField.editorClasses') }}</h3><p class="muted">{{ t('carField.editorClassesHint') }}</p></div>
           </div>
           <p v-if="form.results" class="error">{{ t('carField.staleResults') }}</p>
-          <div class="race-class-options" role="group" aria-labelledby="race-classes-title">
+          <div v-flow class="race-class-options" role="group" aria-labelledby="race-classes-title">
             <label v-for="item in classChoices" :key="item.name" class="race-car-option">
               <input type="checkbox" :checked="chosenClasses.includes(item.name)" :disabled="chosenClasses.includes(item.name) ? chosenClasses.length === 1 : chosenClasses.length >= MAX_CLASSES" @change="toggleClass(item)" />
               <span>{{ item.name }}</span>
@@ -375,7 +375,7 @@ onMounted(async () => {
                 {{ pickedCars(item).length === item.cars.length ? t('common.clear') : t('raceAssets.selectAll') }}
               </button>
             </div>
-            <div class="race-class-options">
+            <div v-flow class="race-class-options">
               <label v-for="car in item.cars" :key="car" class="race-car-option">
                 <input v-model="form.allowed_cars" type="checkbox" :value="car" />
                 <span>{{ car }}</span>
@@ -391,7 +391,7 @@ onMounted(async () => {
             </button>
             <span class="pill">{{ t('raceAssets.selectedCars', { count: pickedCars(item).length, total: item.cars.length }) }}</span>
           </div>
-          <div class="race-car-grid">
+          <div v-flow class="race-car-grid">
             <label v-for="car in item.cars" :key="car" class="race-car-option">
               <input v-model="form.allowed_cars" type="checkbox" :value="car" />
               <span>{{ car }}</span>
@@ -400,7 +400,7 @@ onMounted(async () => {
         </div>
       </template>
       <label v-if="!isLmuRace"><input v-model="form.has_qualification" type="checkbox" /> {{ t('fields.qualification') }}</label>
-      <div v-if="!isLmuRace" class="form-row">
+      <div v-if="!isLmuRace" v-flow class="form-row">
         <label class="field">
           <span>{{ t('crews.format.label') }}</span>
           <select v-model="raceFormat">

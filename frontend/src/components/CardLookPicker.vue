@@ -35,7 +35,7 @@ const selected = computed(() => model.value || options.value[0]?.look)
 </script>
 
 <template>
-  <div v-if="options.length" class="looks" role="radiogroup" :aria-label="t('profileEdit.sections.look')">
+  <div v-if="options.length" v-flow class="looks" role="radiogroup" :aria-label="t('profileEdit.sections.look')">
     <label v-for="(option, index) in options" :key="option.look" class="look" :class="{ 'is-on': selected === option.look, 'is-disabled': disabled }">
       <input class="look__input" type="radio" name="card-look" :value="option.look" :checked="selected === option.look" :disabled="disabled" @change="model = option.look" />
       <span class="look__card rank-surface" :class="{ 'ui-dark': isTitleFinish(option.key) }" :data-rank="option.key" aria-hidden="true">

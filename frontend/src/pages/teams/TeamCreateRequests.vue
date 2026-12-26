@@ -6,6 +6,7 @@ import LicenseBadge from '../../components/LicenseBadge.vue'
 import TeamAvatar from '../../components/TeamAvatar.vue'
 import { formatPilotNumber, formatRating, pilotName, ratingForGame } from '../../pilotDisplay'
 import { teamStyle } from './teamUtils'
+import { pinned } from '../../ui/motion/pin'
 
 defineProps({
   requests: { type: Array, default: () => [] },
@@ -21,7 +22,7 @@ function requester(item) {
 </script>
 
 <template>
-  <section class="creq ui-card" aria-labelledby="team-create-requests-title">
+  <section v-flow class="creq ui-card" aria-labelledby="team-create-requests-title">
     <header class="creq__head">
       <span class="creq__icon"><ShieldCheck :size="20" /></span>
       <div class="creq__title">
@@ -32,6 +33,7 @@ function requester(item) {
       <span class="ui-chip" :class="{ 'ui-chip--amber': requests.length }">{{ requests.length }}</span>
     </header>
 
+    <Transition name="ui-swap" v-bind="pinned">
     <TransitionGroup v-if="requests.length" tag="ul" name="ui-list" class="creq__list">
       <li v-for="item in requests" :key="item.id" class="creq__row" :style="teamStyle(item.avatar_color)">
         <TeamAvatar mini class="creq__avatar" :src="item.avatar_url" :color="item.avatar_color" :label="item.name" />
@@ -57,6 +59,7 @@ function requester(item) {
       </li>
     </TransitionGroup>
     <p v-else class="creq__empty">{{ t('teams.noCreationRequests') }}</p>
+    </Transition>
   </section>
 </template>
 

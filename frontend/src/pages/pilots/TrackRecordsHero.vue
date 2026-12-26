@@ -11,6 +11,7 @@ import { computed, defineAsyncComponent, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ImagePlus, Trash2 } from 'lucide-vue-next'
 import TrackBackdrop from './TrackBackdrop.vue'
+import { pinned } from '../../ui/motion/pin'
 
 const TrackStage3D = defineAsyncComponent(() => import('./TrackStage3D.vue'))
 
@@ -52,16 +53,20 @@ watch(() => props.layout, async (entry) => {
 
 <template>
   <div class="hero" :class="{ 'has-art': image && !wants3d, 'has-3d': wants3d }">
-    <TrackBackdrop v-if="!wants3d" :key="track" :track="track" />
+    <Transition name="ui-swap"><TrackBackdrop v-if="!wants3d" :key="track" :track="track" /></Transition>
+    <Transition name="ui-swap" v-bind="pinned">
     <div v-if="image && !wants3d" :key="`${track}|${image}`" class="hero__art">
       <img v-track-art class="hero__image ui-ink" :src="image" :alt="t('pilotsPage.tracks.mapAlt', { track })" />
     </div>
+    </Transition>
     <div class="hero__head">
+      <Transition name="ui-swap" v-bind="pinned">
       <div :key="track" class="hero__text">
         <p class="ui-eyebrow ui-eyebrow--accent">{{ t('pilotsPage.tracks.recordsTitle') }} · {{ t('tracks.topLimit') }}</p>
         <h2 class="hero__title ui-display">{{ track || t('tracks.title') }}</h2>
         <p class="hero__sub">{{ t('tracks.subtitle') }}</p>
       </div>
+      </Transition>
       <div v-if="canManage" class="hero__actions">
         <label class="ui-btn ui-btn--sm ui-btn--outline hero__upload">
           <ImagePlus :size="15" />
@@ -74,15 +79,17 @@ watch(() => props.layout, async (entry) => {
         </button>
       </div>
     </div>
-    <template v-if="wants3d">
-      <Suspense v-if="layoutData">
-        <TrackStage3D :key="track" class="hero__stage" :track="track" :layout="layoutData" :races="races" :top-row="topRow" />
-        <template #fallback>
-          <div class="hero__stage hero__stage--wait ui-skeleton" role="status" :aria-label="t('ui.common.loading')"></div>
-        </template>
-      </Suspense>
-      <div v-else class="hero__stage hero__stage--wait ui-skeleton" role="status" :aria-label="t('ui.common.loading')"></div>
-    </template>
+    <Transition name="ui-swap" v-bind="pinned">
+      <div v-if="wants3d" :key="`${track}|${Boolean(layoutData)}`" class="hero__stage">
+        <Suspense v-if="layoutData">
+          <TrackStage3D :track="track" :layout="layoutData" :races="races" :top-row="topRow" />
+          <template #fallback>
+            <div class="hero__wait ui-skeleton" role="status" :aria-label="t('ui.common.loading')"></div>
+          </template>
+        </Suspense>
+        <div v-else class="hero__wait ui-skeleton" role="status" :aria-label="t('ui.common.loading')"></div>
+      </div>
+    </Transition>
   </div>
 </template>
 
@@ -204,7 +211,7 @@ watch(() => props.layout, async (entry) => {
 }
 
 /* Holds the stage's place while its component and data arrive. */
-.hero__stage--wait {
+.hero__wait {
   aspect-ratio: 3 / 1;
   min-height: 220px;
   border-radius: var(--r-lg);

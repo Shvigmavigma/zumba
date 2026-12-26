@@ -8,6 +8,7 @@ import { friendlyAuthError } from '../authErrors'
 import { setSession, state } from '../store'
 import FormField from '../ui/FormField.vue'
 import FloatingNumbers from '../ui/fx/FloatingNumbers.vue'
+import { pinned } from '../ui/motion/pin'
 import StartLights from '../ui/fx/StartLights.vue'
 import AuthLayout from './auth/AuthLayout.vue'
 
@@ -67,7 +68,7 @@ onMounted(async () => {
 
     <p v-if="justRegistered" class="ui-alert ui-alert--success" role="status">{{ t('authPage.login.registered') }}</p>
 
-    <form class="ui-form" @submit.prevent="submit">
+    <form v-flow class="ui-form" @submit.prevent="submit">
       <FormField v-slot="{ id, describedBy }" :label="t('authPage.login.loginLabel')" :hint="t('authPage.login.loginHint')" :icon="AtSign">
         <input :id="id" v-model="form.login" class="ui-input" autocomplete="username" required :aria-describedby="describedBy" />
       </FormField>
@@ -81,7 +82,7 @@ onMounted(async () => {
         </div>
       </FormField>
 
-      <Transition name="ui-fade">
+      <Transition name="ui-swap" v-bind="pinned">
         <p v-if="error" class="ui-alert" role="alert">{{ error }}</p>
       </Transition>
 

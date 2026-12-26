@@ -19,6 +19,7 @@ import { iracingBlockedPilots, iracingEntryBlock } from '../../iracing'
 import { liveryForCar, liveryIssue, liveryValue } from '../../livery'
 import { state } from '../../store'
 import { CREW_NAME_MAX_LENGTH, crewApi, crewNameIssue, crewPilotName, normalizeCrewName } from '../../crews'
+import { pinned } from '../../ui/motion/pin'
 import { askConfirm } from '../../ui/confirm'
 
 const props = defineProps({
@@ -308,7 +309,7 @@ defineExpose({ reload: load })
 </script>
 
 <template>
-  <section id="race-registration" class="crews ui-card" aria-labelledby="crews-title">
+  <section v-flow id="race-registration" class="crews ui-card" aria-labelledby="crews-title">
     <header class="ui-card__head">
       <div class="ui-card__title">
         <p class="ui-eyebrow ui-eyebrow--accent">{{ t('crews.panel.eyebrow', { max: maxPilots }) }}</p>
@@ -321,11 +322,11 @@ defineExpose({ reload: load })
     <EmptyState v-else-if="!data" loading compact :title="t('ui.common.loading')" />
 
     <template v-else>
-      <Transition name="ui-fade"><p v-if="error" class="ui-alert" role="alert"><AlertTriangle :size="18" />{{ error }}</p></Transition>
-      <Transition name="ui-fade"><p v-if="notice" class="ui-alert ui-alert--success" role="status"><Check :size="18" />{{ notice }}</p></Transition>
+      <Transition name="ui-swap" v-bind="pinned"><p v-if="error" class="ui-alert" role="alert"><AlertTriangle :size="18" />{{ error }}</p></Transition>
+      <Transition name="ui-swap" v-bind="pinned"><p v-if="notice" class="ui-alert ui-alert--success" role="status"><Check :size="18" />{{ notice }}</p></Transition>
 
       <!-- Invitations to this pilot -->
-      <div v-if="invitations.length" class="crews__block">
+      <div v-if="invitations.length" v-flow class="crews__block">
         <h3 class="crews__subtitle"><Mail :size="16" />{{ t('crews.invite.title') }}</h3>
         <p v-if="myCrew" class="ui-alert ui-alert--info"><Info :size="18" />{{ t('crews.invite.alreadyInCrew', { name: myCrew.display_name }) }}</p>
         <CrewCard :car-classes="carClasses" v-for="invitation in invitations" :key="invitation.member_id" :crew="invitation.crew" :max-pilots="maxPilots">
@@ -350,8 +351,8 @@ defineExpose({ reload: load })
 
           <template v-if="isCreator && changesOpen">
             <!-- Rename -->
-            <Transition name="ui-pop" mode="out-in">
-            <form v-if="renaming" class="crews__inline" @submit.prevent="saveRename">
+            <Transition name="ui-swap" v-bind="pinned">
+            <form v-if="renaming" v-flow class="crews__inline" @submit.prevent="saveRename">
               <FormField v-slot="{ id, describedBy, invalid }" :label="t('crews.form.name')" :error="renameError" :count="normalizeCrewName(renameValue).length" :max="CREW_NAME_MAX_LENGTH" required>
                 <input :id="id" v-model="renameValue" class="ui-input" :maxlength="CREW_NAME_MAX_LENGTH + 8" :aria-describedby="describedBy" :aria-invalid="invalid" />
               </FormField>
@@ -363,7 +364,7 @@ defineExpose({ reload: load })
             </form>
 
             <!-- Car and number -->
-            <form v-else-if="detailsOpen" class="crews__inline" @submit.prevent="saveDetails">
+            <form v-else-if="detailsOpen" v-flow class="crews__inline" @submit.prevent="saveDetails">
               <div class="crews__row">
                 <CarField v-model="detailsCar" :cars="cars" :classes="carClasses" />
                 <FormField v-slot="{ id, invalid }" :label="t('crews.form.number')" :error="detailsNumberError" :icon="Hash" required>
@@ -399,7 +400,7 @@ defineExpose({ reload: load })
       <!-- A new crew -->
       <template v-else-if="state.user && registrationOpen">
         <IracingGate v-if="iracingBlock" :reason="iracingBlock" />
-        <form v-else class="crews__form" novalidate @submit.prevent="registerCrew">
+        <form v-else v-flow class="crews__form" novalidate @submit.prevent="registerCrew">
           <p class="crews__lead">{{ t('crews.form.lead', { max: maxPilots }) }}</p>
           <FormField
             v-slot="{ id, describedBy, invalid }"
@@ -421,7 +422,7 @@ defineExpose({ reload: load })
           </div>
           <LiveryField v-if="isAc" v-model="form.livery" />
 
-          <div v-if="maxPilots > 1" class="crews__invite">
+          <div v-if="maxPilots > 1" v-flow class="crews__invite">
             <PilotPicker v-if="formSeatsLeft > 0" :label="t('crews.form.invite')" :game="game" :exclude-ids="[...invitees.map((pilot) => pilot.id), state.user.id]" :disabled="busy" @pick="addInvitee" />
             <TransitionGroup tag="ul" name="ui-list" class="crews__chips">
               <li v-for="pilot in invitees" :key="pilot.id" class="ui-chip">
@@ -440,7 +441,7 @@ defineExpose({ reload: load })
       <p v-else-if="state.user && !registrationOpen && !myCrew" class="ui-faint crews__note">{{ t('crews.panel.closed') }}</p>
 
       <!-- All crews -->
-      <div class="crews__block">
+      <div v-flow class="crews__block">
         <h3 class="crews__subtitle"><Users :size="16" />{{ t(myCrew ? 'crews.panel.others' : 'crews.panel.list') }}</h3>
         <p v-if="!otherCrews.length" class="ui-faint crews__note">{{ t(myCrew ? 'crews.panel.emptyOthers' : 'crews.panel.empty') }}</p>
         <TransitionGroup tag="div" name="ui-list" class="crews__list">
@@ -456,7 +457,7 @@ defineExpose({ reload: load })
           >
             <template v-if="canManage">
               <p v-if="crew.status === 'rejected' && crew.rejection_reason" class="ui-faint crews__note">{{ t('crews.mine.rejected') }} {{ crew.rejection_reason }}</p>
-              <Transition name="ui-pop" mode="out-in">
+              <Transition name="ui-swap" v-bind="pinned">
               <form v-if="staffRenameId === crew.id" class="crews__inline" @submit.prevent="saveStaffRename(crew)">
                 <FormField v-slot="{ id, invalid }" :label="t('crews.form.name')" :error="staffRenameError" :count="normalizeCrewName(staffRenameValue).length" :max="CREW_NAME_MAX_LENGTH" required>
                   <input :id="id" v-model="staffRenameValue" class="ui-input" :aria-invalid="invalid" />
@@ -468,7 +469,7 @@ defineExpose({ reload: load })
               </form>
               <PilotPicker v-else-if="staffAddId === crew.id" :label="t('crews.staff.addPilot')" :game="game" :exclude-ids="crewMemberIds(crew)" :disabled="busy" @pick="(pilot) => staffAdd(crew, pilot)" />
               </Transition>
-              <div class="crews__actions">
+              <div v-flow class="crews__actions">
                 <button class="ui-btn ui-btn--ghost ui-btn--sm" type="button" :disabled="busy" @click="startStaffRename(crew)"><Pencil :size="15" />{{ t('crews.staff.rename') }}</button>
                 <button class="ui-btn ui-btn--ghost ui-btn--sm" type="button" :disabled="busy || activeSeats(crew).length >= maxPilots" @click="staffAddId = staffAddId === crew.id ? null : crew.id"><UserPlus :size="15" />{{ t('crews.staff.addPilot') }}</button>
                 <RouterLink v-if="crew.status === 'pending'" class="ui-btn ui-btn--ghost ui-btn--sm" to="/moderation/crews"><ShieldCheck :size="15" />{{ t('crews.staff.moderate') }}</RouterLink>
@@ -480,9 +481,9 @@ defineExpose({ reload: load })
       </div>
 
       <!-- Staff: a crew registered by hand -->
-      <div v-if="canManage" class="crews__block crews__staff">
+      <div v-if="canManage" v-flow class="crews__block crews__staff">
         <button class="ui-btn ui-btn--outline ui-btn--sm" type="button" :aria-expanded="staffOpen" @click="staffOpen = !staffOpen"><ShieldCheck :size="15" />{{ t('crews.staff.manual') }}</button>
-        <Transition name="ui-pop">
+        <Transition name="ui-swap" v-bind="pinned">
         <form v-if="staffOpen" class="crews__form" novalidate @submit.prevent="registerManually">
           <p class="ui-faint crews__note">{{ t('crews.staff.manualNote') }}</p>
           <FormField v-slot="{ id, invalid }" :label="t('crews.form.name')" :error="staffNameError" :count="normalizeCrewName(staffForm.name).length" :max="CREW_NAME_MAX_LENGTH" required>
@@ -494,7 +495,7 @@ defineExpose({ reload: load })
               <input :id="id" v-model="staffForm.number" class="ui-input crews__number" inputmode="numeric" maxlength="3" :aria-invalid="invalid" />
             </FormField>
           </div>
-          <div class="crews__invite">
+          <div v-flow class="crews__invite">
             <p v-if="staffCreator" class="crews__lead">{{ t('crews.staff.creator') }}: <b>{{ crewPilotName(staffCreator) }}</b> <button class="ui-link" type="button" @click="staffCreator = null">{{ t('common.clear') }}</button></p>
             <PilotPicker v-else :label="t('crews.staff.creator')" :game="game" :exclude-ids="staffMembers.map((pilot) => pilot.id)" @pick="(pilot) => (staffCreator = pilot)" />
             <PilotPicker v-if="1 + staffMembers.length < maxPilots" :label="t('crews.staff.members')" :game="game" :exclude-ids="[...staffMembers.map((pilot) => pilot.id), staffCreator?.id].filter(Boolean)" @pick="addStaffMember" />

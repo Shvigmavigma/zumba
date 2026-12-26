@@ -7,6 +7,7 @@ import { api } from '../../api'
 import { LIMIT_GROUPS, isValidAmount, limitGroup, parseLimit } from '../../rateLimits'
 import AdminBlock from './AdminBlock.vue'
 import SaveActions from './SaveActions.vue'
+import { pinned } from '../../ui/motion/pin'
 
 defineProps({ collapsed: { type: Boolean, default: false } })
 const emit = defineEmits(['toggle'])
@@ -85,8 +86,8 @@ onMounted(load)
   <AdminBlock tag="form" novalidate :title="t('rateLimits.title')" :hint="t('rateLimits.hint')" :collapsed="collapsed" @toggle="emit('toggle')" @submit="save">
     <input v-model="query" class="ui-input" type="search" :placeholder="t('rateLimits.search')" :aria-label="t('rateLimits.search')" @keydown.enter.prevent />
     <p v-if="rows.length && !groups.length" class="adm-note">{{ t('rateLimits.empty') }}</p>
-    <div class="adm-list">
-      <section v-for="group in groups" :key="group.key" class="limits">
+    <div v-flow class="adm-list">
+      <section v-for="group in groups" :key="group.key" v-glide-height="isOpen(group.key)" class="limits">
         <h3>
           <button class="limits__toggle" type="button" :aria-expanded="isOpen(group.key)" :disabled="Boolean(query.trim())" @click="opened[group.key] = !opened[group.key]">
             <ChevronDown :size="16" aria-hidden="true" />
@@ -94,13 +95,14 @@ onMounted(load)
             <small>{{ group.rows.length }}<template v-if="group.custom"> · {{ t('rateLimits.changed', { count: group.custom }) }}</template></small>
           </button>
         </h3>
-        <ul v-if="isOpen(group.key)" class="adm-list limits__rows">
+        <Transition name="ui-swap" v-bind="pinned">
+        <ul v-if="isOpen(group.key)" v-flow class="adm-list limits__rows">
           <li v-for="row in group.rows" :key="row.id" class="adm-row adm-row--wrap">
-            <div class="adm-row__text" :title="row.route">
+            <div v-flow class="adm-row__text" :title="row.route">
               <strong>{{ label(row) }}</strong>
               <span v-if="value(row) !== row.default">{{ t('rateLimits.default', { limit: limitText(row.default) }) }}</span>
             </div>
-            <div class="adm-row__end">
+            <div v-flow class="adm-row__end">
               <button v-if="value(row) !== row.default" class="ui-btn ui-btn--ghost ui-btn--icon" type="button" :title="t('rateLimits.reset')" :aria-label="`${t('rateLimits.reset')}: ${label(row)}`" @click="reset(row)"><RotateCcw :size="16" /></button>
               <input v-model.number="row.amount" class="ui-input limits__amount" type="number" min="1" max="10000" :aria-label="`${t('rateLimits.amount')}: ${label(row)}`" :aria-invalid="isValidAmount(row.amount) ? undefined : true" />
               <select v-model="row.unit" class="ui-select limits__unit" :disabled="row.id === 'avatar.daily'" :aria-label="`${t('rateLimits.period')}: ${label(row)}`">
@@ -109,6 +111,7 @@ onMounted(load)
             </div>
           </li>
         </ul>
+        </Transition>
       </section>
     </div>
     <p v-if="error" class="ui-alert" role="alert">{{ error }}</p>
@@ -118,6 +121,7 @@ onMounted(load)
 
 <style scoped>
 .limits {
+  position: relative;
   padding: 4px 0;
 }
 

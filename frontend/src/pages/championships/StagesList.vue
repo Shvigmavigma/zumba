@@ -20,7 +20,7 @@ const countLabel = computed(() => `${season.value.total} ${t(`championships.stag
 </script>
 
 <template>
-  <section class="stages ui-card" aria-labelledby="champ-stages-title">
+  <section v-flow class="stages ui-card" aria-labelledby="champ-stages-title">
     <header class="ui-card__head">
       <div class="ui-card__title">
         <span class="ui-eyebrow ui-eyebrow--accent">{{ t('champPage.stages.eyebrow') }}</span>
@@ -29,7 +29,7 @@ const countLabel = computed(() => `${season.value.total} ${t(`championships.stag
       <span v-if="season.total" class="ui-chip">{{ countLabel }}</span>
     </header>
 
-    <ol v-if="season.total" class="stages__list">
+    <ol v-if="season.total" v-flow class="stages__list">
       <li
         v-for="(item, index) in season.stages"
         :key="item.stage.id"

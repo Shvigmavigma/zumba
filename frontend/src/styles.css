@@ -2982,7 +2982,7 @@ textarea {
 
 .race-car-option {
   display: grid;
-  grid-template-columns: 18px minmax(0, 1fr);
+  grid-template-columns: 20px minmax(0, 1fr);
   align-items: center;
   gap: 8px;
   min-width: 0;
@@ -2995,11 +2995,6 @@ textarea {
 
 .race-car-option input {
   justify-self: center;
-  width: 16px;
-  height: 16px;
-  min-height: 16px;
-  margin: 0;
-  padding: 0;
 }
 
 .race-car-option span {
@@ -11628,18 +11623,6 @@ body,
 .admin-users-table .admin-user-info span,
 .admin-users-table .admin-user-info small {
   white-space: normal;
-}
-
-/* A section fades in; leaving is instant, so switching never waits. Opacity only:
-   sliding a section this tall steps in Gecko. */
-.admin-section {
-  animation: admin-section-in 180ms cubic-bezier(0.23, 1, 0.32, 1);
-}
-
-@keyframes admin-section-in {
-  from {
-    opacity: 0;
-  }
 }
 
 /* The section menu takes width from the cards, so their wide rows fold by the room

@@ -43,7 +43,7 @@ function isMine(option) {
 </script>
 
 <template>
-  <section class="vote ui-card" aria-labelledby="race-vote-title">
+  <section v-flow class="vote ui-card" aria-labelledby="race-vote-title">
     <header class="ui-card__head">
       <div class="ui-card__title">
         <p class="ui-eyebrow ui-eyebrow--accent"><Heart :size="13" />{{ t('racePage.vote.eyebrow') }}</p>
@@ -62,7 +62,7 @@ function isMine(option) {
       <span class="ui-num">{{ t('raceDetails.fanVoteTotal', { count: fanVote.total_votes || 0 }) }}</span>
     </div>
 
-    <ul v-if="options.length" class="vote__options">
+    <ul v-if="options.length" v-flow class="vote__options">
       <li
         v-for="(option, index) in options"
         :key="option.user_id"
@@ -71,7 +71,7 @@ function isMine(option) {
         :class="{ 'is-mine': isMine(option) }"
       >
         <UserAvatar class="vote__avatar" :src="option.avatar_url || ''" :color="option.avatar_color" :label="pilotName(option)" />
-        <div class="vote__main">
+        <div v-flow class="vote__main">
           <span class="vote__name">
             <strong>{{ pilotName(option) }}</strong>
             <LicenseBadge :user="option" :game="game" />

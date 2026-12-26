@@ -89,7 +89,7 @@ const tiles = computed(() => [
       </div>
     </div>
 
-    <Transition name="ui-fade" mode="out-in">
+    <Transition name="ui-swap" mode="out-in">
       <p :key="warningKey" class="ui-alert out__status" :class="status.className" aria-live="polite">
         <component :is="status.icon" :size="18" aria-hidden="true" />{{ t(`fuelPage.${warningKey}`) }}
       </p>

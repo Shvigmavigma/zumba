@@ -7,6 +7,7 @@ import { useI18n } from 'vue-i18n'
 import { ArrowRight, CalendarClock, ExternalLink, Flag, MapPin, Thermometer, Users } from 'lucide-vue-next'
 import { api } from '../../api'
 import EmptyState from '../../ui/EmptyState.vue'
+import { pinned } from '../../ui/motion/pin'
 import Countdown from '../../ui/fx/Countdown.vue'
 import StartLights from '../../ui/fx/StartLights.vue'
 import { raceClassNames } from '../../carClasses'
@@ -163,10 +164,12 @@ onBeforeUnmount(() => window.clearInterval(clock))
   </article>
 
   <div v-else class="next next--empty ui-glass" :class="{ 'is-loading': loading }">
-    <EmptyState v-if="loading" loading :title="t('ui.common.loading')" compact />
-    <EmptyState v-else :icon="Flag" :title="error || t('home.next.noneTitle')" :text="error ? '' : t('home.next.noneText')">
+    <Transition name="ui-swap" v-bind="pinned">
+    <EmptyState v-if="loading" key="loading" loading :title="t('ui.common.loading')" compact />
+    <EmptyState v-else key="none" :icon="Flag" :title="error || t('home.next.noneTitle')" :text="error ? '' : t('home.next.noneText')">
       <RouterLink class="ui-btn ui-btn--outline ui-btn--sm" to="/calendar">{{ t('home.calendar.openCalendar') }}</RouterLink>
     </EmptyState>
+    </Transition>
   </div>
 </template>
 

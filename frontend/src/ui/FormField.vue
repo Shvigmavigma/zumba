@@ -37,7 +37,7 @@ const describedBy = computed(() => [props.hint ? hintId : '', props.error || pro
       <component :is="icon" v-if="icon" class="field__icon" :size="18" aria-hidden="true" />
       <slot :id="id" :describedBy="describedBy" :invalid="Boolean(error)" />
     </div>
-    <Transition name="ui-fade" mode="out-in">
+    <Transition name="ui-swap" mode="out-in">
       <p v-if="error" :id="messageId" :key="`e-${error}`" class="field__msg field__msg--error" role="alert"><AlertCircle :size="14" />{{ error }}</p>
       <p v-else-if="success" :id="messageId" :key="`s-${success}`" class="field__msg field__msg--ok"><CheckCircle2 :size="14" />{{ success }}</p>
     </Transition>

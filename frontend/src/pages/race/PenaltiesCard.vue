@@ -37,7 +37,7 @@ const { t } = useI18n()
 
     <p class="pen__text">{{ ownCount ? t('racePage.penalties.ownHint') : t('racePage.penalties.hint') }}</p>
 
-    <div class="pen__actions">
+    <div v-flow class="pen__actions">
       <button class="ui-btn ui-btn--outline" type="button" @click="emit('open')">
         <Scale :size="16" />{{ t('raceDetails.openPenalties') }}
       </button>

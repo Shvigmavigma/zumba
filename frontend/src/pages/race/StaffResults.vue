@@ -52,7 +52,7 @@ function hasSectors(row) {
       <strong><FileJson :size="15" /> {{ race.game === 'LMU' ? t('raceDetails.uploadSimulatorResults') : t('raceDetails.uploadAccResults') }}</strong>
       <span>{{ t('racePage.staff.accHint') }}</span>
     </div>
-    <div class="results-form__files">
+    <div v-flow class="results-form__files">
       <label v-if="race.has_qualification" class="results-form__file">
         <span class="ui-label">{{ t('raceDetails.qualificationResultsJson') }}</span>
         <input class="staff-file" type="file" accept=".json,application/json" required @change="emit('acc-file', 'qualification', $event)" />
@@ -71,7 +71,7 @@ function hasSectors(row) {
 
   <StaffAcsmUpload v-if="showAcsmUpload" :race="race" :pending="pending" @upload="emit('upload-acsm', $event)" />
 
-  <section v-if="showAcImport" class="staff-block ac-import">
+  <section v-if="showAcImport" v-flow class="staff-block ac-import">
     <div class="staff-block__head">
       <strong><FileJson :size="15" /> {{ t('racePage.staff.acImport.title') }}</strong>
       <span>{{ t('racePage.staff.acImport.hint') }}</span>
@@ -84,7 +84,7 @@ function hasSectors(row) {
       <p class="ac-import__summary ui-num" role="status">
         {{ t('racePage.staff.acImport.summary', { drivers: acImport.drivers.length, linked: acImport.linked, open: acImport.drivers.length - acImport.linked }) }}
       </p>
-      <ul class="ac-import__list">
+      <ul v-flow class="ac-import__list">
         <li v-for="driver in acImport.drivers" :key="driver.car" class="ac-import__row" :class="{ 'is-open': !driver.userId }">
           <span class="ac-import__driver">
             <strong>{{ driver.name || '—' }}</strong>
@@ -110,7 +110,7 @@ function hasSectors(row) {
     </template>
   </section>
 
-  <form class="staff-block" @submit.prevent="emit('upload-manual')">
+  <form v-flow class="staff-block" @submit.prevent="emit('upload-manual')">
     <div class="staff-block__head">
       <strong>{{ t('racePage.staff.manualTitle') }}</strong>
       <span>{{ withQualification && qualificationRequired ? t('raceDetails.manualAccResultsHint') : t('raceDetails.manualResultsHint') }} {{ t('racePage.staff.timeFormat') }}</span>
@@ -122,7 +122,7 @@ function hasSectors(row) {
         <input v-model="pilotSearch" class="ui-input" type="search" :placeholder="t('championships.pilotSearchPlaceholder')" :aria-label="t('championships.pilotSearchPlaceholder')" />
         <span class="ui-chip ui-num">{{ pilotLoading ? t('common.loading') : pilotResults.length }}</span>
       </label>
-      <div v-if="pilotResults.length" class="results-form__found">
+      <div v-if="pilotResults.length" v-flow class="results-form__found">
         <button
           v-for="pilot in pilotResults"
           :key="`manual-pilot-${pilot.id}`"

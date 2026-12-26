@@ -8,6 +8,7 @@ import { useI18n } from 'vue-i18n'
 import { AlertTriangle, Bell, BellOff, Check, CheckCheck, ExternalLink, ListChecks, Trash2, X } from 'lucide-vue-next'
 import { api } from '../api'
 import EmptyState from '../ui/EmptyState.vue'
+import { pinned } from '../ui/motion/pin'
 import PageHeader from '../ui/PageHeader.vue'
 import SegmentedControl from '../ui/SegmentedControl.vue'
 import { crewApi } from '../crews'
@@ -172,7 +173,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="ui-page ui-shell notes">
+  <div v-flow class="ui-page ui-shell notes">
     <PageHeader :eyebrow="t('notifications.eyebrow')" :title="t('notifications.title')" :lead="t('notifications.lead')">
       <template #actions>
         <button class="ui-btn ui-btn--outline" type="button" :disabled="!unreadCount" @click="markAllRead"><CheckCheck :size="16" />{{ t('notifications.markAll') }}</button>
@@ -180,28 +181,37 @@ onMounted(async () => {
       </template>
     </PageHeader>
 
-    <div class="notes__bar" :class="{ 'is-selecting': selecting }">
-      <SegmentedControl v-if="!selecting" :model-value="filter" :options="filterOptions" :aria-label="t('notifications.filterAria')" @update:model-value="setFilter" />
-      <button v-if="!selecting" class="ui-btn ui-btn--outline" type="button" :disabled="loading || !items.length" @click="setSelecting(true)"><ListChecks :size="16" />{{ t('notifications.select') }}</button>
-      <template v-else>
+    <div v-flow class="notes__bar" :class="{ 'is-selecting': selecting }">
+      <Transition name="ui-swap" v-bind="pinned">
+      <div v-if="!selecting" class="notes__tools">
+      <SegmentedControl :model-value="filter" :options="filterOptions" :aria-label="t('notifications.filterAria')" @update:model-value="setFilter" />
+      <button class="ui-btn ui-btn--outline" type="button" :disabled="loading || !items.length" @click="setSelecting(true)"><ListChecks :size="16" />{{ t('notifications.select') }}</button>
+      </div>
+      <div v-else class="notes__tools">
         <strong class="notes__count" aria-live="polite">{{ t('notifications.selected', { count: selected.size }) }}</strong>
         <button class="ui-btn ui-btn--ghost ui-btn--sm" type="button" :disabled="deleting" @click="toggleAll">{{ allSelected ? t('notifications.selectNone') : t('notifications.selectAll') }}</button>
         <button class="ui-btn ui-btn--danger ui-btn--sm" type="button" :disabled="deleting || !selected.size" @click="remove([...selected])"><Trash2 :size="15" />{{ t('notifications.deleteSelected') }}</button>
         <button class="ui-btn ui-btn--outline ui-btn--sm" type="button" :disabled="deleting" @click="setSelecting(false)">{{ t('notifications.cancelSelect') }}</button>
-      </template>
+      </div>
+      </Transition>
     </div>
 
-    <Transition name="ui-fade"><p v-if="error" class="ui-alert" role="alert"><AlertTriangle :size="18" />{{ error }}</p></Transition>
+    <Transition name="ui-swap" v-bind="pinned"><p v-if="error" class="ui-alert" role="alert"><AlertTriangle :size="18" />{{ error }}</p></Transition>
 
-    <EmptyState v-if="loading" loading :title="t('ui.common.loading')" />
-    <Transition v-else name="notes-empty"><EmptyState v-if="!items.length" :icon="BellOff" :title="filter === 'unread' ? t('notifications.emptyUnread') : t('notifications.empty')" :text="t('notifications.emptyText')" /></Transition>
+    <Transition name="ui-swap" v-bind="pinned"><EmptyState v-if="loading" loading :title="t('ui.common.loading')" /></Transition>
+    <Transition name="notes-empty" v-bind="pinned"><EmptyState v-if="!loading && !items.length" :key="filter" :icon="BellOff" :title="filter === 'unread' ? t('notifications.emptyUnread') : t('notifications.empty')" :text="t('notifications.emptyText')" /></Transition>
 
-    <TransitionGroup v-if="!loading" tag="ul" name="ui-list" class="notes__list">
+    <Transition name="ui-swap" v-bind="pinned">
+    <TransitionGroup v-if="!loading" :key="filter" tag="ul" name="ui-list" class="notes__list">
       <li v-for="item in items" :key="item.id" class="note" :class="{ 'is-unread': !item.read_at, 'is-selected': selected.has(item.id) }">
+        <div class="note__slot">
+        <Transition name="note-slot" v-bind="pinned">
         <!-- In selection mode the checkbox's label covers the whole card. -->
         <label v-if="selecting" class="note__pick"><input type="checkbox" :checked="selected.has(item.id)" :disabled="deleting" :aria-label="t('notifications.selectItem', { title: title(item) })" @change="toggle(item)" /></label>
         <span v-else class="note__icon" aria-hidden="true"><Bell :size="18" /></span>
-        <div class="note__main">
+        </Transition>
+        </div>
+        <div v-flow class="note__main">
           <div class="note__head">
             <strong>{{ title(item) }}</strong>
             <span class="ui-faint note__time">{{ when(item) }}</span>
@@ -209,7 +219,7 @@ onMounted(async () => {
           <p class="note__text">{{ text(item) }}</p>
           <p v-if="item.kind === 'crew_rejected' && item.params.reason" class="note__reason">{{ t('notifications.reason') }}: {{ item.params.reason }}</p>
 
-          <div v-if="!selecting" class="note__actions">
+          <div v-if="!selecting" v-flow class="note__actions">
             <Transition v-if="item.kind === 'crew_invitation' && item.params.member_id" name="ui-pop" mode="out-in">
               <span v-if="answered[item.id]" class="ui-chip note__answered" :class="answered[item.id] === 'accepted' ? 'ui-chip--green' : ''">{{ t(`notifications.answered.${answered[item.id]}`) }}</span>
               <span v-else-if="item.actionable" class="note__choice">
@@ -223,6 +233,7 @@ onMounted(async () => {
         </div>
       </li>
     </TransitionGroup>
+    </Transition>
 
     <div v-if="hasMore && !loading" class="notes__more">
       <button class="ui-btn ui-btn--outline" type="button" :disabled="loadingMore" @click="load(true)">{{ t('notifications.more') }}</button>
@@ -238,6 +249,16 @@ onMounted(async () => {
 }
 
 .notes__bar {
+  margin-inline: -1px;
+  border: 1px solid transparent;
+  border-radius: var(--r-lg);
+  transition:
+    padding var(--dur-2) var(--ease-ios),
+    border-color var(--dur-2) var(--ease-out),
+    background-color var(--dur-2) var(--ease-out);
+}
+
+.notes__tools {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -251,9 +272,8 @@ onMounted(async () => {
   position: sticky;
   top: calc(var(--header-h, 72px) + 8px);
   z-index: 5;
-  padding: 6px 8px 6px 16px;
-  border: 1px solid var(--c-line);
-  border-radius: var(--r-lg);
+  padding-inline: 16px 8px;
+  border-color: var(--c-line);
   background: var(--c-elevated);
 }
 
@@ -301,7 +321,12 @@ onMounted(async () => {
   transition: opacity var(--dur-2) var(--ease-out) 200ms;
 }
 
-.notes-empty-enter-from {
+.notes-empty-leave-active {
+  transition: opacity 140ms linear;
+}
+
+.notes-empty-enter-from,
+.notes-empty-leave-to {
   opacity: 0;
 }
 
@@ -316,6 +341,7 @@ onMounted(async () => {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .notes__bar,
   .note,
   .note__icon {
     transition: none;
@@ -331,18 +357,32 @@ onMounted(async () => {
   border-color: var(--bm-blue);
 }
 
+.note__slot {
+  width: 36px;
+  height: 36px;
+}
+
+/* The bell shrinks away as the box grows in its place. */
+.note-slot-enter-active {
+  transition: opacity 180ms linear, transform var(--dur-2) var(--ease-ios) !important;
+}
+
+.note-slot-leave-active {
+  transition: opacity 120ms linear, transform 140ms var(--ease-out) !important;
+}
+
+.note-slot-enter-from,
+.note-slot-leave-to {
+  opacity: 0;
+  transform: scale(0.6);
+}
+
 .note__pick {
   display: grid;
   place-items: center;
   width: 36px;
   height: 36px;
   cursor: pointer;
-}
-
-.note__pick input {
-  height: 18px;
-  min-height: 0;
-  box-shadow: none;
 }
 
 .note__pick::after {

@@ -5,6 +5,7 @@ import { animate, createDrawable } from 'animejs'
 import { Car, ChevronRight, Flag, LineChart, Timer } from 'lucide-vue-next'
 import { api } from '../api'
 import EmptyState from '../ui/EmptyState.vue'
+import { pinned } from '../ui/motion/pin'
 import SegmentedControl from '../ui/SegmentedControl.vue'
 import { prefersReducedMotion } from '../ui/motion/env'
 import { RATING_GAMES, formatRating } from '../pilotDisplay'
@@ -156,7 +157,7 @@ watch([activeTab, selectedGame], drawChart)
 </script>
 
 <template>
-  <section class="stats ui-card">
+  <section v-flow class="stats ui-card">
     <header class="stats__head">
       <div class="ui-card__title">
         <p class="ui-eyebrow ui-eyebrow--accent">{{ t('statsPanel.eyebrow') }}</p>
@@ -165,16 +166,16 @@ watch([activeTab, selectedGame], drawChart)
       <span v-if="activeFavoriteCar" class="ui-chip ui-chip--blue stats__car"><Car :size="13" />{{ activeFavoriteCar }}</span>
     </header>
 
-    <div class="stats__controls">
+    <div v-flow class="stats__controls">
       <SegmentedControl v-model="activeTab" :options="tabs" :aria-label="t('statsPanel.title')" />
       <SegmentedControl v-if="gameChoices.length > 2" v-model="selectedGame" :options="gameChoices" size="sm" :aria-label="t('fields.game')" />
     </div>
 
-    <EmptyState v-if="loading" loading :title="t('ui.common.loading')" compact />
-    <p v-else-if="error" class="ui-alert">{{ error }}</p>
-    <Transition v-else name="ui-fade" mode="out-in">
-      <div v-if="activeTab === 'laps'" key="laps" class="stats__panel">
-        <ul v-if="bestLaps.length" class="laps">
+    <p v-if="error" class="ui-alert">{{ error }}</p>
+    <Transition v-else name="ui-swap" v-bind="pinned">
+      <EmptyState v-if="loading" key="loading" loading :title="t('ui.common.loading')" compact />
+      <div v-else-if="activeTab === 'laps'" key="laps" v-flow class="stats__panel">
+        <ul v-if="bestLaps.length" v-flow class="laps">
           <li v-for="(item, index) in bestLaps" :key="`${item.game}-${item.track}`" v-reveal="{ delay: index * 50, y: 10, blur: 0 }">
             <RouterLink class="laps__row" :to="`/races/${item.race_id}`">
               <span class="laps__track">
@@ -190,8 +191,8 @@ watch([activeTab, selectedGame], drawChart)
         <EmptyState v-else :icon="Timer" :title="t('profile.noBestLaps')" compact />
       </div>
 
-      <div v-else-if="activeTab === 'results'" key="results" class="stats__panel">
-        <ul v-if="recentResults.length" class="results">
+      <div v-else-if="activeTab === 'results'" key="results" v-flow class="stats__panel">
+        <ul v-if="recentResults.length" v-flow class="results">
           <li v-for="(item, index) in recentResults" :key="`${item.race_id}-${item.recorded_at}`" v-reveal="{ delay: index * 50, y: 10, blur: 0 }">
             <RouterLink class="results__row" :to="`/races/${item.race_id}`">
               <span class="ui-pos" :class="item.position && item.position <= 3 ? `ui-pos--${item.position}` : ''">{{ item.position ? `P${item.position}` : '—' }}</span>
@@ -211,7 +212,7 @@ watch([activeTab, selectedGame], drawChart)
         <EmptyState v-else :icon="Flag" :title="t('profile.noRecentResults')" compact />
       </div>
 
-      <div v-else key="rating" class="stats__panel">
+      <div v-else key="rating" v-flow class="stats__panel">
         <template v-if="chartPoints.length">
           <div class="chart">
             <div class="chart__scale ui-num"><span>{{ chartMax }}</span><span>{{ chartMin }}</span></div>
@@ -254,7 +255,7 @@ watch([activeTab, selectedGame], drawChart)
             </div>
           </div>
           <p class="stats__hint">{{ t('statsPanel.chartHint') }}</p>
-          <div class="history">
+          <div v-flow class="history">
             <p class="ui-eyebrow">{{ t('statsPanel.lastRaces') }}</p>
             <div v-for="point in chartPoints.slice(-6).reverse()" :key="`${point.race_id}-${point.recorded_at}-label`" class="history__row">
               <span>{{ point.race_name || t('profile.currentRating') }}</span>

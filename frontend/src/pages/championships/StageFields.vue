@@ -41,7 +41,7 @@ const fields = useFieldModels(stage, [
 
 <template>
   <div class="stage-fields">
-    <div class="stage-fields__grid">
+    <div v-flow class="stage-fields__grid">
       <FormField :label="t('fields.name')" :required="nameRequired" :optional-label="nameRequired ? '' : t('champPage.form.optional')">
         <template #default="{ id }">
           <input :id="id" v-model="fields.name" class="ui-input" maxlength="100" :required="nameRequired" :placeholder="namePlaceholder" />
@@ -95,7 +95,7 @@ const fields = useFieldModels(stage, [
       </FormField>
     </div>
 
-    <div class="stage-fields__switches">
+    <div v-flow class="stage-fields__switches">
       <SwitchToggle v-if="!isLmu" v-model="fields.has_qualification" :label="t('fields.qualification')" />
       <SwitchToggle v-if="!isLmu && !crew" v-model="fields.is_team_event" :label="t('champPage.teamStage')" />
       <SwitchToggle v-model="fields.pole_bonus_enabled" :label="t('championships.poleBonus')" />

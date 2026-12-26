@@ -43,6 +43,7 @@ import { activeTimeZone, dateTimeToIso, formatDateTime as formatDateTimeInZone, 
 import ZonedTimeNote from '../ui/ZonedTimeNote.vue'
 import { loadSeason, saveWinterMode, saveWinterPalette, season } from '../winter/season'
 import PageHeader from '../ui/PageHeader.vue'
+import { pinned, pinnedView } from '../ui/motion/pin'
 import SegmentedControl from '../ui/SegmentedControl.vue'
 import RaceErrorToast from './race/RaceErrorToast.vue'
 import MedalArt from '../medals/MedalArt.vue'
@@ -624,6 +625,14 @@ async function saveTwitchConfig() {
   } finally {
     twitchConfigSaving.value = false
   }
+}
+
+// The rows have no id: by place, deleting one would look like deleting the last.
+const donationKeys = new WeakMap()
+let lastDonationKey = 0
+function rowKey(donation) {
+  if (!donationKeys.has(donation)) donationKeys.set(donation, lastDonationKey += 1)
+  return donationKeys.get(donation)
 }
 
 function addDonationEntry() {
@@ -1859,9 +1868,10 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
     <div class="adm-page__layout">
       <AdminNav :section="section" />
       <div class="adm-page__content">
+        <Transition name="ui-swap" v-bind="pinnedView">
         <div v-show="section === 'users'" class="admin-section">
           <section class="adm-users" :class="{ 'has-card': cardBeside }" :aria-label="t('adminUsers.usersTitle')">
-            <div class="adm-users__list adm-panel">
+            <div v-glide-height="isAdminZoneCollapsed('users')" class="adm-users__list adm-panel">
               <div class="adm-users__tools" role="search">
                 <input v-model="userSearch" class="ui-input" type="search" :placeholder="t('common.search')" :aria-label="t('common.search')" />
                 <select v-model="userSearchBy" class="ui-select" :aria-label="t('adminUsers.searchBy')">
@@ -1880,10 +1890,11 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
                 </select>
                 <button class="ui-btn ui-btn--ghost ui-btn--icon adm-users__fold" type="button" :aria-expanded="!isAdminZoneCollapsed('users')" :title="isAdminZoneCollapsed('users') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" :aria-label="isAdminZoneCollapsed('users') ? t('adminUsers.expandZone') : t('adminUsers.collapseZone')" @click="toggleAdminZone('users')"><ChevronDown :size="18" /></button>
               </div>
-              <PilotTable v-show="!isAdminZoneCollapsed('users')" :users="visibleUsers" :selected-id="detailDialogUser?.id ?? null" :game="userRatingGame" :loading="usersLoading" :match-note="sharedAccountTooltip" @open="openUserDetails" @matches="openRelatedAccounts" />
-              <PaginationControls v-show="!isAdminZoneCollapsed('users')" v-model:page="page" class="adm-users__pages" :page-size="pageSize" :loaded-count="visibleUsers.length" :has-next="hasNextPage" />
+              <Transition name="ui-swap" v-bind="pinned"><PilotTable v-show="!isAdminZoneCollapsed('users')" :users="visibleUsers" :selected-id="detailDialogUser?.id ?? null" :game="userRatingGame" :loading="usersLoading" :match-note="sharedAccountTooltip" @open="openUserDetails" @matches="openRelatedAccounts" /></Transition>
+              <Transition name="ui-swap" v-bind="pinned"><PaginationControls v-show="!isAdminZoneCollapsed('users')" v-model:page="page" class="adm-users__pages" :page-size="pageSize" :loaded-count="visibleUsers.length" :has-next="hasNextPage" /></Transition>
             </div>
             <Teleport to="body" :disabled="wideWindow">
+              <Transition name="ui-swap" v-bind="pinnedView">
               <PilotCard
                 v-if="detailDialogUser && section === 'users'"
                 class="adm"
@@ -1910,13 +1921,14 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
                 @matches="openRelatedAccounts(detailDialogUser)"
                 @search="searchFromDetail"
               />
+              </Transition>
             </Teleport>
           </section>
 
           <div class="adm-feed adm-panel">
             <AdminBlock :title="t('adminUsers.rolesTitle')" :hint="t('adminUsers.rolesLead')" :collapsed="isAdminZoneCollapsed('pilot-roles')" @toggle="toggleAdminZone('pilot-roles')">
               <form class="adm-part" @submit.prevent="createPilotRole">
-                <div class="adm-fields">
+                <div v-flow class="adm-fields">
                   <label class="adm-field"><span>{{ t('adminUsers.roleName') }}</span><input v-model="pilotRoleForm.name" class="ui-input" maxlength="80" :placeholder="t('adminUsers.roleNamePlaceholder')" required /></label>
                   <label class="adm-field">
                     <span>{{ t('adminUsers.roleDisplayMode') }}</span>
@@ -1934,14 +1946,14 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
                     </select>
                   </label>
                   <label v-if="pilotRoleForm.display_mode !== 'image'" class="adm-field"><span>{{ t('adminUsers.roleBorderColor') }}</span><input v-model="pilotRoleForm.border_color" type="color" /></label>
-                  <div v-if="pilotRoleForm.display_mode !== 'text'" class="adm-field">
+                  <div v-if="pilotRoleForm.display_mode !== 'text'" v-flow class="adm-field">
                     <span>{{ t('adminUsers.roleImage') }}</span>
                     <FilePicker :label="t('adminUsers.roleImage')" :file="pilotRoleImageFile" @pick="setPilotRoleFile"><img v-if="pilotRoleImagePreview" class="adm-role-preview" :src="pilotRoleImagePreview" alt="" /></FilePicker>
                   </div>
                 </div>
                 <div class="adm-actions"><button class="ui-btn ui-btn--primary" type="submit" :disabled="pilotRoleSaving"><Plus :size="16" />{{ t('adminUsers.addRole') }}</button></div>
               </form>
-              <ul v-if="pilotRoles.length" class="adm-list">
+              <ul v-if="pilotRoles.length" v-flow class="adm-list">
                 <li v-for="role in pilotRoles" :key="role.id" class="adm-row">
                   <div class="adm-row__text">
                     <div><PilotRoles :roles="[role]" /></div>
@@ -1957,8 +1969,8 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
             </AdminBlock>
 
             <AdminBlock :title="t('medals.admin.title')" :hint="t('medals.admin.hint')" :collapsed="isAdminZoneCollapsed('medals')" @toggle="toggleAdminZone('medals')">
-              <form class="adm-part" @submit.prevent="awardMedal">
-                <fieldset class="adm-medals" :style="{ '--medal-art': medalTileArt }">
+              <form v-flow class="adm-part" @submit.prevent="awardMedal">
+                <fieldset v-flow class="adm-medals" :style="{ '--medal-art': medalTileArt }">
                   <legend>{{ t('medals.admin.medal') }}</legend>
                   <label v-for="code in MEDAL_CODES" :key="code" class="adm-medal medal-host" :class="{ 'is-picked': medalCode === code }">
                     <input v-model="medalCode" class="ui-sr" type="radio" name="medal-code" :value="code" />
@@ -1975,8 +1987,8 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
                     <Award :size="16" />
                     {{ medalHeld ? t('medals.admin.already') : t('medals.admin.award') }}
                   </button>
-                  <div class="adm-medal-pilot__result">
-                    <ul v-if="medalMatches.length" class="adm-medal-matches">
+                  <div v-flow class="adm-medal-pilot__result">
+                    <ul v-if="medalMatches.length" v-flow class="adm-medal-matches">
                       <li v-for="user in medalMatches" :key="user.id">
                         <button type="button" @click="pickMedalPilot(user)">
                           <UserAvatar :src="user.avatar_url" :color="user.avatar_color" :label="user.nickname || user.login" mini />
@@ -1997,9 +2009,9 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
                 </div>
                 <p v-if="medalError" class="ui-alert" role="alert">{{ medalError }}</p>
               </form>
-              <div class="adm-part">
+              <div v-flow class="adm-part">
                 <h3>{{ t('medals.admin.listTitle') }}</h3>
-                <ul v-if="awardedMedals.length" class="adm-list">
+                <ul v-if="awardedMedals.length" v-flow class="adm-list">
                   <li v-for="row in awardedMedals" :key="row.id" class="adm-row">
                     <MedalArt :code="row.medal" :size="26" />
                     <div class="adm-row__text">
@@ -2041,7 +2053,7 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
                 <label class="adm-field"><span>{{ t('adminUsers.steamBlacklistReason') }}</span><input v-model="steamBlacklistForm.reason" class="ui-input" type="text" maxlength="1000" required /></label>
                 <button class="ui-btn ui-btn--primary" type="submit" :disabled="steamBlacklistSaving"><Plus :size="16" />{{ t('adminUsers.steamBlacklistAdd') }}</button>
               </form>
-              <ul v-if="steamBlacklist.length" class="adm-list">
+              <ul v-if="steamBlacklist.length" v-flow class="adm-list">
                 <li v-for="entry in steamBlacklist" :key="entry.id" class="adm-ban">
                   <input v-model="entry.steam_id" class="ui-input ui-mono" type="text" inputmode="numeric" pattern="[0-9]+" :aria-label="t('adminUsers.steamBlacklistSteamId')" />
                   <input v-model="entry.reason" class="ui-input" type="text" maxlength="1000" :aria-label="`${t('adminUsers.steamBlacklistReason')}: ${entry.steam_id}`" />
@@ -2056,6 +2068,8 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
             </AdminBlock>
           </div>
         </div>
+        </Transition>
+        <Transition name="ui-swap" v-bind="pinnedView">
         <div v-show="section === 'races'" class="admin-section">
           <div class="adm-feed adm-panel">
             <RaceAssetsEditor @error="error = $event" @saved="raceCatalogue = $event" />
@@ -2068,6 +2082,8 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
             </AdminBlock>
           </div>
         </div>
+        </Transition>
+        <Transition name="ui-swap" v-bind="pinnedView">
         <div v-show="section === 'teams'" class="admin-section">
           <div class="adm-feed adm-panel">
             <AdminBlock tag="form" :title="t('adminUsers.teamLimitTitle')" :hint="t('adminUsers.teamLimitHint')" :collapsed="isAdminZoneCollapsed('team-limit')" @toggle="toggleAdminZone('team-limit')" @submit="saveTeamLimit">
@@ -2077,7 +2093,7 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
               <template #actions><SaveActions :saving="teamLimitSaving" :saved="settingsSaved" /></template>
             </AdminBlock>
             <AdminBlock :title="t('adminUsers.teamLiveryArchivesTitle')" :hint="t('adminUsers.teamLiveryArchivesHint')" :collapsed="isAdminZoneCollapsed('team-liveries')" @toggle="toggleAdminZone('team-liveries')">
-              <div class="adm-actions">
+              <div v-flow class="adm-actions">
                 <button class="ui-btn" type="button" :disabled="teamLiveryArchivesDownloading" @click="downloadTeamLiveryArchives">
                   <Archive :size="16" />
                   {{ teamLiveryArchivesDownloading ? t('adminUsers.teamLiveryArchivesDownloading') : t('adminUsers.downloadTeamLiveryArchives') }}
@@ -2086,7 +2102,7 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
               </div>
             </AdminBlock>
             <AdminBlock :title="t('teamsPage.legacy.admin.title')" :hint="t('teamsPage.legacy.admin.hint')" :collapsed="isAdminZoneCollapsed('legacy-teams')" @toggle="toggleAdminZone('legacy-teams')">
-              <ul v-if="legacyTeams.length" class="adm-legacy">
+              <ul v-if="legacyTeams.length" v-flow class="adm-legacy">
                 <li v-for="team in legacyTeams" :key="team.id">
                   <button
                     class="adm-legacy__team"
@@ -2109,10 +2125,12 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
             </AdminBlock>
           </div>
         </div>
+        </Transition>
+        <Transition name="ui-swap" v-bind="pinnedView">
         <div v-show="section === 'design'" class="admin-section">
           <div class="adm-feed adm-panel">
             <AdminBlock :title="t('adminUsers.logoTitle')" :hint="t('adminUsers.logoHint')" :collapsed="isAdminZoneCollapsed('logos')" @toggle="toggleAdminZone('logos')">
-              <div class="adm-pair">
+              <div v-flow class="adm-pair">
                 <ImageSlot v-for="theme in ['light', 'dark']" :key="theme" :label="t(`adminUsers.${theme}Logo`)" :surface="theme" :src="brandingSettings[`${theme}_logo_url`]" :file="logoFiles[theme]" :saving="logoSaving[theme]" :saved="logoSaved[theme]" @pick="setLogoFile(theme, $event)" @upload="uploadLogo(theme)" />
               </div>
             </AdminBlock>
@@ -2133,7 +2151,7 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
               <div class="adm-weather">
                 <div v-for="condition in weatherConditions" :key="condition.key" class="adm-part">
                   <h3>{{ condition.label }}</h3>
-                  <div class="adm-pair">
+                  <div v-flow class="adm-pair">
                     <ImageSlot
                       v-for="theme in ['light', 'dark']"
                       :key="theme"
@@ -2167,8 +2185,10 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
             </AdminBlock>
           </div>
         </div>
+        </Transition>
+        <Transition name="ui-swap" v-bind="pinnedView">
         <div v-show="section === 'system'" class="admin-section">
-          <div class="adm-feed adm-panel">
+          <div v-flow class="adm-feed adm-panel">
             <AdminBlock tag="form" :title="t('adminUsers.systemTitle')" :hint="t('adminUsers.systemHint')" :collapsed="isAdminZoneCollapsed('system')" @toggle="toggleAdminZone('system')" @submit="saveSystemSettings">
               <div class="adm-settings">
                 <label class="adm-setting"><span>{{ t('adminUsers.rateLimitField') }}</span><input v-model.number="systemSettings.requests_per_user_per_minute" class="ui-input" type="number" min="1" max="10000" required /></label>
@@ -2189,13 +2209,13 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
             </AdminBlock>
             <AdminBlock tag="form" :title="t('adminUsers.donationTitle')" :hint="t('adminUsers.donationHint')" :collapsed="isAdminZoneCollapsed('donations')" @toggle="toggleAdminZone('donations')" @submit="saveDonationSettings">
               <label class="adm-field"><span>{{ t('adminUsers.donationUrl') }}</span><input v-model="donationSettings.donation_url" class="ui-input" type="url" placeholder="https://www.donationalerts.com/r/..." /></label>
-              <div class="adm-part">
+              <div v-flow class="adm-part">
                 <div class="adm-part__head">
                   <h3>{{ t('main.topDonations') }}</h3>
                   <button class="ui-btn ui-btn--sm" type="button" :disabled="donationSettings.top_donations.length >= 5" @click="addDonationEntry"><Plus :size="15" />{{ t('adminUsers.addDonation') }}</button>
                 </div>
-                <div v-if="donationSettings.top_donations.length" class="adm-list">
-                  <div v-for="(donation, index) in donationSettings.top_donations" :key="index" class="adm-donation">
+                <div v-if="donationSettings.top_donations.length" v-flow class="adm-list">
+                  <div v-for="(donation, index) in donationSettings.top_donations" :key="rowKey(donation)" class="adm-donation">
                     <label class="adm-field"><span>{{ t('adminUsers.donationName') }}</span><input v-model="donation.name" class="ui-input" maxlength="80" /></label>
                     <label class="adm-field"><span>{{ t('adminUsers.donationAmount') }}</span><input v-model="donation.amount" class="ui-input" maxlength="40" placeholder="1000 RUB" /></label>
                     <label class="adm-field"><span>{{ t('adminUsers.donationMessage') }}</span><input v-model="donation.message" class="ui-input" maxlength="120" /></label>
@@ -2208,7 +2228,7 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
             <AuditLogPanel ref="auditLogPanel" @clear="openDangerDialog('audit')" />
             <AdminBlock v-if="canUseDangerZone" :title="t('adminUsers.dangerTitle')" :hint="t('adminUsers.dangerHint')" :collapsed="isAdminZoneCollapsed('danger')" @toggle="toggleAdminZone('danger')">
               <p v-if="dangerResult" class="adm-saved" role="status"><Check :size="16" />{{ dangerResult }}</p>
-              <ul class="adm-list">
+              <ul v-flow class="adm-list">
                 <li v-for="key in ['backup', 'restore', 'races', 'pilots']" :key="key" class="adm-row adm-row--wrap">
                   <div class="adm-row__text">
                     <strong>{{ t(dangerActions[key].titleKey) }}</strong>
@@ -2225,6 +2245,7 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
             </AdminBlock>
           </div>
         </div>
+        </Transition>
       </div>
     </div>
 
@@ -2232,7 +2253,7 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
     <Transition name="ui-modal">
     <AdminDialog v-if="pilotRoleEditDialog" :error="error" :title="t('adminUsers.editRoleTitle')" :subtitle="t('adminUsers.editRoleHint')" :busy="pilotRoleEditSaving" @close="closePilotRoleEditor" @submit="savePilotRoleEdit">
       <div class="adm-role-sample"><PilotRoles :roles="[{ ...pilotRoleEditDialog, ...pilotRoleEditForm, image_url: pilotRoleEditPreview || pilotRoleEditDialog.image_url }]" /></div>
-      <div class="adm-fields">
+      <div v-flow class="adm-fields">
         <label class="adm-field"><span>{{ t('adminUsers.roleName') }}</span><input v-model="pilotRoleEditForm.name" class="ui-input" maxlength="80" required /></label>
         <label class="adm-field">
           <span>{{ t('adminUsers.roleDisplayMode') }}</span>
@@ -2269,13 +2290,13 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
       <p v-if="relatedAccountsLoading" class="adm-note" role="status">{{ t('adminUsers.relatedLookupLoading') }}</p>
       <p v-if="relatedAccountsError" class="ui-alert" role="status">{{ relatedAccountsError }}</p>
       <template v-if="!relatedAccountsLoading">
-        <section v-for="group in relatedGroups" :key="group.key" class="adm-part">
+        <section v-for="group in relatedGroups" :key="group.key" v-flow class="adm-part">
           <h3>{{ group.title }}</h3>
           <p v-if="!group.accounts.length" class="adm-note">{{ t('adminUsers.relatedLookupEmpty') }}</p>
-          <ul v-else class="adm-list">
+          <ul v-else v-flow class="adm-list">
             <li v-for="account in group.accounts" :key="account.id" class="adm-row">
               <UserAvatar mini :src="account.avatar_url" :color="account.avatar_color" :label="account.nickname || account.login" />
-              <div class="adm-row__text">
+              <div v-flow class="adm-row__text">
                 <strong>{{ account.nickname || `${account.first_name || ''} ${account.last_name || ''}`.trim() || account.login }}</strong>
                 <span>@{{ account.login }} · #{{ formatPilotNumber(account.pilot_number) }} · ID {{ account.id }} · {{ roleLabel(t, account.role) }}</span>
                 <span v-if="account.device_label">{{ t('adminUsers.relatedDeviceSnapshot', { value: account.device_label }) }}</span>
@@ -2294,7 +2315,7 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
     <Transition name="ui-modal">
     <AdminDialog v-if="activeDangerAction" :error="error" :title="t(activeDangerAction.titleKey)" :subtitle="t(activeDangerAction.descriptionKey)" :busy="dangerSaving" @close="closeDangerDialog" @submit="runDangerAction">
       <p class="ui-alert">{{ t('adminUsers.dangerModalHint', { phrase: activeDangerAction.code }) }}</p>
-      <div v-if="activeDangerAction.kind === 'restore'" class="adm-field">
+      <div v-if="activeDangerAction.kind === 'restore'" v-flow class="adm-field">
         <span>{{ t('adminUsers.databaseDumpFile') }}</span>
         <FilePicker :label="t('adminUsers.databaseDumpFile')" accept=".dump,.backup,application/octet-stream" :file="databaseDumpFile" @pick="setDatabaseDumpFile"><span v-if="databaseDumpFile" class="adm-note">{{ (databaseDumpFile.size / 1048576).toFixed(1) }} MB</span></FilePicker>
         <p class="adm-note">{{ t('adminUsers.databaseDumpLimit') }}</p>
@@ -2330,7 +2351,7 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
 
     <Transition name="ui-modal">
     <AdminDialog v-if="pilotRoleDialogUser" :error="error" :title="t('adminUsers.rolesOfPilot')" :subtitle="`${pilotRoleDialogUser.first_name} ${pilotRoleDialogUser.last_name} · @${pilotRoleDialogUser.login}`" :busy="pilotRoleAssignSaving" @close="closePilotRoleDialog" @submit="savePilotRoles">
-      <div v-if="pilotRoles.length" class="adm-list">
+      <div v-if="pilotRoles.length" v-flow class="adm-list">
         <label v-for="role in pilotRoles" :key="role.id" class="adm-row adm-role-option">
           <input type="checkbox" :checked="pilotRoleSelection.includes(role.id)" @change="togglePilotRole(role.id)" />
           <PilotRoles :roles="[role]" />
@@ -2363,7 +2384,7 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
 
       <section class="adm-part">
         <h3>{{ t('adminUsers.groupProfile') }}</h3>
-        <div class="adm-fields">
+        <div v-flow class="adm-fields">
           <label class="adm-field"><span>{{ t('fields.login') }}</span><input v-model="editForm.login" class="ui-input" maxlength="50" :disabled="editDialogUser.is_system_admin" required /></label>
           <label class="adm-field"><span>{{ t('fields.nickname') }}</span><input v-model="editForm.nickname" class="ui-input" maxlength="80" required /></label>
           <label class="adm-field"><span>{{ t('fields.pilotNumber') }}</span><input v-model="editForm.pilot_number" class="ui-input ui-mono" inputmode="numeric" pattern="[0-9]{3}" minlength="3" maxlength="3" placeholder="000" required /></label>
@@ -2375,7 +2396,7 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
           <label v-if="canEditFullAccount" class="adm-field"><span>{{ t('fields.steamId') }}</span><input v-model="editForm.steam_id" class="ui-input ui-mono" inputmode="numeric" pattern="[0-9]+" maxlength="50" required /></label>
           <div class="adm-field">
             <span>{{ t('fields.iracingId') }}</span>
-            <div class="adm-iracing">
+            <div v-flow class="adm-iracing">
               <input v-model="editForm.iracing_id" class="ui-input ui-mono" inputmode="numeric" :pattern="IRACING_ID_PATTERN" :title="t('iracing.id.invalid')" :placeholder="t('iracing.admin.placeholder')" :aria-label="t('fields.iracingId')" />
               <template v-if="editForm.iracing_id">
                 <CopyIdButton :id="editForm.iracing_id" />
@@ -2393,7 +2414,7 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
       <section class="adm-part">
         <h3>{{ t('adminUsers.groupRacing') }}</h3>
         <div class="adm-field"><span>{{ t('fields.games') }}</span><GameCheckboxGroup v-model="editForm.games" /></div>
-        <div class="adm-fields adm-fields--numbers">
+        <div v-flow class="adm-fields adm-fields--numbers">
           <label v-for="option in gameOptions(t)" :key="option.value" class="adm-field"><span>RER {{ option.label }}</span><input v-model.number="editForm.game_ratings[option.value]" class="ui-input ui-mono" type="number" min="10" max="10000" step="1" required /></label>
           <label class="adm-field"><span>{{ t('fields.sr') }}</span><input v-model.number="editForm.sr" class="ui-input ui-mono" type="number" min="0" max="30" step="0.1" required /></label>
         </div>
@@ -2438,7 +2459,7 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
           <label class="adm-field"><span>{{ t('adminUsers.newPassword') }}</span><input v-model="editForm.password" class="ui-input" type="password" autocomplete="new-password" minlength="8" maxlength="128" :placeholder="t('adminUsers.newPasswordHint')" /></label>
         </div>
         <h3>{{ t('adminUsers.raceCountsBySimulator') }}</h3>
-        <div class="adm-fields adm-fields--numbers">
+        <div v-flow class="adm-fields adm-fields--numbers">
           <label v-for="option in gameOptions(t)" :key="option.value" class="adm-field"><span>{{ option.label }}</span><input v-model.number="editForm.game_rating_race_counts[option.value]" class="ui-input ui-mono" type="number" min="0" step="1" required /></label>
           <label class="adm-field"><span>{{ t('fields.ratingRaces') }}</span><input v-model.number="editForm.rating_race_count" class="ui-input ui-mono" type="number" min="0" step="1" required /></label>
         </div>
@@ -2462,7 +2483,7 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
 
     <!-- Last, and over the dialogs: a role's picture is cropped from inside one. -->
     <Teleport to="body">
-      <div class="adm-croppers">
+      <div v-flow class="adm-croppers">
         <Transition name="ui-modal"><ImageCropper v-if="logoCropper" :source-url="logoCropper.sourceUrl" :title="t('adminUsers.logoCropTitle')" :hint="t('adminUsers.logoCropHint')" :target-width="780" :target-height="200" :saving="logoSaving[logoCropper.theme]" :error="logoCropper.error" @close="closeLogoCropper" @crop="uploadCroppedLogo" /></Transition>
         <Transition name="ui-modal"><ImageCropper v-if="browserIconCropper" :source-url="browserIconCropper.sourceUrl" :title="t('adminUsers.browserIconCropTitle')" :hint="t('adminUsers.browserIconCropHint')" :target-width="256" :target-height="256" output-type="image/png" :saving="browserIconSaving" :error="browserIconCropper.error" @close="closeBrowserIconCropper" @crop="uploadCroppedBrowserIcon" /></Transition>
         <Transition name="ui-modal"><ImageCropper v-if="defaultAvatarCropper" :source-url="defaultAvatarCropper.sourceUrl" :title="t('adminUsers.defaultAvatarCropTitle')" :hint="t('adminUsers.defaultAvatarCropHint')" :target-width="320" :target-height="320" :saving="defaultAvatarSaving" :error="defaultAvatarCropper.error" @close="closeDefaultAvatarCropper" @crop="uploadCroppedDefaultAvatar" /></Transition>
@@ -2520,20 +2541,6 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
   display: grid;
   gap: 24px;
   min-width: 0;
-  animation: admin-section-in 200ms var(--ease-out);
-}
-
-/* The menu's pill does the sliding; the content only fades in. */
-@keyframes admin-section-in {
-  from {
-    opacity: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .admin-section {
-    animation: none;
-  }
 }
 
 .adm-panel {
@@ -2550,13 +2557,29 @@ watch(() => pilotRoleEditForm.value.display_mode, (mode) => {
 /* ---------- Pilots ---------- */
 .adm-users {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 0;
+  column-gap: 0;
   align-items: start;
-  gap: 16px;
+  /* The card is as wide as ever while its column opens. */
+  overflow-x: clip;
+  transition:
+    grid-template-columns var(--dur-2) var(--ease-ios),
+    column-gap var(--dur-2) var(--ease-ios);
 }
 
 .adm-users.has-card {
   grid-template-columns: minmax(0, 1fr) 400px;
+  column-gap: 16px;
+}
+
+.adm-users > .pilot-card {
+  width: 400px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .adm-users {
+    transition: none;
+  }
 }
 
 .adm-users__list {

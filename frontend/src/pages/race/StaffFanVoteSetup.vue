@@ -39,7 +39,7 @@ function isPicked(userId) {
       <span class="ui-chip ui-chip--blue ui-num">{{ t('raceDetails.fanVoteChooseThree', { count: selection.length }) }}</span>
     </div>
 
-    <div class="fv-setup__grid">
+    <div v-flow class="fv-setup__grid">
       <button
         v-for="item in candidates"
         :key="`fan-vote-${item.user_id}`"

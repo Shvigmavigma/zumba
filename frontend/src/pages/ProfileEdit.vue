@@ -15,6 +15,7 @@ import FormField from '../ui/FormField.vue'
 import PageHeader from '../ui/PageHeader.vue'
 import SwitchToggle from '../ui/SwitchToggle.vue'
 import EmptyState from '../ui/EmptyState.vue'
+import { pinned } from '../ui/motion/pin'
 import { countryOptionsWithCurrent } from '../countries'
 import { DEFAULT_LICENSE_TIERS, ratingForGame, ratingLicenseTier } from '../pilotDisplay'
 import { cardLooks, validCardLook, withCardLook } from '../pilotTitle'
@@ -150,7 +151,7 @@ async function uploadAvatar() {
 </script>
 
 <template>
-  <div class="ui-page ui-shell ui-shell--wide edit">
+  <div v-flow class="ui-page ui-shell ui-shell--wide edit">
     <PageHeader :eyebrow="t('profileEdit.eyebrow')" :title="t('profile.editTitle')" :lead="t('profileEdit.lead')">
       <template #actions>
         <RouterLink class="ui-btn ui-btn--ghost ui-btn--sm" to="/profile"><ArrowLeft :size="16" />{{ t('profileEdit.back') }}</RouterLink>
@@ -158,7 +159,7 @@ async function uploadAvatar() {
     </PageHeader>
 
     <template v-if="state.user">
-      <div class="edit__notes">
+      <div v-flow class="edit__notes">
         <p v-if="state.user.status === 'unapproved'" class="ui-alert ui-alert--info"><Clock3 :size="17" />{{ t('profile.waitingApproval') }}</p>
         <p v-if="state.user.pending_profile_changes" class="ui-alert ui-alert--info"><Clock3 :size="17" />{{ t('profile.pendingChanges') }}</p>
       </div>
@@ -197,7 +198,7 @@ async function uploadAvatar() {
             </div>
           </section>
 
-          <form id="profile-edit-form" class="edit__form" @submit.prevent="submit">
+          <form v-flow id="profile-edit-form" class="edit__form" @submit.prevent="submit">
             <section v-if="canChooseLook" v-reveal class="ui-card">
               <header class="ui-card__title">
                 <h2>{{ t('profileEdit.sections.look') }}</h2>
@@ -247,7 +248,7 @@ async function uploadAvatar() {
               </FormField>
             </section>
 
-            <IracingIdCard v-if="showIracing" v-model="form.iracing_id" :user="state.user" />
+            <Transition name="ui-swap" v-bind="pinned"><IracingIdCard v-if="showIracing" v-model="form.iracing_id" :user="state.user" /></Transition>
 
             <section v-reveal class="ui-card">
               <header class="ui-card__title"><h2>{{ t('profileEdit.sections.privacy') }}</h2></header>
@@ -259,8 +260,8 @@ async function uploadAvatar() {
         <aside class="edit__side">
           <p class="ui-eyebrow">{{ t('profileEdit.preview') }}</p>
           <PilotLicenseCard :pilot="preview" :game="previewGame" :rating="ratingForGame(state.user, previewGame)" :tier="previewTier" />
-          <div class="edit__save ui-glass">
-            <Transition name="ui-fade" mode="out-in">
+          <div v-flow class="edit__save ui-glass">
+            <Transition name="ui-swap" mode="out-in">
               <p v-if="error" key="error" class="ui-alert" role="alert">{{ error }}</p>
               <div v-else-if="saved" key="saved" class="ui-alert ui-alert--success" role="status">
                 <CheckCircle2 :size="17" />

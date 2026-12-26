@@ -1,7 +1,10 @@
+import { nextTick } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 // Only the home page ships in the main bundle; every other screen loads on demand.
 import MainMenu from './pages/MainMenu.vue'
+import { covered } from './pages/wrapped/flat/curtain'
 import { state } from './store'
+import { prefersReducedMotion } from './ui/motion/env'
 
 const PilotList = () => import('./pages/PilotList.vue')
 const PilotDetails = () => import('./pages/PilotDetails.vue')
@@ -28,19 +31,33 @@ const LegalIndex = () => import('./pages/LegalIndex.vue')
 const LegalDocuments = () => import('./pages/LegalDocuments.vue')
 const NotFound = () => import('./pages/NotFound.vue')
 
-// Matches the leave phase of the route transition so the old page fades out in place.
-const ROUTE_LEAVE_MS = 200
+/** The bracket and its pairs are shown without the site's header and footer. */
+export const isStandaloneCompetition = (route) => route.name === 'competition-bracket' || (route.name === 'competition-view' && Boolean(route.query.match))
+// Which of the three page frames a route is drawn in (App.vue, main.js).
+const frameOf = (route) => route.name === 'wrapped' ? 'wrapped' : isStandaloneCompetition(route) ? 'standalone' : 'site'
 const WRAPPED_YEAR = __WRAPPED_YEAR__ || new Date().getFullYear()
+
+/** A list fills in after its page opens: the place to go back to may not exist yet.
+    Resolves to false once the visitor scrolls by themselves. */
+async function tallEnough(top) {
+  const until = performance.now() + 600
+  const touched = new AbortController()
+  const { signal } = touched
+  for (const name of ['wheel', 'touchstart', 'keydown']) addEventListener(name, () => touched.abort(), { signal, passive: true })
+  while (!signal.aborted && document.documentElement.scrollHeight - innerHeight < top && performance.now() < until) await new Promise(requestAnimationFrame)
+  const left = !signal.aborted
+  touched.abort()
+  return left
+}
 
 const router = createRouter({
   history: createWebHistory(),
-  scrollBehavior(to, from, savedPosition) {
+  async scrollBehavior(to, from, savedPosition) {
     if (to.path === from.path) return false
-    // Sections of one view swap at once, so there is no leave animation to wait for.
-    if (to.meta.viewKey && to.meta.viewKey === from.meta.viewKey) return savedPosition || { top: 0 }
-    return new Promise((resolve) => {
-      window.setTimeout(() => resolve(savedPosition || { top: 0 }), ROUTE_LEAVE_MS)
-    })
+    // The leaving page is pinned to the screen (ui/motion/pin.js), so nothing waits for its fade.
+    if (!savedPosition) return { top: 0 }
+    // Another page may have been opened meanwhile.
+    return await tallEnough(savedPosition.top) && router.currentRoute.value.path === to.path && savedPosition
   },
   routes: [
     { path: '/', component: MainMenu, meta: { design: true } },
@@ -101,6 +118,27 @@ router.beforeEach((to) => {
   if (to.meta.roles && !to.meta.roles.includes(state.user?.role)) {
     return '/'
   }
+})
+
+// Another frame replaces the whole tree, header included, which no <Transition>
+// spans: the browser crossfades the two screens instead.
+// Not under the band of Wrapped, which covers the change by itself.
+router.beforeResolve((to, from) => {
+  if (!from.matched.length || frameOf(to) === frameOf(from) || !document.startViewTransition || covered() || prefersReducedMotion()) return
+  return new Promise((proceed) => {
+    const root = document.documentElement
+    root.classList.add('is-frame-swap')
+    const swap = document.startViewTransition(() => new Promise((shown) => {
+      const stop = router.afterEach(() => {
+        stop()
+        nextTick(shown)
+      })
+      proceed()
+    }))
+    // Skipped by the browser (a hidden tab, a second transition): the page still changes.
+    swap.ready.catch(() => {})
+    swap.finished.finally(() => root.classList.remove('is-frame-swap'))
+  })
 })
 
 export default router

@@ -7,6 +7,7 @@ import { onKeyStroke } from '@vueuse/core'
 import { AlertCircle, Info, Plus, X } from 'lucide-vue-next'
 import { state } from '../../store'
 import TeamCard from './TeamCard.vue'
+import { pinned } from '../../ui/motion/pin'
 import TeamFormFields from './TeamFormFields.vue'
 
 const props = defineProps({
@@ -54,7 +55,7 @@ onBeforeUnmount(() => lockScroll(false))
   <Teleport to="body">
     <Transition name="tsheet" :duration="{ enter: 560, leave: 260 }">
       <div v-if="open" class="ui-modal-backdrop tsheet" @click.self="emit('close')">
-        <form ref="sheet" class="ui-modal tsheet__panel" role="dialog" aria-modal="true" :aria-labelledby="titleId" @submit.prevent="emit('submit')">
+        <form v-flow ref="sheet" class="ui-modal tsheet__panel" role="dialog" aria-modal="true" :aria-labelledby="titleId" @submit.prevent="emit('submit')">
           <header class="ui-modal__head">
             <div class="tsheet__title">
               <p class="ui-eyebrow ui-eyebrow--accent">{{ t('teamsPage.create.eyebrow') }}</p>
@@ -73,7 +74,7 @@ onBeforeUnmount(() => lockScroll(false))
             <TeamFormFields v-model="form" :description-placeholder="t('teams.descriptionPlaceholder')" />
           </div>
 
-          <Transition name="ui-fade">
+          <Transition name="ui-swap" v-bind="pinned">
             <p v-if="error" class="ui-alert" role="alert"><AlertCircle :size="18" /><span>{{ error }}</span></p>
           </Transition>
           <p class="ui-alert ui-alert--info"><Info :size="18" /><span>{{ t('teams.createHint') }}</span></p>

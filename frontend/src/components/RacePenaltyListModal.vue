@@ -210,14 +210,14 @@ watch(() => [props.open, props.focusPenaltyId, props.penalties.length], focusPen
   <Teleport to="body">
     <Transition name="pm">
       <div v-if="open" class="ui-modal-backdrop pm-backdrop" @click.self="$emit('close')">
-        <article ref="modalRoot" class="ui-modal ui-modal--wide pm" role="dialog" aria-modal="true" aria-labelledby="race-penalties-title">
+        <article v-flow ref="modalRoot" class="ui-modal ui-modal--wide pm" role="dialog" aria-modal="true" aria-labelledby="race-penalties-title">
           <header class="ui-modal__head pm__head">
             <div class="pm__title">
               <p class="ui-eyebrow ui-eyebrow--accent"><Scale :size="13" />{{ t('racePage.penalties.eyebrow') }}</p>
               <h2 id="race-penalties-title">{{ t('raceDetails.penalties') }}</h2>
               <p class="pm__count">{{ t('raceDetails.penaltiesCount', { count: penalties.length }) }}</p>
             </div>
-            <div class="pm__tools">
+            <div v-flow class="pm__tools">
               <button
                 v-if="canCreate"
                 class="ui-btn ui-btn--sm"
@@ -236,8 +236,8 @@ watch(() => [props.open, props.focusPenaltyId, props.penalties.length], focusPen
           </header>
 
           <Transition name="pm-drop">
-            <form v-if="canCreate && createOpen" class="pm__create" @submit.prevent="submitPenalty">
-              <div class="pm__create-grid">
+            <form v-if="canCreate && createOpen" v-flow class="pm__create" @submit.prevent="submitPenalty">
+              <div v-flow class="pm__create-grid">
                 <FormField v-slot="{ id }" :label="t('roles.pilot')" required>
                   <select :id="id" v-model="penaltyDraft.target_id" class="ui-select" required>
                     <option value="" disabled>{{ t('raceDetails.selectPenaltyPilot') }}</option>
@@ -265,8 +265,8 @@ watch(() => [props.open, props.focusPenaltyId, props.penalties.length], focusPen
             </form>
           </Transition>
 
-          <div v-if="penalties.length" class="pm__list">
-            <article
+          <div v-if="penalties.length" v-flow class="pm__list">
+            <article v-flow
               v-for="penalty in penalties"
               :key="penalty.id"
               class="pm__card"
@@ -284,7 +284,7 @@ watch(() => [props.open, props.focusPenaltyId, props.penalties.length], focusPen
                     <span class="pm__sub">{{ penaltyTargetSubtitle(penalty) }}</span>
                   </div>
                 </div>
-                <div class="pm__badges">
+                <div v-flow class="pm__badges">
                   <span v-if="isOwnPenalty(penalty)" class="ui-chip ui-chip--blue">{{ t('raceDetails.yourPenalty') }}</span>
                   <span class="ui-chip" :class="statusTone(penalty.status) ? `ui-chip--${statusTone(penalty.status)}` : ''">{{ statusLabel(t, penalty.status) }}</span>
                   <button
@@ -310,7 +310,7 @@ watch(() => [props.open, props.focusPenaltyId, props.penalties.length], focusPen
               </div>
               <p class="pm__desc">{{ penalty.description }}</p>
 
-              <div v-if="appealForPenalty(penalty.id)" class="pm__appeal">
+              <div v-if="appealForPenalty(penalty.id)" v-flow class="pm__appeal">
                 <span class="ui-chip" :class="statusTone(appealForPenalty(penalty.id).status) ? `ui-chip--${statusTone(appealForPenalty(penalty.id).status)}` : ''">
                   {{ t('raceDetails.appeal') }}: {{ statusLabel(t, appealForPenalty(penalty.id).status) }}
                 </span>

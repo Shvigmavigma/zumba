@@ -9,6 +9,7 @@ import { api } from '../api'
 import { foldName, isOwnFolder, modGroups } from '../raceAssetsDraft'
 import { updateRaceAssetsCache } from '../raceDisplay'
 import EmptyState from '../ui/EmptyState.vue'
+import { pinned } from '../ui/motion/pin'
 import AdminBlock from './admin/AdminBlock.vue'
 import ClassPicker from './admin/ClassPicker.vue'
 import SaveActions from './admin/SaveActions.vue'
@@ -116,20 +117,21 @@ onMounted(load)
 <template>
   <AdminBlock tag="form" :title="t('adminUsers.carMods.title')" :hint="t('adminUsers.carMods.lead')" :collapsed="isCollapsed" @toggle="isCollapsed = !isCollapsed" @submit="save" @input="saved = false">
     <p v-if="error" class="ui-alert" role="alert"><AlertTriangle :size="18" />{{ error }}</p>
-    <EmptyState v-if="loading" loading :title="t('ui.common.loading')" />
-    <template v-else-if="loaded">
+    <Transition name="ui-swap" v-bind="pinned"><EmptyState v-if="loading" loading :title="t('ui.common.loading')" /></Transition>
+    <template v-if="!loading && loaded">
       <EmptyState v-if="!active" :icon="Car" :title="t('adminUsers.carMods.empty')" :text="t('adminUsers.carMods.emptyHint')" />
       <template v-else>
         <p v-if="cars.length" class="adm-note" role="status">{{ missing ? t('adminUsers.carMods.missing', { count: missing, total: cars.length }) : t('adminUsers.carMods.complete') }}</p>
         <div class="adm-split">
           <ClassPicker :model-value="active.key" :items="items" :label="t('adminUsers.raceAssets.classesAria')" @update:model-value="chosen = $event" />
-          <section class="car-mods">
+          <Transition name="ui-swap" v-bind="pinned">
+          <section v-flow :key="active.key" class="car-mods">
             <p v-if="active.key === OTHERS" class="adm-note car-mods__about">{{ t('adminUsers.carMods.othersHint') }}</p>
             <div class="car-mods__row car-mods__names" aria-hidden="true">
               <span>{{ t('adminUsers.carMods.name') }}</span>
               <span>{{ t('adminUsers.carMods.folder') }}</span>
             </div>
-            <ul class="car-mods__rows">
+            <ul v-flow class="car-mods__rows">
               <li v-for="name in active.cars" :key="name" class="car-mods__row" :class="{ 'has-action': active.key === OTHERS }">
                 <span class="car-mods__name">{{ name }}</span>
                 <input v-model="folders[foldName(name)]" class="ui-input ui-mono" :class="{ 'is-missing': !isReady(name) }" maxlength="160" spellcheck="false" autocapitalize="off" :aria-label="`${t('adminUsers.carMods.folder')}: ${name}`" :placeholder="isOwnFolder(name) ? name : t('adminUsers.carMods.none')" :title="isOwnFolder(name) ? t('adminUsers.carMods.ownFolder') : undefined" />
@@ -137,6 +139,7 @@ onMounted(load)
               </li>
             </ul>
           </section>
+          </Transition>
         </div>
       </template>
     </template>

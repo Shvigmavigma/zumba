@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { ShieldCheck, UserX } from 'lucide-vue-next'
 import { api } from '../api'
 import EmptyState from '../ui/EmptyState.vue'
+import { pinned } from '../ui/motion/pin'
 import PilotProfileView from './profile/PilotProfileView.vue'
 import { DEFAULT_LICENSE_TIERS, normalizeLicenseTiers } from '../pilotDisplay'
 import { state } from '../store'
@@ -54,6 +55,7 @@ onMounted(async () => {
 
 <template>
   <div class="ui-page ui-shell ui-shell--wide">
+    <Transition name="ui-swap" v-bind="pinned">
     <PilotProfileView v-if="pilot" :pilot="pilot" :tiers="licenseTiers">
       <template v-if="canManagePilot" #actions>
         <button class="ui-btn ui-btn--outline ui-btn--sm" type="button" :disabled="adminOpening" @click="openPilotAdmin">
@@ -68,5 +70,6 @@ onMounted(async () => {
     <EmptyState v-else :icon="UserX" :title="t('profilePage.notFound')" :text="error">
       <RouterLink class="ui-btn ui-btn--outline ui-btn--sm" to="/pilots">{{ t('profilePage.backToPilots') }}</RouterLink>
     </EmptyState>
+    </Transition>
   </div>
 </template>
