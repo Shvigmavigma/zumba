@@ -202,7 +202,7 @@ onMounted(async () => {
     <Transition name="notes-empty" v-bind="pinned"><EmptyState v-if="!loading && !items.length" :key="filter" :icon="BellOff" :title="filter === 'unread' ? t('notifications.emptyUnread') : t('notifications.empty')" :text="t('notifications.emptyText')" /></Transition>
 
     <Transition name="ui-swap" v-bind="pinned">
-    <TransitionGroup v-if="!loading" :key="filter" tag="ul" name="ui-list" class="notes__list">
+    <ul v-if="!loading && items.length" :key="filter" v-flow class="notes__list">
       <li v-for="item in items" :key="item.id" class="note" :class="{ 'is-unread': !item.read_at, 'is-selected': selected.has(item.id) }">
         <div class="note__slot">
         <Transition name="note-slot" v-bind="pinned">
@@ -232,7 +232,7 @@ onMounted(async () => {
           </div>
         </div>
       </li>
-    </TransitionGroup>
+    </ul>
     </Transition>
 
     <div v-if="hasMore && !loading" class="notes__more">
@@ -307,14 +307,6 @@ onMounted(async () => {
     background-color var(--dur-2) var(--ease-out),
     border-color var(--dur-2) var(--ease-out),
     color var(--dur-2) var(--ease-out);
-}
-
-.notes__list > .ui-list-leave-active {
-  inset-inline: 0;
-}
-
-.notes__list:empty {
-  display: none;
 }
 
 .notes-empty-enter-active {

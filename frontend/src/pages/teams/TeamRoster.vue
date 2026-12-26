@@ -74,7 +74,7 @@ watch(visible, () => {
     </div>
 
     <Transition name="ui-swap" v-bind="pinned">
-    <TransitionGroup v-if="paged.length" tag="ol" name="ui-list" class="roster__list">
+    <ol v-if="paged.length" v-flow="!search" class="roster__list">
       <li v-for="(member, index) in paged" :key="member.id">
         <MemberRow
           :member="member"
@@ -101,7 +101,7 @@ watch(visible, () => {
           </template>
         </MemberRow>
       </li>
-    </TransitionGroup>
+    </ol>
     <EmptyState
       v-else
       compact
@@ -178,10 +178,6 @@ watch(visible, () => {
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.roster__list > li.ui-list-leave-active {
-  width: 100%;
 }
 
 .roster__remove {

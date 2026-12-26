@@ -44,6 +44,8 @@ const expanded = ref(false)
 const search = ref('')
 const sort = ref('rating_desc')
 const page = ref(1)
+// The page buttons swipe the cards sideways; a search or a removal only crossfades them.
+const pageSwap = ref('ui-swap')
 
 const sortOptions = computed(() => [
   { value: 'rating_desc', label: t('sort.ratingDesc') },
@@ -83,11 +85,19 @@ function team(item) {
   return short === '-' ? '' : short
 }
 
+function turnPage(next) {
+  pageSwap.value = next > page.value ? 'swipe-next' : 'swipe-prev'
+  page.value = next
+}
+
 watch([search, sort], () => {
+  pageSwap.value = 'ui-swap'
   page.value = 1
 })
 watch(visible, () => {
-  if (page.value > totalPages.value) page.value = totalPages.value
+  if (page.value <= totalPages.value) return
+  pageSwap.value = 'ui-swap'
+  page.value = totalPages.value
 })
 </script>
 
@@ -166,8 +176,10 @@ watch(visible, () => {
             <span class="entries__found ui-num">{{ visible.length }} / {{ participants.length }}</span>
           </div>
 
-          <Transition name="ui-swap" v-bind="pinned">
-          <TransitionGroup v-if="visible.length" tag="div" name="ui-list" class="entries__cards">
+          <PaginationControls v-if="visible.length" class="entries__pages" :page="page" :page-size="PAGE_SIZE" :total-items="visible.length" @update:page="turnPage" />
+
+          <Transition :name="pageSwap" v-bind="pinned">
+          <div v-if="visible.length" :key="page" v-flow="!search" class="entries__cards">
             <article v-for="item in paged" :key="item.user_id" v-flow class="pc rank-surface" :class="{ 'is-me': item.user_id === state.user?.id }" :data-rank="rankOf(item)">
               <RankAura :rank="rankOf(item)" :seed="item.user_id" />
               <RankEmblem v-if="rankOf(item) !== 'rookie'" class="pc__crest" :rank="rankOf(item)" :size="132" />
@@ -206,11 +218,9 @@ watch(visible, () => {
                 <UserMinus :size="16" />
               </button>
             </article>
-          </TransitionGroup>
+          </div>
           <EmptyState v-else :icon="Search" compact :title="t('common.noMatches')" />
           </Transition>
-
-          <PaginationControls v-if="visible.length" v-model:page="page" :page-size="PAGE_SIZE" :total-items="visible.length" />
         </template>
       </div>
     </Transition>
@@ -305,6 +315,8 @@ watch(visible, () => {
 }
 
 .entries__body {
+  /* What leaves is positioned from here, so the clipping below cuts it too. */
+  position: relative;
   display: grid;
   gap: 16px;
 }
@@ -343,6 +355,39 @@ watch(visible, () => {
   color: var(--c-text-3);
   font-size: 12.5px;
   white-space: nowrap;
+}
+
+.entries__pages {
+  margin: 0;
+  padding: 0;
+}
+
+/* The pages slide under the card's own edge, and a taller old page does not hang out below. */
+.entries:has(.swipe-next-leave-active, .swipe-prev-leave-active) {
+  overflow-x: clip;
+}
+
+.entries__body:has(> .swipe-next-leave-active, > .swipe-prev-leave-active) {
+  overflow-y: clip;
+}
+
+.swipe-next-enter-active,
+.swipe-next-leave-active,
+.swipe-prev-enter-active,
+.swipe-prev-leave-active {
+  transition: transform 340ms var(--ease-ios), opacity 340ms var(--ease-out);
+}
+
+.swipe-next-enter-from,
+.swipe-prev-leave-to {
+  opacity: 0;
+  transform: translateX(calc(100% + 24px));
+}
+
+.swipe-next-leave-to,
+.swipe-prev-enter-from {
+  opacity: 0;
+  transform: translateX(calc(-100% - 24px));
 }
 
 .entries__cards {
@@ -687,7 +732,11 @@ a.pc__team:hover {
 
 @media (prefers-reduced-motion: reduce) {
   .race-swap-enter-active,
-  .race-swap-leave-active {
+  .race-swap-leave-active,
+  .swipe-next-enter-active,
+  .swipe-next-leave-active,
+  .swipe-prev-enter-active,
+  .swipe-prev-leave-active {
     transition: none;
   }
 }
