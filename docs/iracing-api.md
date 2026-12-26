@@ -340,15 +340,16 @@
 
 ## 6. Штрафы
 
-`POST /penalties` для гонки iRacing принимает **только время**:
+`POST /penalties` для гонки iRacing принимает **время или DQ**, без SR:
 
 ```json
 { "race_id": 5, "target_id": 12, "penalty_type": "time", "penalty_value": 5000, "time_penalty_ms": 5000, "description": "Cut track" }
 ```
 
+- DQ: `"penalty_type": "dq", "penalty_value": 0`. Работает во всех играх, вне iRacing к нему можно добавить `sr_penalty_value`. В строке результата появляется `steward_dq: true` (иначе ключа нет): последнее место, без медали и очков чемпионата, RER как за последнее место. После отмены штрафа всё возвращается. `disqualified` остаётся отметкой из файла.
 - `sr_penalty_value` не передавать или передать `0`.
 - Иначе 400 `iracing_time_penalty_only`.
-- Для остальных игр всё как раньше: нужны и время, и SR, тип всегда `combined`.
+- Для остальных игр, кроме DQ, всё как раньше: нужны и время, и SR, тип всегда `combined`.
 - В ответах `penalty_type: "time"`, `sr_penalty_value: 0`.
 - Штраф двигает пилота только среди тех, у кого столько же кругов. В экипаже он ложится на машину.
 

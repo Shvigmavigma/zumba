@@ -7,7 +7,7 @@ import { formatPilotNumber, formatRating, pilotFirstName, pilotSurname, ratingFo
 import { inRaceOrder } from '../../carClasses'
 import { state } from '../../store'
 import { lapsText } from '../../iracing'
-import { NO_CLASS, accLineHasActivity, classOutcome, classifiedByClass, classifiedRows, hasClasses, isClassified, isIracingFile, isOutsideClasses, lapsAnnulled, qualificationOrder } from './raceClassification'
+import { NO_CLASS, accLineHasActivity, classOutcome, classifiedByClass, classifiedRows, hasClasses, isClassified, isIracingFile, isOutsideClasses, isStewardDq, lapsAnnulled, qualificationOrder } from './raceClassification'
 import {
   accDriverName,
   accLineDriver,
@@ -348,19 +348,22 @@ export function useRaceResults({ race, participants, penalties, raceAssets, resu
     return row.time_estimated && validTimeMs(value) ? `≈ ${longTimeLabel(value)}` : longTimeLabel(value)
   }
 
+  const dqView = { finish: '-', adjusted: 'DQ', mainTime: 'DQ', gap: '-', isDnf: true, offPodium: true }
+
   /**
    * What differs in a row of results with classes: gaps in laps, DQ and cars of no class.
    * iRacing times are estimates, so there a lapped car shows laps instead of a time;
    * the car stands by the name.
    */
   function classView(row) {
-    if (!byClass.value) return {}
+    if (!byClass.value) return isStewardDq(row) && resultsTab.value !== 'qualification' ? dqView : {}
     const outcome = classOutcome(row)
     const view = { unrated: unratedLabel(row), offPodium: isOutsideClasses(row) }
     if (isIracing.value) Object.assign(view, { carNote: row.car_model || '', isGuest: !isCrewRow(row) && !resultPilotId(row), hasStints: isCrewRow(row) && outcome !== 'missing' })
     if (resultsTab.value === 'qualification') return view
     if (outcome !== 'classified') {
-      const label = outcome === 'dq' ? 'DQ' : t(`iracing.results.${outcome}`)
+      if (outcome === 'dq') return { ...view, ...dqView }
+      const label = t(`iracing.results.${outcome}`)
       return { ...view, finish: '-', adjusted: label, mainTime: label, gap: '-', isDnf: true, offPodium: true }
     }
     const lapsGap = row.laps_down > 0 ? { gap: `+${lapsText(t, state.locale, row.laps_down)}` } : {}
@@ -445,13 +448,13 @@ export function useRaceResults({ race, participants, penalties, raceAssets, resu
     const fastestRow = fastestMs === null ? null : rows.find((row) => !lapsAnnulled(row) && validTimeMs(resultBestLapMs(row)) === fastestMs)
     return {
       // Results with classes where nobody was classified have no winner.
-      winner: byClass.value && !isClassified(first) ? null : winnerOf(first),
+      winner: isStewardDq(first) || (byClass.value && !isClassified(first)) ? null : winnerOf(first),
       /** The winner of every class of a multiclass race. */
       winners: (classes.length > 1 ? classes : [])
         .filter((item) => isClassified(item.rows[0]))
         .map((item) => ({ className: item.name, ...winnerOf(item.rows[0]) })),
       fastest: fastestRow ? { name: resultPilotName(fastestRow), time: formatDuration(fastestMs), pilotId: resultPilotId(fastestRow) } : null,
-      finishers: rows.filter((row) => (byClass.value ? classOutcome(row) === 'classified' : !resultIsDidNotFinish(row, resultFinishMs(row)))).length
+      finishers: rows.filter((row) => (byClass.value ? classOutcome(row) === 'classified' : !isStewardDq(row) && !resultIsDidNotFinish(row, resultFinishMs(row)))).length
     }
   })
 

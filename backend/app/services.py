@@ -142,6 +142,12 @@ def has_classes(results: dict | list | None) -> bool:
     return isinstance(results, dict) and results.get("classes") is not None
 
 
+def is_disqualified(row: dict, by_class: bool) -> bool:
+    """By the stewards, or by the file where the results are counted in classes
+    (a file of the other games only leaves such a row without a time)."""
+    return bool(row.get("steward_dq") or (by_class and row.get("disqualified")))
+
+
 UNKNOWN_CLASS = "unknown_class"
 
 
@@ -173,12 +179,12 @@ def recalculate_class_positions(rows: list[dict]) -> list[dict]:
         (unplaced if row.get("unrated_reason") == UNKNOWN_CLASS or row.get("status") == "missing" else entered).append(row)
     for class_id in dict.fromkeys(row.get("class_id") for row in entered):
         members = [(index, row) for index, row in enumerate(entered) if row.get("class_id") == class_id]
-        members.sort(key=lambda item: (bool(item[1].get("disqualified")), result_sort_key(item[1], item[0])))
+        members.sort(key=lambda item: (is_disqualified(item[1], True), result_sort_key(item[1], item[0])))
         leader = members[0][1]
         leader_laps = leader.get("lap_count") or 0
         leader_time = leader.get("adjusted_finish_ms", leader.get("finish_ms"))
         for place, (_, row) in enumerate(members, start=1):
-            time = row.get("adjusted_finish_ms", row.get("finish_ms"))
+            time = None if is_disqualified(row, True) else row.get("adjusted_finish_ms", row.get("finish_ms"))
             laps_down = None if time is None or leader_time is None else max(0, leader_laps - (row.get("lap_count") or 0))
             recalculated.append(
                 {
@@ -196,7 +202,7 @@ def recalculate_positions(rows: list[dict], by_class: bool = False) -> list[dict
     if by_class or any(is_iracing_row(row) for row in rows):
         return recalculate_class_positions(rows)
     indexed_rows = [(index, row) for index, row in enumerate(rows)]
-    sorted_rows = sorted(indexed_rows, key=lambda item: result_sort_key(item[1], item[0]))
+    sorted_rows = sorted(indexed_rows, key=lambda item: (is_disqualified(item[1], False), result_sort_key(item[1], item[0])))
     leader_adjusted: float | None = None
     leader_laps: int | None = None
     recalculated: list[dict] = []
@@ -206,7 +212,9 @@ def recalculate_positions(rows: list[dict], by_class: bool = False) -> list[dict
         adjusted = updated.get("adjusted_finish_ms", updated.get("finish_ms"))
         lap_count = updated.get("lap_count", 0) or 0
         updated["position"] = position
-        if isinstance(adjusted, (int, float)):
+        if is_disqualified(updated, False):
+            updated["gap_ms"] = None
+        elif isinstance(adjusted, (int, float)):
             if leader_adjusted is None:
                 leader_adjusted = float(adjusted)
                 leader_laps = int(lap_count) if isinstance(lap_count, (int, float)) else 0
@@ -864,12 +872,15 @@ def recalculate_results(results: dict | list | None, penalties: list[Penalty]) -
 
     active_time_penalties: dict[int, float] = {}
     active_sr_penalties: dict[int, float] = {}
+    disqualified_ids: set[int] = set()
     for penalty in penalties:
         if penalty.status not in APPLIED_PENALTY_STATUSES:
             continue
         target_id = penalty.target_id
         time_value = penalty_time_ms(penalty)
         sr_value = penalty_sr_value(penalty)
+        if penalty.penalty_type == PenaltyType.dq:
+            disqualified_ids.add(target_id)
         if time_value > 0:
             active_time_penalties[target_id] = active_time_penalties.get(target_id, 0) + time_value
         if sr_value > 0:
@@ -877,7 +888,7 @@ def recalculate_results(results: dict | list | None, penalties: list[Penalty]) -
 
     def apply_to_row(row: dict) -> dict:
         if is_crew_row(row):
-            # A penalty to any driver of a crew costs the crew's car its time.
+            # A penalty to any driver of a crew costs the crew's car its time or its result.
             penalized_ids = [int(driver["user_id"]) for driver in crew_row_drivers(row)]
         elif row.get("user_id") is not None:
             penalized_ids = [int(row["user_id"])]
@@ -889,6 +900,10 @@ def recalculate_results(results: dict | list | None, penalties: list[Penalty]) -
         sr_penalty = sum(active_sr_penalties.get(user_id, 0) for user_id in penalized_ids)
         updated["time_penalty_ms"] = time_penalty
         updated["sr_penalty"] = sr_penalty
+        # Apart from the file's own "disqualified", so that a canceled penalty leaves no trace.
+        updated.pop("steward_dq", None)
+        if disqualified_ids.intersection(penalized_ids):
+            updated["steward_dq"] = True
         if isinstance(base_ms, (int, float)):
             updated["adjusted_finish_ms"] = base_ms + time_penalty
         return updated

@@ -542,7 +542,7 @@ async function createPenalty(form) {
   await runAction(async () => {
     await api('/penalties', {
       method: 'POST',
-      body: { ...form, race_id: race.value.id, penalty_type: race.value.game === IRACING_GAME ? 'time' : 'combined', penalty_value: form.time_penalty_ms }
+      body: { ...form, race_id: race.value.id }
     })
     penaltyCreateOpen.value = false
     await load()

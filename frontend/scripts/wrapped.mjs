@@ -138,7 +138,7 @@ export function wrapped({ year, users, races, carIds = {}, exclude = [] }) {
       if (!pilot || row.status === 'missing' || !(row.lap_count > 0) || starters.has(pilot.id)) continue
       const time = row.adjusted_finish_ms ?? row.finish_ms
       const position = row.position ?? row.raw_position
-      const classified = time > 0 && position > 0 && !['dnf', 'dsq'].includes(row.status?.toLowerCase())
+      const classified = time > 0 && position > 0 && !row.disqualified && !row.steward_dq && !['dnf', 'dsq'].includes(row.status?.toLowerCase())
       const model = String(row.car_model ?? '').trim()
       starters.set(pilot.id, {
         pilot, race, crew: row.crew_id ?? null, track: race.track, game: event.game,

@@ -30,6 +30,7 @@ function formatDate(value) {
 }
 
 function penaltyTypeLabel(penalty) {
+  if (penalty.penalty_type === 'dq') return t('raceDetails.disqualification')
   const hasTime = penaltyTimeMs(penalty) > 0
   const hasSr = penaltySrValue(penalty) > 0
   if (hasTime && hasSr) return t('raceDetails.combinedPenalty')
@@ -52,6 +53,7 @@ function penaltyValueLabel(penalty) {
   const values = []
   const timeMs = penaltyTimeMs(penalty)
   const srValue = penaltySrValue(penalty)
+  if (penalty.penalty_type === 'dq') values.push('DQ')
   if (timeMs > 0) values.push(`+${(timeMs / 1000).toFixed(1)}s`)
   if (srValue > 0) values.push(`-${srValue.toFixed(1)} SR`)
   return values.join(' + ')
@@ -61,6 +63,7 @@ function penaltyEffectLabel(penalty) {
   const effects = []
   const timeMs = penaltyTimeMs(penalty)
   const srValue = penaltySrValue(penalty)
+  if (penalty.penalty_type === 'dq') effects.push(t('raceDetails.disqualificationEffect'))
   if (timeMs > 0) effects.push(t('raceDetails.timePenaltyEffect', { value: `${(timeMs / 1000).toFixed(1)}s` }))
   if (srValue > 0) effects.push(t('raceDetails.srPenaltyEffect', { value: `${srValue.toFixed(1)} SR` }))
   return effects.join(' / ')

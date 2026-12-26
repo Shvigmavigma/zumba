@@ -82,8 +82,13 @@ async def get_penalty(
 
 
 def set_penalty_type(payload: PenaltyCreate, race: Race) -> None:
-    """An iRacing race takes time penalties only; elsewhere a penalty costs both time and SR."""
-    if race.game == "iRacing":
+    """A disqualification costs no time and may cost SR. Otherwise a penalty costs both
+    time and SR. An iRacing race takes no SR penalties of either kind."""
+    if payload.penalty_type == PenaltyType.dq:
+        if race.game == "iRacing" and payload.sr_penalty_value > 0:
+            raise CodedError(400, "iracing_time_penalty_only", "iRacing races take no SR penalties")
+        payload.time_penalty_ms = 0
+    elif race.game == "iRacing":
         if payload.time_penalty_ms <= 0 or payload.sr_penalty_value > 0:
             raise CodedError(400, "iracing_time_penalty_only", "iRacing races take time penalties only")
         payload.penalty_type = PenaltyType.time

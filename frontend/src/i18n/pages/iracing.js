@@ -141,7 +141,7 @@ export default {
         iracing_link_unknown_car: 'Такой машины нет в файле. Выберите файл заново.',
         iracing_link_unknown_crew: 'Этот экипаж не записан на гонку.',
         iracing_crew_twice: 'Один экипаж выбран для двух машин.',
-        iracing_time_penalty_only: 'В iRacing можно выдать только штраф временем.'
+        iracing_time_penalty_only: 'В iRacing можно выдать только штраф временем или DQ, без SR.'
       }
     }
   },
@@ -287,7 +287,7 @@ export default {
         iracing_link_unknown_car: 'The file has no such car. Choose the file again.',
         iracing_link_unknown_crew: 'This crew is not entered in the race.',
         iracing_crew_twice: 'One crew is chosen for two cars.',
-        iracing_time_penalty_only: 'iRacing races only take time penalties.'
+        iracing_time_penalty_only: 'iRacing races only take time penalties or a DQ, without SR.'
       }
     }
   }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { accLineHasActivity, classifiedRows, isRowOutsideRating, qualificationOrder, lapsAnnulled, bestLapOf } from '../src/pages/race/raceClassification.js'
+import { accLineHasActivity, classifiedRows, isRowOutsideRating, isStewardDq, classOutcome, qualificationOrder, lapsAnnulled, bestLapOf } from '../src/pages/race/raceClassification.js'
 
 const row = (userId, position, gapMs, extra = {}) => ({ user_id: userId, position, gap_ms: gapMs, ...extra })
 
@@ -103,4 +103,10 @@ test('without qualifying laps the best lap is the race one; with no lap at all t
   assert.deepEqual(bestLapOf([{ user_id: 1, best_lap_ms: 91146, qualification_best_lap_ms: null }, { user_id: 2, best_lap_ms: 0 }]), { row: { user_id: 1, best_lap_ms: 91146, qualification_best_lap_ms: null }, ms: 91146, session: 'race' })
   assert.equal(bestLapOf([{ user_id: 1, best_lap_ms: 0 }, { user_id: 2, best_lap_ms: 2147483647 }]), null)
   assert.equal(bestLapOf([]), null)
+})
+
+test('a car the stewards disqualified is out in any race, a flag of the file only in classes', () => {
+  assert.equal(isStewardDq({ steward_dq: true }), true)
+  assert.equal(isStewardDq({ disqualified: true }), false)
+  assert.equal(classOutcome({ steward_dq: true, lap_count: 40, finish_ms: 1000 }), 'dq')
 })

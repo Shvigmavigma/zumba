@@ -10,7 +10,7 @@ import UserAvatar from '../../components/UserAvatar.vue'
 import { inRaceOrder } from '../../carClasses'
 import { gameLabel } from '../../i18nLabels'
 import { loadRaceAssets, trackImageFor } from '../../raceDisplay'
-import { bestLapOf, hasClasses, isClassified } from '../race/raceClassification'
+import { bestLapOf, hasClasses, isClassified, isStewardDq } from '../race/raceClassification'
 import { formatShortDate } from '../../timezone'
 
 const { t } = useI18n()
@@ -35,7 +35,7 @@ const classWinners = computed(() => {
 const podium = computed(() => {
   if (classWinners.value.length) return classWinners.value
   // A disqualified car or one without a lap has a place in its class, but no podium.
-  const [first, second, third] = hasClasses(race.value?.results) ? rows.value.filter(isClassified) : rows.value
+  const [first, second, third] = hasClasses(race.value?.results) ? rows.value.filter(isClassified) : rows.value.filter((row) => !isStewardDq(row))
   return [second, first, third].map((row, index) => (row ? { row, place: [2, 1, 3][index], label: `P${[2, 1, 3][index]}` } : null)).filter(Boolean)
 })
 const fastest = computed(() => bestLapOf(rows.value))

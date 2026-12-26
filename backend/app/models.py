@@ -101,6 +101,7 @@ class PenaltyType(StrEnum):
     time = "time"
     sr = "sr"
     combined = "combined"
+    dq = "dq"
 
 
 class PenaltyStatus(StrEnum):

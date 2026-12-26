@@ -195,7 +195,7 @@ watch([activeTab, selectedGame], drawChart)
         <ul v-if="recentResults.length" v-flow class="results">
           <li v-for="(item, index) in recentResults" :key="`${item.race_id}-${item.recorded_at}`" v-reveal="{ delay: index * 50, y: 10, blur: 0 }">
             <RouterLink class="results__row" :to="`/races/${item.race_id}`">
-              <span class="ui-pos" :class="item.position && item.position <= 3 ? `ui-pos--${item.position}` : ''">{{ item.position ? `P${item.position}` : '—' }}</span>
+              <span class="ui-pos" :class="!item.disqualified && item.position && item.position <= 3 ? `ui-pos--${item.position}` : ''">{{ item.disqualified ? 'DQ' : item.position ? `P${item.position}` : '—' }}</span>
               <span class="results__main">
                 <span class="results__name">
                   <span v-if="item.is_multiclass && item.class_name" class="ui-chip">{{ item.class_name }}</span>

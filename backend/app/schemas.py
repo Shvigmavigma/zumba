@@ -416,6 +416,7 @@ class ProfileRecentResultRead(BaseModel):
     track: str
     recorded_at: UtcDateTime
     position: int | None = None
+    disqualified: bool = False
     class_name: str | None = None
     is_multiclass: bool = False
     finish_ms: int | None = None
@@ -1344,7 +1345,8 @@ class PenaltyBase(BaseModel):
     race_id: int
     target_id: int
     penalty_type: PenaltyType
-    penalty_value: float = Field(gt=0)
+    # Zero for a disqualification; what the other types need is checked in set_penalty_type.
+    penalty_value: float = Field(ge=0)
     time_penalty_ms: float | None = Field(default=None, ge=0)
     sr_penalty_value: float | None = Field(default=None, ge=0)
     description: str = Field(min_length=1)

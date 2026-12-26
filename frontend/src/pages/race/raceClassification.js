@@ -84,10 +84,15 @@ export function classifiedByClass(rows, participants = []) {
   })
 }
 
+/** The stewards disqualified the car. A DQ of an imported file is `disqualified`, and counts in results with classes. */
+export function isStewardDq(row) {
+  return row?.steward_dq === true
+}
+
 /** How a car of results with classes ended: 'classified', 'dq', 'noLaps' or 'missing'. */
 export function classOutcome(row) {
   if (row?.status === 'missing') return 'missing'
-  if (row?.disqualified) return 'dq'
+  if (row?.disqualified || isStewardDq(row)) return 'dq'
   // Laps may be left out in results entered by hand; an iRacing time is an estimate and proves nothing.
   const timed = row?.time_estimated === undefined && validTimeMs(row?.finish_ms) !== null
   return Number(row?.lap_count) > 0 || timed ? 'classified' : 'noLaps'

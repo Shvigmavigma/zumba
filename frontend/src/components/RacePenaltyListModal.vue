@@ -6,6 +6,7 @@ import LicenseBadge from './LicenseBadge.vue'
 import UserAvatar from './UserAvatar.vue'
 import EmptyState from '../ui/EmptyState.vue'
 import FormField from '../ui/FormField.vue'
+import SegmentedControl from '../ui/SegmentedControl.vue'
 import { statusLabel } from '../i18nLabels'
 import { IRACING_GAME } from '../iracing'
 import { formatPilotNumber, formatRating, ratingForGame, teamShortName } from '../pilotDisplay'
@@ -57,11 +58,16 @@ const props = defineProps({
 
 const emit = defineEmits(['close', 'create-appeal', 'create-penalty', 'delete-penalty', 'update:createOpen'])
 const { t } = useI18n()
-/** iRacing penalties only add time. */
+/** iRacing has no SR penalties: time or a disqualification. */
 const timeOnly = computed(() => props.game === IRACING_GAME)
+const penaltyKinds = computed(() => [
+  { value: 'time', label: t(timeOnly.value ? 'raceDetails.timePenalty' : 'raceDetails.combinedPenalty') },
+  { value: 'dq', label: t('raceDetails.disqualification') }
+])
 const modalRoot = ref(null)
 const appealDrafts = ref({})
 const penaltyDraft = ref({
+  kind: 'time',
   target_id: '',
   time_seconds: 5,
   sr_penalty_value: 0.3,
@@ -117,6 +123,7 @@ function penaltySrValue(penalty) {
 }
 
 function penaltyTypeLabel(penalty) {
+  if (penalty.penalty_type === 'dq') return t('raceDetails.disqualification')
   const hasTime = penaltyTimeMs(penalty) > 0
   const hasSr = penaltySrValue(penalty) > 0
   if (hasTime && hasSr) return t('raceDetails.combinedPenalty')
@@ -127,6 +134,7 @@ function penaltyValueLabel(penalty) {
   const values = []
   const timeMs = penaltyTimeMs(penalty)
   const srValue = penaltySrValue(penalty)
+  if (penalty.penalty_type === 'dq') values.push('DQ')
   if (timeMs > 0) values.push(`+${(timeMs / 1000).toFixed(1)}s`)
   if (srValue > 0) values.push(`-${srValue.toFixed(1)} SR`)
   return values.join(' + ')
@@ -136,6 +144,7 @@ function penaltyEffectLabel(penalty) {
   const effects = []
   const timeMs = penaltyTimeMs(penalty)
   const srValue = penaltySrValue(penalty)
+  if (penalty.penalty_type === 'dq') effects.push(t('raceDetails.disqualificationEffect'))
   if (timeMs > 0) effects.push(t('raceDetails.timePenaltyEffect', { value: `${(timeMs / 1000).toFixed(1)}s` }))
   if (srValue > 0) effects.push(t('raceDetails.srPenaltyEffect', { value: `${srValue.toFixed(1)} SR` }))
   return effects.join(' / ')
@@ -187,10 +196,13 @@ function toggleCreateForm() {
 }
 
 function submitPenalty() {
-  const timeSeconds = Number(penaltyDraft.value.time_seconds)
+  const isDq = penaltyDraft.value.kind === 'dq'
+  const timeMs = isDq ? 0 : Math.round(Number(penaltyDraft.value.time_seconds) * 1000)
   emit('create-penalty', {
     target_id: Number(penaltyDraft.value.target_id),
-    time_penalty_ms: Math.round(timeSeconds * 1000),
+    penalty_type: isDq ? 'dq' : timeOnly.value ? 'time' : 'combined',
+    penalty_value: timeMs,
+    time_penalty_ms: timeMs,
     ...(timeOnly.value ? {} : { sr_penalty_value: Number(penaltyDraft.value.sr_penalty_value) }),
     description: penaltyDraft.value.description.trim()
   })
@@ -203,6 +215,10 @@ async function focusPenaltyCard() {
   card?.scrollIntoView({ block: 'center', behavior: 'auto' })
 }
 
+// The draft outlives the form: a disqualification is chosen anew every time.
+watch(() => props.createOpen, (open) => {
+  if (open) penaltyDraft.value.kind = 'time'
+})
 watch(() => [props.open, props.focusPenaltyId, props.penalties.length], focusPenaltyCard)
 </script>
 
@@ -237,6 +253,7 @@ watch(() => [props.open, props.focusPenaltyId, props.penalties.length], focusPen
 
           <Transition name="pm-drop">
             <form v-if="canCreate && createOpen" v-flow class="pm__create" @submit.prevent="submitPenalty">
+              <SegmentedControl v-model="penaltyDraft.kind" class="pm__kind" size="sm" :options="penaltyKinds" :aria-label="t('raceDetails.penaltyKind')" />
               <div v-flow class="pm__create-grid">
                 <FormField v-slot="{ id }" :label="t('roles.pilot')" required>
                   <select :id="id" v-model="penaltyDraft.target_id" class="ui-select" required>
@@ -246,14 +263,15 @@ watch(() => [props.open, props.focusPenaltyId, props.penalties.length], focusPen
                     </option>
                   </select>
                 </FormField>
-                <FormField v-slot="{ id }" :label="t('raceDetails.timePenaltySeconds')" required>
+                <FormField v-slot="{ id }" v-if="penaltyDraft.kind === 'time'" key="time" :label="t('raceDetails.timePenaltySeconds')" required>
                   <input :id="id" v-model.number="penaltyDraft.time_seconds" class="ui-input ui-num" type="number" min="0.1" step="0.1" required />
                 </FormField>
-                <FormField v-slot="{ id }" v-if="!timeOnly" :label="t('raceDetails.srPenaltyValue')" required>
-                  <input :id="id" v-model.number="penaltyDraft.sr_penalty_value" class="ui-input ui-num" type="number" min="0.1" step="0.1" required />
+                <FormField v-slot="{ id }" v-if="!timeOnly" key="sr" :label="t('raceDetails.srPenaltyValue')" required>
+                  <input :id="id" v-model.number="penaltyDraft.sr_penalty_value" class="ui-input ui-num" type="number" :min="penaltyDraft.kind === 'dq' ? 0 : 0.1" step="0.1" required />
                 </FormField>
               </div>
-              <p v-if="timeOnly" class="pm__sub">{{ t('iracing.results.penaltyHint') }}</p>
+              <p v-if="penaltyDraft.kind === 'dq'" key="dq-hint" class="pm__sub">{{ t('raceDetails.disqualificationHint') }}</p>
+              <p v-else-if="timeOnly" key="time-hint" class="pm__sub">{{ t('iracing.results.penaltyHint') }}</p>
               <FormField v-slot="{ id }" :label="t('fields.description')" required>
                 <textarea :id="id" v-model="penaltyDraft.description" class="ui-textarea" required :placeholder="t('raceDetails.penaltyDescriptionPlaceholder')"></textarea>
               </FormField>
@@ -384,6 +402,10 @@ watch(() => [props.open, props.focusPenaltyId, props.penalties.length], focusPen
   border: 1px solid color-mix(in srgb, var(--bm-red) 30%, var(--c-line));
   border-radius: var(--r-lg);
   background: color-mix(in srgb, var(--bm-red) 6%, var(--c-sunken));
+}
+
+.pm__kind {
+  justify-self: start;
 }
 
 .pm__create-grid {

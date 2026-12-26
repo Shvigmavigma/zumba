@@ -42,7 +42,7 @@ from app.schemas import (
     ChampionshipStageUpdate,
     ChampionshipUpdate,
 )
-from app.services import pilot_result_rows, result_rows
+from app.services import has_classes, is_disqualified, pilot_result_rows, result_rows
 from app.crews import crew_competes, crew_display_names, load_event_crews
 
 
@@ -259,6 +259,9 @@ def build_standings(championship: Championship, stages: list[Race], registration
             item = standings.get(user_id)
             if item is None:
                 continue
+            if is_disqualified(row, has_classes(stage.results)):
+                item["starts"] += 1
+                continue
             position = result_position(row, fallback)
             item["points"] += score_for_position(stage.scoring_system, position, participant_count)
             item["starts"] += 1
@@ -292,6 +295,9 @@ def empty_standing_stats() -> dict:
 
 
 def add_standing_result(item: dict, stage: Race, row: dict, position: int, participant_count: int) -> None:
+    if is_disqualified(row, has_classes(stage.results)):
+        item["starts"] += 1
+        return
     item["points"] += score_for_position(stage.scoring_system, position, participant_count)
     item["starts"] += 1
     if position == 1:

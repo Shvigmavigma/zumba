@@ -32,7 +32,7 @@ from app.rate_limit import limiter
 from app.seed import seed_defaults
 from app.schemas import AdminDangerDeleteRequest, ModerationHistoryRead, ModerationRejectRequest, PilotMedalAdminRead, PilotMedalAward, PilotRoleAssignmentUpdate, PilotRoleCreate, PilotRoleRead, PilotRoleUpdate, ProfileAnalyticsRead, RoleUpdate, SteamBlacklistEntryCreate, SteamBlacklistEntryRead, SteamBlacklistEntryUpdate, TimeoutRequest, UserAdminRead, UserAdminUpdate, UserLiveryCatalogRead, UserLiveryRead, UserModerationRead, UserPrivate, UserPublic, UserUpdate
 from app.security import hash_password, verify_password
-from app.services import SR_TARGET, clamp_sr, is_unrated, manual_adjustment_time, pilot_result_rows, recalculate_all_ratings, record_manual_adjustment, result_rows, set_user_game_rating, user_game_rating_state
+from app.services import SR_TARGET, clamp_sr, has_classes, is_disqualified, is_unrated, manual_adjustment_time, pilot_result_rows, recalculate_all_ratings, record_manual_adjustment, result_rows, set_user_game_rating, user_game_rating_state
 from app.team_livery_uploads import (
     create_team_livery_archives_export,
     remove_team_livery_archive_file,
@@ -1442,6 +1442,7 @@ async def get_user_analytics(user_id: int, request: Request, session: AsyncSessi
                     "track": track,
                     "recorded_at": race.datetime_start,
                     "position": int(row.get("position")) if isinstance(row.get("position"), (int, float)) else int(row.get("raw_position")) if isinstance(row.get("raw_position"), (int, float)) else None,
+                    "disqualified": is_disqualified(row, has_classes(race.results)),
                     "class_name": row.get("class_name"),
                     "is_multiclass": is_multiclass,
                     "finish_ms": int(row["finish_ms"]) if isinstance(row.get("finish_ms"), (int, float)) else None,
